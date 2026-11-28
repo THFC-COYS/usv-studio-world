@@ -45,6 +45,7 @@
       <div class="guest-btns">
         <button class="btn" id="guestFuture" type="button">Enter as a Future Dragon</button>
         <button class="btn" id="guestVet" type="button">I am a veteran: human first</button>
+        <button class="btn ghost" id="gateLook" type="button">Just looking? Look around first</button>
       </div>
       <p class="guest-sub">Prospective students come through the front door and watch the campus work. Veterans skip every agent: the first contact is a human being, by rule, not by request.</p>
     </div>
@@ -392,7 +393,23 @@
   <div id="imm3d" hidden></div>
   <div id="immHud">
     <div class="imm-hud-left"><b>The Studio World</b><span id="immRoomLabel">The Commons</span></div>
-    <div style="display:flex;gap:8px">
+    <div style="display:flex;gap:8px;align-items:center">
+      <select id="immGoTo" aria-label="Go to a place on campus">
+        <option value="">Go to...</option>
+        <option value="commons">The Commons</option>
+        <option value="studioA">Venture Studio</option>
+        <option value="studioB">Game Dev Lab</option>
+        <option value="simlab">Simulation Lab</option>
+        <option value="critique">Critique Wall</option>
+        <option value="defense">Defense Room</option>
+        <option value="library">Learning Resource Center</option>
+        <option value="gallery">The Gallery</option>
+        <option value="faculty">Faculty Row</option>
+        <option value="classrooms">Classrooms</option>
+        <option value="advisors">Entrepreneurship Studio</option>
+        <option value="departments">Departments</option>
+      </select>
+      <button class="btn small" id="immHelpBtn" type="button">How to move</button>
       <button class="btn small" id="immViewBtn" type="button">Overview camera</button>
       <button class="btn small" id="immModeBtn" type="button">2D map</button>
       <button class="btn small primary" id="immExit" type="button">Exit campus</button>
@@ -405,6 +422,11 @@
       <button class="btn small primary" id="immCardEnter" type="button" style="display:none">Step inside</button>
       <button class="btn small" id="immCardClose" type="button">Keep walking</button>
     </div>
+  </div>
+  <div id="coachCard" hidden>
+    <div class="imm-card-title">You are inside the campus</div>
+    <p class="imm-card-body">Click or tap anywhere to walk there. Drag to look around, scroll to zoom, and the camera follows behind you as you walk. Glowing doors lead into rooms like Faculty Row and the Classrooms, and the Go to menu up top jumps you straight to any place. Press Escape to step back out.</p>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn small primary" id="coachOk" type="button">Got it</button></div>
   </div>
   <div id="immSheet" hidden>
     <div class="imm-sheet-head"><b id="immSheetTitle"></b><button class="btn small" id="immSheetBack" type="button">Back to the floor</button></div>

@@ -507,6 +507,8 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .imm-hud-left{display:flex;gap:12px;align-items:baseline}
 .imm-hud-left b{font-size:16px}
 #immRoomLabel{color:#ffb98a;font-weight:700;font-size:13.5px}
+#coachCard{position:absolute;left:16px;bottom:52px;width:min(400px,calc(100vw - 32px));background:#fff;border-radius:16px;padding:16px;z-index:7;box-shadow:0 20px 40px rgba(0,0,0,.45)}
+#immGoTo{background:#16294d;color:#fff;border:1px solid #35507e;border-radius:8px;padding:6px 8px;font:600 13px system-ui,sans-serif}
 #immCard{position:absolute;left:16px;bottom:52px;width:min(370px,calc(100vw - 32px));background:#fff;border-radius:16px;padding:16px;z-index:6;box-shadow:0 20px 40px rgba(0,0,0,.45)}
 #immCard[hidden]{display:none}
 .imm-card-title{font-weight:800;color:var(--navy);font-size:16.5px}

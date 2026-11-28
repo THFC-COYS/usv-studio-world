@@ -432,6 +432,7 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 let sb = null;
 try { if (window.supabase && SUPABASE_URL.indexOf("__") !== 0) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) { sb = null; }
 const gate = $("authGate");
+try { if (sessionStorage.getItem("sw-looked")) gate.hidden = true; } catch (e) {}
 let authMode = "register";
 function setAuthMode(m) {
   authMode = m;
@@ -1761,6 +1762,7 @@ function enterGuest(kind) {
     $("controlNote").textContent = "You are visiting as a Future Dragon. Everything you see is the real campus. Register at the gate any time to keep your streak, Sparks, and seats.";
   }
 }
+if ($("gateLook")) $("gateLook").addEventListener("click", () => { gate.hidden = true; try { sessionStorage.setItem("sw-looked", "1"); } catch (e) {} showToast("Look around freely. Sign in or use a guest door whenever you are ready."); });
 if ($("guestFuture")) $("guestFuture").addEventListener("click", () => enterGuest("future"));
 if ($("guestVet")) $("guestVet").addEventListener("click", () => enterGuest("veteran"));
 if ($("guestExit")) $("guestExit").addEventListener("click", () => location.reload());
@@ -1948,7 +1950,7 @@ function enterCampus() {
   IMM.open = true; window.__immOpen = true;
   document.body.style.overflow = "hidden";
   $("immersive").hidden = false;
-  if (IMM.mode === undefined) { IMM.mode = window.THREE ? "3d" : "2d"; applyImmMode(); }
+  if (IMM.mode === undefined) { let pref = null; try { pref = localStorage.getItem("sw-mode"); } catch (e) {} IMM.mode = pref || (window.THREE ? "3d" : "2d"); applyImmMode(); }
   if (you.el && you.el.parentNode !== immWorld) {
     youHome = { parent: you.el.parentNode, next: you.el.nextSibling };
     immWorld.appendChild(you.el);
@@ -1962,6 +1964,7 @@ function enterCampus() {
   updateImmCard(immZoneAt(IMM.x, IMM.y));
   logEvent("You", "entered the campus and arrived in the Commons");
   showToast("You are inside. Click or tap to walk; glowing doors lead into rooms.");
+  try { if (!localStorage.getItem("sw-coached") && $("coachCard")) $("coachCard").hidden = false; } catch (e) {}
 }
 function exitCampus() {
   if (!IMM.open) return;
@@ -1974,6 +1977,27 @@ function exitCampus() {
   remoteHomes = [];
   you.x = 50; you.y = 60; you.tx = 50; you.ty = 60;
 }
+if ($("coachOk")) $("coachOk").addEventListener("click", () => { $("coachCard").hidden = true; try { localStorage.setItem("sw-coached", "1"); } catch (e) {} });
+if ($("immHelpBtn")) $("immHelpBtn").addEventListener("click", () => { if ($("coachCard")) $("coachCard").hidden = false; });
+if ($("immGoTo")) $("immGoTo").addEventListener("change", (e) => {
+  const v = e.target.value; e.target.value = "";
+  if (!v) return;
+  const z = IMM_ZONES.find((zz) => zz.id === v);
+  if (z) {
+    const cx = z.x + z.w / 2, cy = z.y + z.h / 2;
+    if (Math.hypot(cx - IMM.x, cy - IMM.y) > 700) { IMM.x = cx; IMM.y = cy; try { T3.camSnap = true; } catch (err) {} }
+    IMM.tx = cx; IMM.ty = cy;
+    return;
+  }
+  const p = IMM_PORTALS.find((pp) => pp.id === v);
+  if (p) openSheet(p.sheet, p.title);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !IMM.open) return;
+  if ($("tourCard") && !$("tourCard").hidden) return;
+  if ($("immSheet") && !$("immSheet").hidden) { closeSheet(); return; }
+  exitCampus();
+});
 if ($("enterBtn1")) $("enterBtn1").addEventListener("click", enterCampus);
 if ($("immExit")) $("immExit").addEventListener("click", exitCampus);
 function immLoop() {
@@ -2022,6 +2046,8 @@ const ZONE3_COLORS = { studioA: 0x2b4c8c, simlab: 0x12708c, studioB: 0x6d3fc4, c
 function w2uX(px) { return (px - 1100) / 20; }
 function w2uZ(py) { return (py - 700) / 20; }
 function applyImmMode() {
+  T3.camSnap = true;
+  try { localStorage.setItem("sw-mode", IMM.mode); } catch (e) {}
   const is3d = IMM.mode === "3d";
   immWrap.style.display = is3d ? "none" : "";
   $("imm3d").hidden = !is3d;
@@ -2195,7 +2221,7 @@ function initThree() {
   T3.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 600);
   T3.camera.position.set(0, 16, 24);
   T3.camTarget = new THREE.Vector3(0, 1.5, 0);
-  T3.yaw = 0; T3.pitch = 0.42; T3.dist = 24;
+  T3.yaw = 0; T3.pitch = 0.36; T3.dist = 17; T3.lastOrbit = 0; T3.camSnap = true;
   T3.scene.add(new THREE.HemisphereLight(0x9db8e8, 0x6b4e2e, 0.72));
   const sun = new THREE.DirectionalLight(0xffbe78, 0.95); sun.position.set(-75, 36, 42);
   sun.castShadow = true;
@@ -2449,6 +2475,7 @@ function initThree() {
     if (!orbiting) { orbiting = true; dragStart = { x: e.clientX, y: e.clientY }; return; }
     T3.yaw -= dx * 0.0052;
     T3.pitch = Math.max(0.14, Math.min(1.15, T3.pitch + dy * 0.0032));
+    T3.lastOrbit = performance.now();
     dragStart = { x: e.clientX, y: e.clientY };
   });
   cvs.addEventListener("pointerup", (e) => {
@@ -2463,7 +2490,7 @@ function initThree() {
       IMM.ty = Math.max(50, Math.min(WORLD_H - 50, pt.z * 20 + 700));
     }
   });
-  cvs.addEventListener("wheel", (e) => { e.preventDefault(); T3.dist = Math.max(11, Math.min(46, T3.dist + e.deltaY * 0.03)); }, { passive: false });
+  cvs.addEventListener("wheel", (e) => { e.preventDefault(); T3.dist = Math.max(11, Math.min(46, T3.dist + e.deltaY * 0.03)); T3.lastOrbit = performance.now(); }, { passive: false });
   window.addEventListener("resize", resizeThree);
   T3.ready = true;
   requestAnimationFrame(threeLoop);
@@ -2535,9 +2562,13 @@ function threeLoop(t) {
   if (T3.motes) { T3.motes.rotation.y = t * 0.000012; T3.motes.position.y = Math.sin(t / 2600) * 0.6; }
   if (T3.tram) T3.tram.position.x = Math.sin(t / 11000) * 135;
   if (IMM.view === "walk") {
+    if (moving && performance.now() - (T3.lastOrbit || 0) > 2500) {
+      T3.yaw = angLerp(T3.yaw, Math.atan2(IMM.tx - IMM.x, IMM.ty - IMM.y) + Math.PI, 0.035);
+    }
     const cp = Math.cos(T3.pitch), sp = Math.sin(T3.pitch);
-    T3.camera.position.lerp(new THREE.Vector3(yx + Math.sin(T3.yaw) * cp * T3.dist, sp * T3.dist + 1.6, yz + Math.cos(T3.yaw) * cp * T3.dist), 0.075);
-    T3.camTarget.lerp(new THREE.Vector3(yx, 1.6, yz), 0.12);
+    const camPos = new THREE.Vector3(yx + Math.sin(T3.yaw) * cp * T3.dist, sp * T3.dist + 1.6, yz + Math.cos(T3.yaw) * cp * T3.dist);
+    if (T3.camSnap) { T3.camera.position.copy(camPos); T3.camTarget.set(yx, 1.6, yz); T3.camSnap = false; }
+    else { T3.camera.position.lerp(camPos, 0.075); T3.camTarget.lerp(new THREE.Vector3(yx, 1.6, yz), 0.12); }
   } else {
     T3.camera.position.lerp(new THREE.Vector3(0, 108, 42), 0.05);
     T3.camTarget.lerp(new THREE.Vector3(0, 0, 0), 0.07);
