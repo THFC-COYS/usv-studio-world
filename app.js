@@ -1945,10 +1945,10 @@ if ($("immCardClose")) $("immCardClose").addEventListener("click", () => { $("im
 let youHome = null, remoteHomes = [];
 function enterCampus() {
   if (IMM.open) return;
-  if (IMM.mode === undefined) { IMM.mode = window.THREE ? "3d" : "2d"; applyImmMode(); }
   IMM.open = true; window.__immOpen = true;
   document.body.style.overflow = "hidden";
   $("immersive").hidden = false;
+  if (IMM.mode === undefined) { IMM.mode = window.THREE ? "3d" : "2d"; applyImmMode(); }
   if (you.el && you.el.parentNode !== immWorld) {
     youHome = { parent: you.el.parentNode, next: you.el.nextSibling };
     immWorld.appendChild(you.el);
@@ -2026,7 +2026,17 @@ function applyImmMode() {
   $("imm3d").hidden = !is3d;
   $("immModeBtn").textContent = is3d ? "2D map" : "3D campus";
   $("immViewBtn").style.display = is3d ? "" : "none";
-  if (is3d) { initThree(); resizeThree(); }
+  if (is3d) {
+    try { initThree(); resizeThree(); if (!T3.ready) throw new Error("3D scene did not start"); }
+    catch (e) {
+      IMM.mode = "2d";
+      immWrap.style.display = "";
+      $("imm3d").hidden = true;
+      $("immViewBtn").style.display = "none";
+      $("immModeBtn").textContent = "3D campus";
+      showToast("The 3D view could not start in this browser, so here is the 2D campus instead.");
+    }
+  }
 }
 if ($("immModeBtn")) $("immModeBtn").addEventListener("click", () => { IMM.mode = IMM.mode === "3d" ? "2d" : "3d"; applyImmMode(); showToast(IMM.mode === "3d" ? "3D campus. You are on the floor." : "2D map view."); });
 document.addEventListener("keydown", (e) => {
