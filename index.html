@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Studio World: USV's Online Campus</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">USV</div>
+    <div>
+      <div class="brand-name">The Studio World</div>
+      <div class="brand-sub">University of Silicon Valley, online campus</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="presence-pill"><span class="dot live"></span><span id="presenceCount">47</span> people in the campus now</div>
+    <button class="btn ghost" id="humanBtn">Talk to a human now</button>
+  </div>
+</header>
+
+<section class="hero">
+  <h1>Online education, rebuilt as a place.</h1>
+  <p class="lede">Not a message board. Not a filing cabinet of videos. A persistent campus where crews build real work in public, agents carry the processing, and humans keep the judgment. This is a working coded prototype of the Phase 3 learning layer in Operation Dragonfire.</p>
+  <div class="hero-facts">
+    <div class="fact"><span class="fact-num">285 of 477</span><span class="fact-label">USV students are exclusively online today (IPEDS 2024-25)</span></div>
+    <div class="fact"><span class="fact-num">8 rooms</span><span class="fact-label">One campus: studios, galleries, defense rooms, a commons</span></div>
+    <div class="fact"><span class="fact-num">24/7</span><span class="fact-label">The place is always open. The heartbeat is live.</span></div>
+  </div>
+</section>
+
+<main>
+  <section class="panel" id="campusPanel">
+    <div class="panel-head">
+      <h2>The Campus Floor</h2>
+      <p>Tap a room. See who is inside, what is pinned on the walls, the next live moment, and the agent on duty.</p>
+    </div>
+    <div class="avatar-bar">
+      <div class="avatar-pick">
+        <div class="avatar-bar-title">Pick your avatar</div>
+        <div class="avatar-picker" id="avatarPicker" role="radiogroup" aria-label="Choose your avatar"></div>
+      </div>
+      <div class="my-controls">
+        <div class="avatar-bar-title">You, in the space</div>
+        <div class="control-row">
+          <button class="btn toggle" id="micBtn" aria-pressed="false">Mic: Off</button>
+          <button class="btn toggle" id="camBtn" aria-pressed="false">Camera: Off</button>
+        </div>
+        <div class="control-note" id="controlNote">Your mic and camera state show above your avatar, like everyone else's.</div>
+      </div>
+    </div>
+    <div class="campus-wrap">
+      <div class="space2d" id="space2d" aria-label="2D campus space with avatars"></div>
+      <aside class="room-detail" id="roomDetail" aria-live="polite"></aside>
+    </div>
+    <p class="space-hint">Students and faculty walk the floor as avatars. The icons above each head are their live mic and camera state. Gold rings are faculty. Click any person to see who they are, and click a room zone for what happens there.</p>
+    <div class="activity">
+      <div class="activity-head">Live in the campus <span class="sim-note">simulated activity, real design</span></div>
+      <ul id="activityFeed"></ul>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Crews and the Studio Board</h2>
+      <p>Group work is the operating system. Persistent crews, rotating roles, one co-owned artifact moving from Building to In Critique to Ready to Defend. Move a card yourself.</p>
+    </div>
+    <div class="crews" id="crewAtlas"></div>
+    <div class="board" id="studioBoard"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>The Heartbeat</h2>
+      <p>An asynchronous river with a synchronous pulse. Join a moment; the campus notices.</p>
+    </div>
+    <div class="heartbeat" id="heartbeat"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>A Day in the Place</h2>
+      <p>Three students, three lives. The campus bends around the life, never the other way around.</p>
+    </div>
+    <div class="persona-tabs" id="personaTabs"></div>
+    <div class="persona-day" id="personaDay"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>The Gallery</h2>
+      <p>Work lives in public, with jury notes instead of grades. Employers and alumni walk this floor.</p>
+    </div>
+    <div class="gallery-filters" id="galleryFilters"></div>
+    <div class="gallery" id="gallery"></div>
+  </section>
+
+  <section class="panel split">
+    <div>
+      <h2>What the agents carry</h2>
+      <ul class="clean-list" id="agentList"></ul>
+    </div>
+    <div>
+      <h2>What humans keep</h2>
+      <ul class="clean-list human" id="humanList"></ul>
+    </div>
+  </section>
+
+  <section class="panel flip">
+    <h2>The flip</h2>
+    <div class="flip-grid">
+      <div class="flip-card old">
+        <h3>The LMS</h3>
+        <ul>
+          <li>Content delivered to isolated individuals</li>
+          <li>Discussion means post twice, reply twice</li>
+          <li>Grades in a private gradebook</li>
+          <li>A platform you log into and leave</li>
+          <li>Presence: none. Belonging: none.</li>
+        </ul>
+      </div>
+      <div class="flip-card new">
+        <h3>The Studio World</h3>
+        <ul>
+          <li>Crews building real work in a shared place</li>
+          <li>Group work is the structure, not an assignment type</li>
+          <li>Juries, defenses, and public galleries</li>
+          <li>A campus you inhabit, with a city attached</li>
+          <li>Presence, belonging, witness, stakes</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Beyond agentic: seven principles</h2>
+      <p>Agents are the engine. These are the car.</p>
+    </div>
+    <div class="principles" id="principles"></div>
+  </section>
+</main>
+
+<footer>
+  <p>The Studio World is a coded design prototype for the University of Silicon Valley, the Phase 3 learning layer of Operation Dragonfire. Activity is simulated in the browser. No real student data. Faculty remain instructors of record; presence and live interaction satisfy the federal regular and substantive interaction standard by design.</p>
+</footer>
+
+<div class="modal-backdrop" id="humanModal" hidden>
+  <div class="modal">
+    <h3>A human, not a bot.</h3>
+    <p>If you are thinking about leaving, changing programs, or just need a person: agents never argue you out of it. A human advisor gets your full context and calls you. That is the Maya Rule, and it is policy here.</p>
+    <p class="modal-line">Admissions and advising: (888) 370-7589 · Campus: 90 E. Tasman Dr, San Jose</p>
+    <button class="btn" id="humanClose">Back to the campus</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

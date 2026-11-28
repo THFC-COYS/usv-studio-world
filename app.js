@@ -1,0 +1,363 @@
+"use strict";
+/* The Studio World: coded prototype. All state is in-memory and simulated
+   except the visitor's own camera, which uses the real device when allowed. */
+
+const $ = (id) => document.getElementById(id);
+
+/* ---------- Avatar art ---------- */
+const AVATAR_STYLES = [
+  { skin: "#f2c9a0", hair: "#2b2b2b", hairStyle: "short", shirt: "#F26522" },
+  { skin: "#c68863", hair: "#14100d", hairStyle: "bun",   shirt: "#1f8a8a" },
+  { skin: "#8d5524", hair: "#000000", hairStyle: "long",  shirt: "#0F2040" },
+  { skin: "#ffdbac", hair: "#b5651d", hairStyle: "short", shirt: "#5b7fb4" },
+  { skin: "#e0ac69", hair: "#3a2a18", hairStyle: "bun",   shirt: "#7a4fa3" },
+  { skin: "#f2c9a0", hair: "#d9d9d9", hairStyle: "short", shirt: "#1d9e62" },
+  { skin: "#96613a", hair: "#1c1c1c", hairStyle: "long",  shirt: "#c2432e" },
+  { skin: "#ffdbac", hair: "#704214", hairStyle: "bun",   shirt: "#e3a008" },
+];
+function avatarSVG(s, uid) {
+  const hair = s.hairStyle === "bun"
+    ? `<circle cx="32" cy="10" r="6" fill="${s.hair}"/><path d="M16 26a16 15 0 0 1 32 0l0 -4a16 13 0 0 0 -32 0z" fill="${s.hair}"/>`
+    : s.hairStyle === "long"
+    ? `<path d="M14 50l0 -24a18 17 0 0 1 36 0l0 24l-7 0l0 -22a11 10 0 0 0 -22 0l0 22z" fill="${s.hair}"/>`
+    : `<path d="M16 25a16 15 0 0 1 32 0l0 -3a16 12 0 0 0 -32 0z" fill="${s.hair}"/>`;
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M8 64c2 -14 12 -20 24 -20s22 6 24 20z" fill="${s.shirt}"/>
+    ${hair}
+    <circle cx="32" cy="27" r="13" fill="${s.skin}"/>
+    ${s.hairStyle === "short" ? `<path d="M19 24a13 12 0 0 1 26 0l0 -5a13 10 0 0 0 -26 0z" fill="${s.hair}"/>` : ""}
+    <circle cx="27.5" cy="27" r="1.6" fill="#20242c"/><circle cx="36.5" cy="27" r="1.6" fill="#20242c"/>
+    <path d="M28 33q4 3 8 0" stroke="#20242c" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+  </svg>`;
+}
+const micSVG = (on) => `<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11" rx="3" fill="${on ? "#1d9e62" : "#98a2b3"}"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0" stroke="${on ? "#1d9e62" : "#98a2b3"}" stroke-width="2" fill="none"/><line x1="12" y1="17.5" x2="12" y2="21" stroke="${on ? "#1d9e62" : "#98a2b3"}" stroke-width="2"/>${on ? "" : '<line x1="4" y1="4" x2="20" y2="20" stroke="#d64545" stroke-width="2.2"/>'}</svg>`;
+const camSVG = (on) => `<svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="12.5" height="10" rx="2" fill="${on ? "#1d9e62" : "#98a2b3"}"/><path d="M15 10.2l6.5 -3.2v10l-6.5 -3.2z" fill="${on ? "#1d9e62" : "#98a2b3"}"/>${on ? "" : '<line x1="4" y1="4" x2="20" y2="20" stroke="#d64545" stroke-width="2.2"/>'}</svg>`;
+
+/* ---------- Rooms / zones ---------- */
+const ZONES = [
+  { id: "studioA", name: "Studio A: Venture", x: 2,  y: 4,  w: 30, h: 42 },
+  { id: "simlab",  name: "Simulation Lab",    x: 34, y: 4,  w: 32, h: 22 },
+  { id: "studioB", name: "Studio B: Games",   x: 68, y: 4,  w: 30, h: 42 },
+  { id: "commons", name: "The Commons",       x: 34, y: 30, w: 32, h: 42 },
+  { id: "critique",name: "Critique Wall",     x: 2,  y: 52, w: 30, h: 44 },
+  { id: "defense", name: "Defense Room",      x: 68, y: 52, w: 30, h: 44 },
+  { id: "library", name: "Library",           x: 34, y: 76, w: 15, h: 20 },
+  { id: "gallery", name: "The Gallery",       x: 51, y: 76, w: 15, h: 20 },
+];
+const ROOMS = {
+  studioA: { sub: "Crew workspace", body: "ENT 595 venture crews build here. Desks are persistent: your board, your ledger, and your half-built product stay exactly where you left them, because the studio never closes.", pinned: ["LockerBite pilot board, Week 4 build", "Wholly safety-check prototype, in critique", "Quarter Moon Studio release wall"], next: "Build Night, tonight 6:30 PM PT", agent: "Studio Steward (keeps boards, files, and deadlines in order)" },
+  studioB: { sub: "Crew workspace", body: "Game and media crews work in Studio B. Playtests run in the open, and other crews wander in to test builds the way visitors wander into a real studio.", pinned: ["CTY recompiler, coming-soon page live", "Level blockout, playable in browser", "Audio crew mix board, v3"], next: "Open playtest, Thursday 5:00 PM PT", agent: "Playtest Runner (recruits testers, logs sessions)" },
+  simlab: { sub: "Embodied practice", body: "Simulations no physical campus can afford: negotiate with an AI board that remembers last week, run a virtual company on live market data, rehearse the hard conversation where failure is cheap.", pinned: ["Term-sheet negotiation, round 3", "Dining-manager objection simulator", "Founder defense rehearsal room"], next: "Negotiation ladder, Wednesday 4:00 PM PT", agent: "Simulation Director (runs scenarios, keeps score honestly)" },
+  commons: { sub: "The hallway, rebuilt", body: "The social center of the campus. Serendipity is designed in: you cross paths here, overhear a critique, get pulled into a playtest. Presence is ambient, so the place feels inhabited, not archived.", pinned: ["Demo Friday lineup forming", "New crew introductions wall", "City chapter meetups: San Jose, Phoenix, Austin"], next: "Founder standup, daily 9:00 AM PT", agent: "Commons Host (introduces people who should meet)" },
+  critique: { sub: "Witness", body: "Work goes on the wall before it is finished, on purpose. Crews pin builds for structured critique from peers, journeymen, and faculty. Critique is the social fabric of the place.", pinned: ["14 builds pinned this week", "Critique rubric: claim, evidence, next step", "Journeyman office hours at the wall"], next: "Critique Hour, today 12:00 PM PT", agent: "Wall Keeper (schedules critique, archives the notes)" },
+  defense: { sub: "Judgment", body: "Gates and defenses happen here, chaired by faculty, in front of practitioner juries. This is where mastery is proved by work and defense, and where the record gets sealed.", pinned: ["Pivot Gate defenses, Week 6", "Jury roster: founders, operators, alumni", "Defense recordings enter the Proof Ledger"], next: "Public defense, Friday 3:00 PM PT", agent: "Defense Clerk (schedules juries, seals the record)" },
+  library: { sub: "The personal shelf", body: "Not a database login. A reading room where each student's shelf is curated by their tutor and their faculty: sources, exemplars, and the crew's shared references, one click from the studio floor.", pinned: ["Market data terminals", "Exemplar defenses from prior cohorts", "Citation and evidence help desk"], next: "Research clinic, Tuesday 2:00 PM PT", agent: "Shelf Curator (builds each student's reading shelf)" },
+  gallery: { sub: "The audience is in the room", body: "Finished and in-progress work, public by default. Employers, alumni, and other cohorts walk this floor. Quality stops needing to be policed when the audience is real.", pinned: ["This term's public outcome record", "Employer walk-throughs every Friday", "Alumni picks of the week"], next: "Employer gallery walk, Friday 11:00 AM PT", agent: "Gallery Guide (routes employer interest to crews)" },
+};
+
+/* ---------- People ---------- */
+const PEOPLE = [
+  { name: "Maya R.", role: "Student", crew: "Crew Atlas", zone: "commons", style: 1, mic: true,  cam: true,  work: "Polishing her Demo Friday build" },
+  { name: "Prof. Lucas", role: "Faculty", crew: "ENT 595", zone: "studioA", style: 5, mic: true, cam: false, work: "Chairing board reviews in Studio A" },
+  { name: "Jazmyn L.", role: "Student", crew: "Wholly", zone: "studioA", style: 2, mic: false, cam: false, work: "Testing the Safety Check flow" },
+  { name: "Chad Y.", role: "Student", crew: "CTY Technologies", zone: "studioB", style: 3, mic: true, cam: false, work: "Running a playtest of the recompiler page" },
+  { name: "Dean P.", role: "Faculty", crew: "Juries", zone: "defense", style: 0, mic: false, cam: true, work: "Reviewing Friday's defense roster" },
+  { name: "Priya S.", role: "Student", crew: "Crew Atlas", zone: "critique", style: 4, mic: true, cam: true, work: "Pinning a build to the Critique Wall" },
+  { name: "Marcus T.", role: "Student", crew: "Northwind Audio", zone: "studioB", style: 6, mic: false, cam: false, work: "Mixing the Week 5 demo track" },
+  { name: "Elena V.", role: "Student", crew: "Journeyman", zone: "critique", style: 7, mic: true, cam: false, work: "Journeyman office hours at the wall" },
+  { name: "Sam K.", role: "Student", crew: "Ledgerline", zone: "simlab", style: 0, mic: false, cam: true, work: "Round 3 of the negotiation simulation" },
+  { name: "Ana G.", role: "Student", crew: "Crew Atlas", zone: "library", style: 1, mic: false, cam: false, work: "Pulling market sources for the model" },
+  { name: "Tom W.", role: "Student", crew: "Veteran", zone: "commons", style: 3, mic: true, cam: false, work: "Meeting his crew in the Commons" },
+  { name: "Ruth D.", role: "Faculty", crew: "Academics", zone: "gallery", style: 4, mic: false, cam: false, work: "Walking the Gallery with an employer" },
+  { name: "Leo M.", role: "Student", crew: "Pixelforge", zone: "gallery", style: 6, mic: false, cam: true, work: "Hanging his level blockout in the Gallery" },
+  { name: "Nia B.", role: "Student", crew: "Wholly", zone: "studioA", style: 7, mic: true, cam: true, work: "Pairing with Jazmyn on the prototype" },
+];
+const you = { name: "You", role: "Student", zone: "commons", style: 0, mic: false, cam: false, work: "Exploring the campus" };
+
+/* ---------- Space engine ---------- */
+const space = $("space2d");
+const zoneEls = {};
+ZONES.forEach((z) => {
+  const d = document.createElement("div");
+  d.className = "zone"; d.dataset.zone = z.id;
+  d.style.left = z.x + "%"; d.style.top = z.y + "%"; d.style.width = z.w + "%"; d.style.height = z.h + "%";
+  d.innerHTML = `<span class="zone-label">${z.name}</span>`;
+  d.addEventListener("click", () => selectRoom(z.id));
+  space.appendChild(d); zoneEls[z.id] = d;
+});
+function zoneOf(x, y) {
+  for (const z of ZONES) if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) return z.id;
+  return "commons";
+}
+function makePersonEl(p, isYou) {
+  const el = document.createElement("div");
+  el.className = "person" + (p.role === "Faculty" ? " faculty" : "") + (isYou ? " you" : "");
+  el.innerHTML = `
+    <div class="badges">
+      <span class="badge mic">${micSVG(p.mic)}</span>
+      <span class="badge cam">${camSVG(p.cam)}</span>
+    </div>
+    <span class="pname">${p.name}</span>
+    ${p.role === "Faculty" ? '<span class="prole">Faculty</span>' : ""}
+    <div class="avatar-body">${avatarSVG(AVATAR_STYLES[p.style])}</div>`;
+  el.addEventListener("click", (e) => { e.stopPropagation(); selectPerson(p, isYou); });
+  space.appendChild(el);
+  const z = ZONES.find((zz) => zz.id === p.zone);
+  p.x = z.x + z.w * (0.25 + Math.random() * 0.5);
+  p.y = z.y + z.h * (0.3 + Math.random() * 0.45);
+  p.tx = p.x; p.ty = p.y; p.el = el; p.wait = Math.random() * 3000;
+  return el;
+}
+PEOPLE.forEach((p) => makePersonEl(p, false));
+makePersonEl(you, true);
+
+function refreshBadges(p) {
+  const badges = p.el.querySelectorAll(".badge");
+  badges[0].innerHTML = micSVG(p.mic);
+  badges[0].classList.toggle("on", p.mic);
+  badges[1].innerHTML = camSVG(p.cam);
+  badges[1].classList.toggle("on", p.cam);
+}
+PEOPLE.concat([you]).forEach(refreshBadges);
+
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min(64, now - last); last = now;
+  PEOPLE.concat([you]).forEach((p) => {
+    const dx = p.tx - p.x, dy = p.ty - p.y, dist = Math.hypot(dx, dy);
+    if (dist < 0.4) {
+      p.wait -= dt;
+      if (p.wait <= 0) {
+        if (Math.random() < 0.12) p.zone = ZONES[Math.floor(Math.random() * ZONES.length)].id;
+        const z = ZONES.find((zz) => zz.id === p.zone);
+        p.tx = z.x + 3 + Math.random() * (z.w - 6);
+        p.ty = z.y + z.h * 0.3 + Math.random() * (z.h * 0.55);
+        p.wait = 1500 + Math.random() * 4500;
+      }
+    } else {
+      const sp = (p === you ? 0.006 : 0.009) * dt;
+      p.x += (dx / dist) * Math.min(sp, dist);
+      p.y += (dy / dist) * Math.min(sp, dist);
+    }
+    p.el.style.left = p.x + "%"; p.el.style.top = p.y + "%";
+    if (p.mic && Math.random() < 0.02) p.el.querySelector(".mic").classList.toggle("speaking");
+  });
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* ---------- Detail panel ---------- */
+const detail = $("roomDetail");
+function selectRoom(id) {
+  document.querySelectorAll(".zone").forEach((z) => z.classList.toggle("selected", z.dataset.zone === id));
+  document.querySelectorAll(".person").forEach((el) => el.classList.remove("selected"));
+  const r = ROOMS[id];
+  const inside = PEOPLE.concat([you]).filter((p) => zoneOf(p.x, p.y) === id);
+  detail.innerHTML = `<div class="rd-sub">${r.sub}</div><h3>${ZONES.find((z) => z.id === id).name}</h3>
+    <p>${r.body}</p>
+    <div class="rd-label">Pinned here</div><ul>${r.pinned.map((x) => `<li>${x}</li>`).join("")}</ul>
+    <div class="rd-label">Next live moment</div><p>${r.next}</p>
+    <div class="rd-label">Agent on duty</div><p>${r.agent}</p>
+    <div class="rd-label">In this room now</div><p>${inside.length ? inside.map((p) => p.name).join(", ") : "Nobody at this second. The room stays open."}</p>`;
+}
+function selectPerson(p, isYou) {
+  document.querySelectorAll(".zone").forEach((z) => z.classList.remove("selected"));
+  document.querySelectorAll(".person").forEach((el) => el.classList.remove("selected"));
+  p.el.classList.add("selected");
+  detail.innerHTML = `<div class="rd-sub">${p.role}${isYou ? " (that's you)" : ""}</div><h3>${p.name}</h3>
+    <p>${p.work}.</p>
+    <div class="rd-label">Crew</div><p>${p.crew}</p>
+    <div class="rd-label">Right now</div><p>In ${ZONES.find((z) => z.id === zoneOf(p.x, p.y)).name}. Mic ${p.mic ? "on" : "off"}, camera ${p.cam ? "on" : "off"}: the icons above every avatar are live state, so presence is honest, never faked.</p>
+    ${p.role === "Faculty" ? '<div class="rd-label">Faculty note</div><p>Faculty are instructors of record. Their gavels, gates, and defenses happen in person, in the room, never by agent.</p>' : ""}`;
+}
+selectRoom("commons");
+
+/* ---------- Your avatar + mic/camera ---------- */
+const picker = $("avatarPicker");
+AVATAR_STYLES.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.className = "avatar-choice" + (i === you.style ? " selected" : "");
+  b.setAttribute("role", "radio"); b.setAttribute("aria-checked", i === you.style ? "true" : "false");
+  b.innerHTML = avatarSVG(s);
+  b.addEventListener("click", () => {
+    you.style = i;
+    you.el.querySelector(".avatar-body").innerHTML = avatarSVG(AVATAR_STYLES[i]);
+    picker.querySelectorAll(".avatar-choice").forEach((c, j) => {
+      c.classList.toggle("selected", j === i); c.setAttribute("aria-checked", j === i ? "true" : "false");
+    });
+    logEvent("You", "changed avatars in the Commons");
+  });
+  picker.appendChild(b);
+});
+let camStream = null;
+$("micBtn").addEventListener("click", () => {
+  you.mic = !you.mic;
+  $("micBtn").textContent = "Mic: " + (you.mic ? "On" : "Off");
+  $("micBtn").classList.toggle("on", you.mic);
+  $("micBtn").setAttribute("aria-pressed", String(you.mic));
+  refreshBadges(you);
+  logEvent("You", you.mic ? "turned your mic on" : "muted your mic");
+});
+$("camBtn").addEventListener("click", async () => {
+  you.cam = !you.cam;
+  $("camBtn").textContent = "Camera: " + (you.cam ? "On" : "Off");
+  $("camBtn").classList.toggle("on", you.cam);
+  $("camBtn").setAttribute("aria-pressed", String(you.cam));
+  const old = you.el.querySelector(".video-bubble"); if (old) old.remove();
+  if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
+  if (you.cam) {
+    const bubble = document.createElement("div");
+    bubble.className = "video-bubble";
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      const v = document.createElement("video");
+      v.autoplay = true; v.muted = true; v.playsInline = true; v.srcObject = camStream;
+      bubble.appendChild(v);
+      $("controlNote").textContent = "That is your real webcam, shown above your avatar exactly as classmates would see it.";
+    } catch (e) {
+      bubble.innerHTML = `<div class="cam-sim">YOU</div>`;
+      $("controlNote").textContent = "Camera permission was not available in this window, so your avatar carries a simulated camera tile. On your own signed-in device, this bubble is your live webcam feed.";
+    }
+    you.el.appendChild(bubble);
+    logEvent("You", "turned your camera on");
+  } else {
+    $("controlNote").textContent = "Your mic and camera state show above your avatar, like everyone else's.";
+    logEvent("You", "turned your camera off");
+  }
+  refreshBadges(you);
+});
+
+/* ---------- Activity feed + presence ---------- */
+const feed = $("activityFeed");
+const EVENTS = [
+  ["Maya R.", "moved a build to In Critique on the Studio Board"],
+  ["Prof. Lucas", "opened board reviews in Studio A"],
+  ["Priya S.", "pinned a build to the Critique Wall"],
+  ["Chad Y.", "started a playtest in Studio B"],
+  ["Gallery Guide", "routed an employer to the Pixelforge crew"],
+  ["Elena V.", "began journeyman office hours at the Critique Wall"],
+  ["Sam K.", "entered round 3 of the negotiation simulation"],
+  ["Defense Clerk", "sealed a defense record to the Proof Ledger"],
+  ["Commons Host", "introduced two crews who should meet"],
+  ["Nia B.", "joined Jazmyn at the Wholly prototype"],
+];
+let evIdx = 0;
+function logEvent(who, what) {
+  const li = document.createElement("li");
+  const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  li.innerHTML = `<span class="t">${t}</span><b>${who}</b> ${what}`;
+  feed.prepend(li);
+  while (feed.children.length > 6) feed.lastChild.remove();
+}
+for (let i = 0; i < 4; i++) { const e = EVENTS[evIdx++ % EVENTS.length]; logEvent(e[0], e[1]); }
+setInterval(() => { const e = EVENTS[evIdx++ % EVENTS.length]; logEvent(e[0], e[1]); }, 4200);
+let presence = 47;
+setInterval(() => {
+  presence = Math.max(41, Math.min(56, presence + (Math.random() < 0.5 ? -1 : 1) * Math.ceil(Math.random() * 2)));
+  $("presenceCount").textContent = presence;
+}, 5000);
+
+/* ---------- Crews + Studio Board ---------- */
+const CREWS = [
+  { name: "Crew Atlas", guild: "Journeymen present", meta: "Venture studio crew, ENT 595", roles: [["Maya R.", "Builder"], ["Priya S.", "Critic"], ["Ana G.", "Presenter"], ["Tom W.", "Closer"]] },
+  { name: "Wholly", guild: "Apprentices", meta: "Supplement safety venture", roles: [["Jazmyn L.", "Builder"], ["Nia B.", "Critic"]] },
+  { name: "Pixelforge", guild: "Apprentices", meta: "Game design crew", roles: [["Leo M.", "Builder"], ["Chad Y.", "Playtest lead"]] },
+];
+$("crewAtlas").innerHTML = CREWS.map((c) => `<div class="crew"><span class="guild-tag">${c.guild}</span><h3>${c.name}</h3><div class="crew-meta">${c.meta}. Roles rotate weekly.</div>${c.roles.map((r) => `<div class="role-line"><b>${r[1]}:</b> ${r[0]}</div>`).join("")}</div>`).join("");
+const COLS = ["Building", "In Critique", "Ready to Defend"];
+let board = [
+  { title: "Wholly Safety Check prototype", meta: "Wholly crew, Week 4 build", col: 0 },
+  { title: "LockerBite pilot board", meta: "Studio A sample venture", col: 1 },
+  { title: "CTY recompiler landing page", meta: "CTY Technologies, live link shipped", col: 1 },
+  { title: "Pixelforge level blockout", meta: "Playable in browser", col: 2 },
+  { title: "Northwind demo track v3", meta: "Audio crew mix", col: 0 },
+];
+function renderBoard() {
+  $("studioBoard").innerHTML = COLS.map((c, ci) => `<div class="board-col"><h4>${c}</h4>${board.filter((w) => w.col === ci).map((w) => {
+    const gi = board.indexOf(w);
+    return `<div class="work-card"><div class="wc-title">${w.title}</div><div class="wc-meta">${w.meta}</div><div class="wc-actions">${ci > 0 ? `<button class="mini-btn" data-move="${gi}|-1">Back</button>` : ""}${ci < 2 ? `<button class="mini-btn" data-move="${gi}|1">Advance</button>` : ""}</div></div>`;
+  }).join("") || '<div class="wc-meta">Nothing here yet.</div>'}</div>`).join("");
+  $("studioBoard").querySelectorAll("[data-move]").forEach((b) => b.addEventListener("click", () => {
+    const [gi, d] = b.dataset.move.split("|").map(Number);
+    board[gi].col += d; renderBoard();
+    logEvent("Studio Board", `"${board[gi].title}" moved to ${COLS[board[gi].col]}`);
+  }));
+}
+renderBoard();
+
+/* ---------- Heartbeat ---------- */
+const BEATS = [
+  { time: "Daily, 9:00 AM PT", name: "Founder Standup", body: "Crews report one win, one blocker, one ask. Fifteen minutes, standing, in the Commons.", count: 38 },
+  { time: "Today, 12:00 PM PT", name: "Critique Hour", body: "Pinned builds get structured critique at the wall: claim, evidence, next step.", count: 24 },
+  { time: "Tonight, 6:30 PM PT", name: "Build Night", body: "Studios open late with faculty and journeymen on the floor. Ship something before you leave.", count: 51 },
+  { time: "Friday, 3:00 PM PT", name: "Public Defense", body: "One crew defends in front of a practitioner jury. The Gallery watches. The record is sealed.", count: 67 },
+];
+$("heartbeat").innerHTML = BEATS.map((b, i) => `<div class="beat"><div class="beat-time">${b.time}</div><h3>${b.name}</h3><p>${b.body}</p><button class="btn toggle" data-beat="${i}">Join</button><span class="beat-count" id="beatCount${i}">${b.count} in</span></div>`).join("");
+$("heartbeat").querySelectorAll("[data-beat]").forEach((btn) => btn.addEventListener("click", () => {
+  const i = Number(btn.dataset.beat), joined = btn.classList.toggle("on");
+  btn.textContent = joined ? "Joined" : "Join";
+  BEATS[i].count += joined ? 1 : -1;
+  $("beatCount" + i).textContent = BEATS[i].count + " in";
+  if (joined) logEvent("You", `joined ${BEATS[i].name}`);
+}));
+
+/* ---------- Personas ---------- */
+const PERSONAS = [
+  { name: "Maya, first-generation, working days", sub: "Retail shift worker. Studies in the seams of the day. Her crew is her campus.", rows: [["6:40 AM", "<b>Commons, phone.</b> Checks the crew board over coffee; her tutor queued two retrieval questions from yesterday's build."], ["1:15 PM", "<b>Studio A, lunch break.</b> Twenty focused minutes: advances the prototype card, leaves a voice note for her crew."], ["7:30 PM", "<b>Critique Hour replay, then live Build Night.</b> Her build gets critiqued in the room; she defends the pricing call herself."], ["Sunday", "<b>City chapter meetup.</b> Her online crew meets in person at the San Jose chapter. The place has a local address."]] },
+  { name: "Tom, veteran, nights", sub: "Works nights, sleeps days. First contact at USV was a human, by rule, and it stayed that way.", rows: [["3:00 PM", "<b>Wakes to a campus that never closed.</b> Overnight, his crew advanced two cards and an agent summarized the standup he slept through."], ["4:30 PM", "<b>Simulation Lab.</b> Negotiation reps against the AI board before his shift; failure is cheap at 4 PM."], ["11:45 PM", "<b>Break at work.</b> Journeyman office hours run a second shift for night students; he gets critique live, not next-day."], ["Weekly", "<b>Defense Room.</b> His gate defense is chaired by faculty on a schedule built for people who work."]] },
+  { name: "Ana, parent, early mornings", sub: "Two kids, one degree. Her campus hours are 5 AM and nap time, and the design respects both.", rows: [["5:05 AM", "<b>Library, quiet shelf.</b> Her tutor staged the day's reading in twelve-minute pieces that fit before the house wakes."], ["12:30 PM", "<b>Nap-time sprint.</b> She closes the crew's evidence card while her critic reviews it live from another time zone."], ["8:45 PM", "<b>Gallery walk with her partner.</b> Her work is public and she is proud of it; the audience includes her family."], ["Termly", "<b>Intensive weekend.</b> Her crew meets in person. Childcare is a line item, not an afterthought."]] },
+];
+function renderPersona(i) {
+  $("personaTabs").innerHTML = PERSONAS.map((p, j) => `<button class="persona-tab${j === i ? " selected" : ""}" data-p="${j}">${p.name.split(",")[0]}: ${p.name.split(",")[1].trim()}</button>`).join("");
+  $("personaTabs").querySelectorAll("[data-p]").forEach((b) => b.addEventListener("click", () => renderPersona(Number(b.dataset.p))));
+  const p = PERSONAS[i];
+  $("personaDay").innerHTML = `<h3>${p.name}</h3><div class="pd-sub">${p.sub}</div><div class="timeline">${p.rows.map((r) => `<div class="tl-row"><span class="tl-time">${r[0]}</span><span class="tl-text">${r[1]}</span></div>`).join("")}</div>`;
+}
+renderPersona(0);
+
+/* ---------- Gallery ---------- */
+const WORKS = [
+  { title: "Wholly Safety Check", meta: "Wholly crew, Business", cat: "Business", color: "#1f8a8a", jury: "<b>Jury:</b> Shipped, honest about its limits, and the reference-value verification plan is exactly right. This is what proof looks like." },
+  { title: "Recompiler, Coming Soon", meta: "CTY Technologies, Games", cat: "Games", color: "#0F2040", jury: "<b>Jury:</b> A landing page at this stage is a real ship. 41 hand-raises in week one says the audience is real too." },
+  { title: "Level Blockout: Tasman Run", meta: "Pixelforge, Games", cat: "Games", color: "#5b7fb4", jury: "<b>Jury:</b> Playable in the browser, critiqued twice at the wall, visibly better for it." },
+  { title: "Demo Track v3", meta: "Northwind Audio, Audio", cat: "Audio", color: "#7a4fa3", jury: "<b>Jury:</b> Mixed in the open, with the crew's critique thread attached. Process is part of the exhibit." },
+  { title: "LockerBite Pilot Board", meta: "Studio A sample, Business", cat: "Business", color: "#F26522", jury: "<b>Jury:</b> The sample every new crew studies: claims labeled, evidence attached, decision stated plainly." },
+  { title: "Tasman Brand System", meta: "Design crew, Design", cat: "Design", color: "#c2432e", jury: "<b>Jury:</b> A full identity built in public over five weeks. The Gallery watched it get good." },
+];
+const CATS = ["All", "Games", "Business", "Audio", "Design"];
+function renderGallery(cat) {
+  $("galleryFilters").innerHTML = CATS.map((c) => `<button class="persona-tab${c === cat ? " selected" : ""}" data-cat="${c}">${c}</button>`).join("");
+  $("galleryFilters").querySelectorAll("[data-cat]").forEach((b) => b.addEventListener("click", () => renderGallery(b.dataset.cat)));
+  $("gallery").innerHTML = WORKS.filter((w) => cat === "All" || w.cat === cat).map((w) => `<div class="g-card"><div class="g-art" style="background:${w.color}">${w.title}</div><div class="g-body"><h3>${w.title}</h3><div class="g-meta">${w.meta}</div><div class="jury">${w.jury}</div></div></div>`).join("");
+}
+renderGallery("All");
+
+/* ---------- Agents / humans / principles ---------- */
+$("agentList").innerHTML = [
+  "<b>Tutors</b> that stage, quiz, and pace, and never do the student's thinking",
+  "<b>Studio Stewards</b> that keep boards, files, ledgers, and deadlines in order",
+  "<b>Simulation Directors</b> that run practice worlds and keep score honestly",
+  "<b>Wall Keepers and Clerks</b> that schedule critique and defenses and seal records",
+  "<b>Hosts and Guides</b> that make introductions and route the audience to the work",
+].map((x) => `<li>${x}</li>`).join("");
+$("humanList").innerHTML = [
+  "<b>Faculty</b> chair the gates and defenses and sign every mastery decision",
+  "<b>Juries</b> of practitioners judge the work in public",
+  "<b>Journeymen</b> mentor the crews below them; teaching is the advanced curriculum",
+  "<b>Advisors</b> take the call when a student wavers. Agents never argue a student out of leaving (the Maya Rule)",
+  "<b>The Registrar</b> seals the credential, personally",
+].map((x) => `<li>${x}</li>`).join("");
+$("principles").innerHTML = [
+  ["01", "Place", "A persistent campus you inhabit, not a platform you log into. Presence is ambient and honest."],
+  ["02", "Crews", "Persistent teams with names, roles, and co-owned artifacts. Group work is the operating system."],
+  ["03", "Heartbeat", "An asynchronous river with a synchronous pulse: standups, build nights, critique hours, defenses."],
+  ["04", "Audience", "Work lives in public galleries. Employers and alumni walk the floor. Witness creates quality."],
+  ["05", "Practice", "Simulations and rehearsal worlds where failure is cheap, vivid, and remembered by the system."],
+  ["06", "City", "Online students get local chapters, meetups, and intensives. Belonging has a street address."],
+  ["07", "Environment", "The place itself teaches: retrieval, spacing, and exemplars built into the furniture."],
+].map((p) => `<div class="principle"><div class="p-num">Principle ${p[0]}</div><h3>${p[1]}</h3><p>${p[2]}</p></div>`).join("");
+
+/* ---------- Human modal ---------- */
+$("humanBtn").addEventListener("click", () => { $("humanModal").hidden = false; });
+$("humanClose").addEventListener("click", () => { $("humanModal").hidden = true; });
+$("humanModal").addEventListener("click", (e) => { if (e.target === $("humanModal")) $("humanModal").hidden = true; });
