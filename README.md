@@ -76,3 +76,7 @@ Registration asks one extra question: student, or faculty/staff. Faculty and sta
 ## Context
 
 Grounded in USV's real mix (285 of 477 students exclusively online, IPEDS 2024-25) and in the design doctrine written as Part 4B, "The Online Campus, Reinvented," of the Operation Dragonfire playbook.
+
+## Enter the Campus (immersive mode)
+
+The overview page is the map; the campus itself is a place. **Enter the Campus** (hero button) drops you into a full-screen 2,200 by 1,400 world: you spawn in the Commons, the camera follows your avatar, and you walk by clicking or tapping anywhere (arrow keys and WASD work too). Eight rooms are laid out as real space: Venture Studio, Simulation Lab, Game Dev Lab, the Commons, Critique Wall, Defense Room, Learning Resource Center, and the Gallery. Glowing doors on the four edges lead inside Faculty Row, the Entrepreneurship Studio, the Classrooms, and the Departments; walking up to a door and pausing opens it, and the working rooms (offices, classrooms, advisors, crew studios, gallery, observatory) present as interior sheets over the floor, exactly as they function on the overview page. The 90-second tour now runs inside the campus: your avatar walks the route and the doors open on cue, with no page scrolling. There are no simulated people anywhere: every person on either floor is a real, signed-in account, and the presence pill counts real people only.

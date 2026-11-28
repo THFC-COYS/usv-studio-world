@@ -38,7 +38,7 @@
       <button class="btn auth-submit" type="submit">Set new password and walk in</button>
     </form>
     <button class="auth-link" id="forgotBtn" type="button">Forgot password</button>
-    <p class="auth-note">Accounts are real and you stay signed in on this device. The classmates on the floor are simulated for now, so you may be the first real person in here. That is rather the point of a front door.</p>
+    <p class="auth-note">Accounts are real and you stay signed in on this device. Every person on the floor is a real, signed-in account, so you may be the first real person in here. That is rather the point of a front door.</p>
     <div class="guest-card">
       <div class="guest-title">Just looking? Walk in as a guest.</div>
       <p class="guest-sub">No account needed to look around. Two doors, on purpose:</p>
@@ -60,7 +60,7 @@
     </div>
   </div>
   <div class="topbar-right">
-    <div class="presence-pill"><span class="dot live"></span><span id="presenceCount">47</span> people in the campus now</div>
+    <div class="presence-pill"><span class="dot live"></span><span id="presenceCount">1</span> <span id="presenceWord">person</span> in the campus now</div>
     <div id="guestChip" hidden><span>Visiting as a guest</span><button class="btn small" id="guestExit" type="button">Exit guest mode</button></div>
     <div id="gameBar" hidden><span class="gb-item" title="Your day streak"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2s1.2 3.6-1.4 6.2C8.2 10.6 7 12.8 7 15.2A5.2 5.2 0 0 0 17.4 15c0-1.9-.8-3.4-1.8-4.8-.5 1-1.2 1.8-2.1 2.1.3-2 .1-6.4-1.5-10.3z" fill="#F26522"/></svg><b id="gbStreak">0</b>&nbsp;day streak</span><span class="gb-item"><b id="gbSparks">0</b>&nbsp;Sparks</span><span class="gb-rank" id="gbRank">Newcomer</span></div>
     <div id="sessionBox" hidden><span>Signed in as <b id="sessionName"></b></span><button class="btn ghost" id="signOutBtn">Sign out</button></div>
@@ -74,7 +74,7 @@
   </div>
   <h1>Online education, rebuilt as <span class="hl">a place.</span></h1>
   <p class="lede">Not a message board. Not a filing cabinet of videos. A persistent campus where crews build real work in public, agents carry the processing, and humans keep the judgment. This is a working coded prototype of the Phase 3 learning layer in Operation Dragonfire.</p>
-  <div style="margin-top:18px"><button class="btn primary" id="tourBtn" type="button">Take the 90-second tour</button></div>
+  <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" id="enterBtn1" type="button">Enter the Campus</button><button class="btn" id="tourBtn" type="button">Take the 90-second tour</button></div>
   <div class="hero-facts">
     <div class="fact"><span class="fact-num">285 of 477</span><span class="fact-label">USV students are exclusively online today (IPEDS 2024-25)</span></div>
     <div class="fact"><span class="fact-num">8 rooms</span><span class="fact-label">One campus: studios, galleries, defense rooms, a commons</span></div>
@@ -388,6 +388,26 @@
   <div class="tour-title" id="tourTitle"></div>
   <p class="tour-text" id="tourText"></p>
   <div class="tour-btns"><button class="btn small" id="tourBack" type="button">Back</button><button class="btn small primary" id="tourNext" type="button">Next</button><button class="btn small ghost" id="tourEnd" type="button">End tour</button></div>
+</div>
+<div id="immersive" hidden>
+  <div id="immWorldWrap"><div id="immWorld"></div></div>
+  <div id="immHud">
+    <div class="imm-hud-left"><b>The Studio World</b><span id="immRoomLabel">The Commons</span></div>
+    <button class="btn small primary" id="immExit" type="button">Exit campus</button>
+  </div>
+  <div id="immCard" hidden>
+    <div class="imm-card-title" id="immCardTitle"></div>
+    <p class="imm-card-body" id="immCardBody"></p>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn small primary" id="immCardEnter" type="button" style="display:none">Step inside</button>
+      <button class="btn small" id="immCardClose" type="button">Keep walking</button>
+    </div>
+  </div>
+  <div id="immSheet" hidden>
+    <div class="imm-sheet-head"><b id="immSheetTitle"></b><button class="btn small" id="immSheetBack" type="button">Back to the floor</button></div>
+    <div id="immSheetBody"></div>
+  </div>
+  <div id="immHint">Click or tap anywhere to walk. Arrow keys work too. Glowing doors lead inside.</div>
 </div>
 </body>
 </html>

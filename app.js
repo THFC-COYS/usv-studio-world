@@ -56,22 +56,7 @@ const ROOMS = {
 };
 
 /* ---------- People ---------- */
-const PEOPLE = [
-  { name: "Maya R.", role: "Student", crew: "Crew Atlas", zone: "commons", style: 1, mic: true,  cam: true,  work: "Polishing her Demo Friday build" },
-  { name: "Prof. Lucas", role: "Faculty", crew: "ENT 595", zone: "studioA", style: 5, mic: true, cam: false, work: "Chairing board reviews in Studio A" },
-  { name: "Jazmyn L.", role: "Student", crew: "Wholly", zone: "studioA", style: 2, mic: false, cam: false, work: "Testing the Safety Check flow" },
-  { name: "Chad Y.", role: "Student", crew: "CTY Technologies", zone: "studioB", style: 3, mic: true, cam: false, work: "Running a playtest of the recompiler page" },
-  { name: "Dean P.", role: "Faculty", crew: "Juries", zone: "defense", style: 0, mic: false, cam: true, work: "Reviewing Friday's defense roster" },
-  { name: "Priya S.", role: "Student", crew: "Crew Atlas", zone: "critique", style: 4, mic: true, cam: true, work: "Pinning a build to the Critique Wall" },
-  { name: "Marcus T.", role: "Student", crew: "Northwind Audio", zone: "studioB", style: 6, mic: false, cam: false, work: "Mixing the Week 5 demo track" },
-  { name: "Elena V.", role: "Student", crew: "Journeyman", zone: "critique", style: 7, mic: true, cam: false, work: "Journeyman office hours at the wall" },
-  { name: "Sam K.", role: "Student", crew: "Ledgerline", zone: "simlab", style: 0, mic: false, cam: true, work: "Round 3 of the negotiation simulation" },
-  { name: "Ana G.", role: "Student", crew: "Crew Atlas", zone: "library", style: 1, mic: false, cam: false, work: "Pulling market sources for the model" },
-  { name: "Tom W.", role: "Student", crew: "Veteran", zone: "commons", style: 3, mic: true, cam: false, work: "Meeting his crew in the Commons" },
-  { name: "Ruth D.", role: "Faculty", crew: "Academics", zone: "gallery", style: 4, mic: false, cam: false, work: "Walking the Gallery with an employer" },
-  { name: "Leo M.", role: "Student", crew: "Pixelforge", zone: "gallery", style: 6, mic: false, cam: true, work: "Hanging his level blockout in the Gallery" },
-  { name: "Nia B.", role: "Student", crew: "Wholly", zone: "studioA", style: 7, mic: true, cam: true, work: "Pairing with Jazmyn on the prototype" },
-];
+const PEOPLE = []; // No simulated people: every person on this floor is a real, signed-in account.
 const you = { name: "You", role: "Student", zone: "commons", style: 0, mic: false, cam: false, work: "Exploring the campus" };
 
 /* ---------- Space engine ---------- */
@@ -167,8 +152,8 @@ function tick(now) {
       p.x += (dx / dist) * Math.min(sp, dist);
       p.y += (dy / dist) * Math.min(sp, dist);
     }
-    p.el.style.left = p.x + "%"; p.el.style.top = p.y + "%";
-    p.el.classList.toggle("walking", dist >= 0.4);
+    if (p === you && window.__immOpen) { /* the immersive loop owns your avatar inside the campus */ }
+    else { p.el.style.left = p.x + "%"; p.el.style.top = p.y + "%"; p.el.classList.toggle("walking", dist >= 0.4); }
     if (p.mic && Math.random() < 0.02) p.el.querySelector(".mic").classList.toggle("speaking");
   });
   requestAnimationFrame(tick);
@@ -270,16 +255,14 @@ $("camBtn").addEventListener("click", async () => {
 /* ---------- Activity feed + presence ---------- */
 const feed = $("activityFeed");
 const EVENTS = [
-  ["Maya R.", "moved a build to In Critique on the Studio Board"],
-  ["Prof. Lucas", "opened board reviews in Studio A"],
-  ["Priya S.", "pinned a build to the Critique Wall"],
-  ["Chad Y.", "started a playtest in Studio B"],
-  ["Gallery Guide", "routed an employer to the Pixelforge crew"],
-  ["Elena V.", "began journeyman office hours at the Critique Wall"],
-  ["Sam K.", "entered round 3 of the negotiation simulation"],
+  ["Studio Steward", "straightened the Crew Atlas board in the Venture Studio"],
+  ["Gallery Guide", "hung a fresh outcome record in the Gallery"],
   ["Defense Clerk", "sealed a defense record to the Proof Ledger"],
-  ["Commons Host", "introduced two crews who should meet"],
-  ["Nia B.", "joined Jazmyn at the Wholly prototype"],
+  ["Commons Host", "set out the board-meeting tables in the Commons"],
+  ["Admissions Scout", "greeted a Future Dragon at the front door"],
+  ["Registrar Seal", "verified a record with the human Registrar"],
+  ["Library Keeper", "shelved new founder readings in the Resource Center"],
+  ["Aid Explainer", "walked a family through a money plan, in plain English"],
 ];
 let evIdx = 0;
 function logEvent(who, what) {
@@ -291,17 +274,18 @@ function logEvent(who, what) {
 }
 for (let i = 0; i < 4; i++) { const e = EVENTS[evIdx++ % EVENTS.length]; logEvent(e[0], e[1]); }
 setInterval(() => { const e = EVENTS[evIdx++ % EVENTS.length]; logEvent(e[0], e[1]); }, 4200);
-let presence = 47;
+function realPeopleCount() { return document.querySelectorAll(".person.remote").length + 1; }
 setInterval(() => {
-  presence = Math.max(41, Math.min(56, presence + (Math.random() < 0.5 ? -1 : 1) * Math.ceil(Math.random() * 2)));
-  $("presenceCount").textContent = presence;
-}, 5000);
+  const n = realPeopleCount();
+  $("presenceCount").textContent = n;
+  const w = $("presenceWord"); if (w) w.textContent = n === 1 ? "person" : "people";
+}, 3000);
 
 /* ---------- Crews + Studio Board ---------- */
 const CREWS = [
   { name: "Crew Atlas", guild: "Journeymen present", meta: "Venture studio crew, ENT 595", roles: [["Maya R.", "Builder"], ["Priya S.", "Critic"], ["Ana G.", "Presenter"], ["Tom W.", "Closer"]] },
-  { name: "Wholly", guild: "Apprentices", meta: "Supplement safety venture", roles: [["Jazmyn L.", "Builder"], ["Nia B.", "Critic"]] },
-  { name: "Pixelforge", guild: "Apprentices", meta: "Game design crew", roles: [["Leo M.", "Builder"], ["Chad Y.", "Playtest lead"]] },
+  { name: "Wholly", guild: "Apprentices", meta: "Supplement safety venture", roles: [["Renata V.", "Builder"], ["Nia B.", "Critic"]] },
+  { name: "Pixelforge", guild: "Apprentices", meta: "Game design crew", roles: [["Leo M.", "Builder"], ["Owen P.", "Playtest lead"]] },
 ];
 $("crewAtlas").innerHTML = CREWS.map((c) => `<div class="crew"><span class="guild-tag">${c.guild}</span><h3>${c.name}</h3><div class="crew-meta">${c.meta}. Roles rotate weekly.</div>${c.roles.map((r) => `<div class="role-line"><b>${r[1]}:</b> ${r[0]}</div>`).join("")}</div>`).join("");
 const COLS = ["Building", "In Critique", "Ready to Defend"];
@@ -532,7 +516,7 @@ const OFFICES = [
   { name: "Prof. Greg Lucas", title: "Faculty, Entrepreneurship", course: "ENT 595: The Founder Residency", hours: "Mondays and Fridays, 11:00 AM to 12:00 PM Pacific", open: true, demo: true,
     pinned: ["Week 4 Operating Report rubric, on the desk", "Demo Day jury invitations, going out this week", "Office door rule: if it is open, walk in"],
     blurb: "The founding faculty office on the row, shown as a sample. Board reviews, venture questions, and the occasional hard truth about your evidence, delivered kindly." },
-  { name: "Dean P.", title: "Faculty, Juries and Defenses", course: "Founder Defense panels", hours: "By appointment, booked through the Defense Clerk", open: false, demo: true,
+  { name: "Dr. Osei", title: "Faculty, Juries and Defenses", course: "Founder Defense panels", hours: "By appointment, booked through the Defense Clerk", open: false, demo: true,
     pinned: ["Friday defense roster", "Jury scoring sheets, sealed until the defense"],
     blurb: "The defense office. Knock and leave a note; jury business runs on a schedule, not on drop-ins." },
   { name: "Ruth D.", title: "Faculty, Academics", course: "Curriculum and the studio catalog", hours: "Tuesdays and Thursdays, 2:00 to 3:30 PM Pacific", open: true, demo: true,
@@ -581,7 +565,7 @@ const OFFICE_EXTRAS = {
       ],
     },
   },
-  "Dean P.": {
+  "Dr. Osei": {
     resources: [
       { type: "Reading", title: "Founder Defense rubric", note: "Dossier 10, Pitch and Q and A 10, Advisory Working Session 4, Continuity Plan 6. Thirty points, all of them earned in public." },
       { type: "Notes", title: "Sample claim trace, annotated", note: "One claim followed from the pitch back through the Ledger to the raw conversation. This is the standard." },
@@ -774,7 +758,7 @@ function roomNotes(id) { try { return JSON.parse(localStorage.getItem("sw-notes-
 function seedNotes(id) {
   const seeds = {
     tasman: [{ text: "Board prep moved to Thursday so Friday's defense is a rehearsal, not a first run.", meta: "Maya R., Builder" }, { text: "Pricing claim is still Untested. Nobody quotes it until the interviews land.", meta: "Priya S., Critic" }],
-    diablo: [{ text: "Safety Check flow v2 is on the rig. Break it before Thursday, please.", meta: "Jazmyn L., Builder" }],
+    diablo: [{ text: "Safety Check flow v2 is on the rig. Break it before Thursday, please.", meta: "Renata V., Builder" }],
     palm: [{ text: "Playtest build is playable in the browser. Leave frame-rate notes here, not in chat.", meta: "Leo M., Builder" }],
     mission: [],
   };
@@ -1778,47 +1762,46 @@ if ($("guestFuture")) $("guestFuture").addEventListener("click", () => enterGues
 if ($("guestVet")) $("guestVet").addEventListener("click", () => enterGuest("veteran"));
 if ($("guestExit")) $("guestExit").addEventListener("click", () => location.reload());
 
-/* ---------- The 90-second tour ---------- */
+/* ---------- The 90-second tour (runs inside the campus) ---------- */
 const TOUR_STEPS = [
-  { t: "hero", title: "A university you can walk into", text: "This is the Studio World: a persistent online campus for the University of Silicon Valley. Not a message board with videos attached. A place, with rooms, people, and work in public." },
-  { t: "zone:commons", title: "Presence is the curriculum", text: "Every avatar is a person. Real, signed-in people carry a REAL badge and walk the same floor you do. Mic and camera state rides above every head, and turning your camera on puts your live face above your avatar." },
-  { t: "zone:studioA", title: "Crews build in public", text: "Studios are persistent crew workspaces. Boards, ledgers, and half-built products stay exactly where the crew left them, because this campus never closes." },
-  { t: "panel:studioRoomsPanel", title: "Crew Studios", text: "Each crew gets a named studio with rotating roles: builder, critic, presenter, closer. Sessions run at the table, notes persist in the database, and faculty assign the rooms." },
-  { t: "panel:facultyRowPanel", title: "Faculty Row", text: "Every office has a door, a shelf of real files, a Trello-style board, a OneNote-style notebook, a meeting inbox, and a chartered digital twin that answers at 2 AM and routes judgment to the human." },
-  { t: "zone:defense", title: "Mastery is proved, not clicked", text: "The Defense Room is where work is defended in front of people. The Gallery next door keeps the evidence public, jury notes attached." },
-  { t: "panel:momentumPanel", title: "Momentum: belonging, measured", text: "Streaks for showing up. Sparks for real work. Badges and ranks that climb from Newcomer to Studio Fellow. Presence stops being a hope and becomes a number the Observatory can see." },
-  { t: "panel:observatoryPanel", title: "The Observatory", text: "The leadership view: who is here, what moved today, and every human request still waiting, with a clock on it. A handful of standing humans can run this campus because this is what they watch." },
-  { t: "panel:classroomsPanel", title: "Classrooms with seats", text: "Themed rooms where students pick a seat, the instructor takes the stage, and the video plays on the big screen for everyone at once." },
-  { t: "zone:commons", title: "Meet Maya", text: "A student applies here at 9 PM. Agents assemble her application and explain her aid before midnight. A human signs her decision in the morning, and she never once wonders whether anyone saw her. That is the whole design. The front door is below, and a human is always one tap away.", last: true },
+  { zone: "commons", title: "A university you can walk into", text: "You are standing in the Commons, inside the Studio World. Not a page of sections: a place. Everything on this tour is a short walk from where you stand, and your avatar does the walking." },
+  { zone: "studioA", title: "Crews build in public", text: "The Venture Studio, where venture crews keep their boards, ledgers, and half-built products in the open. This campus never closes, so the work is exactly where the crew left it." },
+  { zone: "studioA", sheet: "studioRoomsPanel", sheetTitle: "Crew Studios", title: "Crew Studios", text: "Each crew holds a named studio with rotating roles: builder, critic, presenter, closer. Sessions run at the table and the notes persist in the database, not in a chat thread that scrolls away." },
+  { portal: "faculty", sheet: "facultyRowPanel", sheetTitle: "Faculty Row", title: "Faculty Row", text: "Through the glowing door: every faculty office, with a shelf of real files, a board, a notebook, a meeting inbox, and a chartered digital twin that answers at 2 AM and routes judgment to the human." },
+  { zone: "defense", title: "Mastery is proved, not clicked", text: "The Defense Room. Work here is defended in front of people, and the record seals to the Proof Ledger. Next door, the Gallery keeps the evidence public." },
+  { zone: "gallery", sheet: "galleryPanel", sheetTitle: "The Gallery", title: "The Gallery", text: "Finished and in-progress work, public by default, with jury notes attached. Quality stops needing to be policed when the audience is real." },
+  { portal: "classrooms", sheet: "classroomsPanel", sheetTitle: "Classrooms", title: "Classrooms with seats", text: "Themed rooms where students pick a seat, the instructor takes the stage, and the video plays on the big screen for every seat at once." },
+  { portal: "advisors", sheet: "ventureStudioPanel", sheetTitle: "The Entrepreneurship Studio", title: "Ten industry advisors", text: "One room, ten chairs: chartered advisors for SaaS, consumer products, food, health tech, fintech, games, education, hardware, AI products, and PropTech, each pressure-testing ventures in their industry's own language." },
+  { zone: "commons", sheet: "observatoryPanel", sheetTitle: "The Observatory", title: "The Observatory", text: "The leadership view over all of it: who is here, what moved today, and every human request still waiting, with a clock on it. A handful of standing humans run this campus because this is what they watch." },
+  { zone: "commons", title: "Meet Maya", text: "A student applies here at 9 PM. Agents assemble her application and explain her aid before midnight. A human signs her decision in the morning, and she never once wonders whether anyone saw her. That is the whole design, and a human is always one tap away.", last: true },
 ];
 let tourIdx = -1, tourTimer = null;
-function zoneElById(id) { const i = ZONES.findIndex((z) => z.id === id); return document.querySelectorAll(".zone")[i]; }
-function tourTargetEl(t) {
-  if (t === "hero") return document.querySelector(".hero");
-  if (t.startsWith("zone:")) return zoneElById(t.slice(5));
-  if (t.startsWith("panel:")) return $(t.slice(6));
-  return null;
+function tourWalkTarget(step) {
+  if (step.zone) { const z = IMM_ZONES.find((x) => x.id === step.zone); if (z) return { x: z.x + z.w / 2, y: z.y + z.h / 2 }; }
+  if (step.portal) { const p = IMM_PORTALS.find((x) => x.id === step.portal); if (p) return { x: p.x + p.w / 2, y: p.y + p.h / 2 }; }
+  return { x: IMM.x, y: IMM.y };
 }
-function clearTourGlow() { document.querySelectorAll(".tour-glow").forEach((x) => x.classList.remove("tour-glow")); }
 function showTourStep(i) {
   const step = TOUR_STEPS[i]; if (!step) return endTour();
   tourIdx = i;
-  clearTourGlow();
-  const el = tourTargetEl(step.t);
-  if (el) { el.classList.add("tour-glow"); el.scrollIntoView({ behavior: "smooth", block: "center" }); }
-  if (step.t.startsWith("zone:")) { const z = ZONES.find((x) => x.id === step.t.slice(5)); if (z) { you.tx = z.x + z.w / 2; you.ty = z.y + z.h / 2; } }
+  closeSheet();
+  const t = tourWalkTarget(step);
+  IMM.tx = t.x; IMM.ty = t.y;
   $("tourStep").textContent = "Step " + (i + 1) + " of " + TOUR_STEPS.length;
   $("tourTitle").textContent = step.title;
   $("tourText").textContent = step.text;
   $("tourNext").textContent = step.last ? "Talk to a human" : "Next";
   $("tourBack").disabled = i === 0;
   if (tourTimer) clearTimeout(tourTimer);
-  if (!step.last) tourTimer = setTimeout(() => showTourStep(i + 1), 9500);
+  if (tourTimer2) clearTimeout(tourTimer2);
+  if (step.sheet) tourTimer = setTimeout(() => { if (tourIdx === i) openSheet(step.sheet, step.sheetTitle); }, 1400);
+  if (!step.last) tourTimer2 = setTimeout(() => { if (tourIdx === i) showTourStep(i + 1); }, 11000);
 }
-function startTour() { $("tourCard").hidden = false; showTourStep(0); }
+let tourTimer2 = null;
+function startTour() { enterCampus(); $("tourCard").hidden = false; showTourStep(0); }
 function endTour() {
   if (tourTimer) clearTimeout(tourTimer);
-  clearTourGlow();
+  if (tourTimer2) clearTimeout(tourTimer2);
   $("tourCard").hidden = true;
   tourIdx = -1;
 }
@@ -1880,3 +1863,146 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { const m = $("humanModal"); if (m) m.hidden = true; if (typeof endTour === "function" && tourIdx >= 0) endTour(); }
 });
+
+/* ---------- Immersive campus: you are inside now ---------- */
+const WORLD_W = 2200, WORLD_H = 1400;
+const IMM_ZONES = [
+  { id: "studioA", name: "Venture Studio", sub: "Crews build in public", x: 60, y: 60, w: 620, h: 420, tint: "rgba(39,70,144,.38)", sheet: "studioRoomsPanel", sheetTitle: "Crew Studios" },
+  { id: "simlab", name: "Simulation Lab", sub: "Practice against the machine", x: 760, y: 60, w: 680, h: 300, tint: "rgba(14,116,144,.34)" },
+  { id: "studioB", name: "Game Dev Lab", sub: "Playtests and builds", x: 1520, y: 60, w: 620, h: 420, tint: "rgba(124,58,237,.32)" },
+  { id: "commons", name: "The Commons", sub: "Where the campus meets", x: 850, y: 520, w: 500, h: 360, tint: "rgba(242,101,34,.20)" },
+  { id: "critique", name: "Critique Wall", sub: "Work in the open", x: 60, y: 560, w: 620, h: 420, tint: "rgba(29,158,117,.30)" },
+  { id: "defense", name: "Defense Room", sub: "Mastery is proved here", x: 1520, y: 560, w: 620, h: 420, tint: "rgba(163,45,45,.32)", sheet: "galleryPanel", sheetTitle: "The Gallery" },
+  { id: "library", name: "Learning Resource Center", sub: "Sources, tutors, quiet", x: 760, y: 980, w: 320, h: 360, tint: "rgba(146,104,20,.34)" },
+  { id: "gallery", name: "The Gallery", sub: "The audience is in the room", x: 1120, y: 980, w: 320, h: 360, tint: "rgba(180,120,10,.34)", sheet: "galleryPanel", sheetTitle: "The Gallery" },
+];
+const IMM_PORTALS = [
+  { id: "faculty", name: "Faculty Row", x: 1020, y: 8, w: 180, h: 54, sheet: "facultyRowPanel", title: "Faculty Row" },
+  { id: "advisors", name: "Entrepreneurship Studio", x: 8, y: 610, w: 58, h: 190, sheet: "ventureStudioPanel", title: "The Entrepreneurship Studio" },
+  { id: "classrooms", name: "Classrooms", x: 2134, y: 610, w: 58, h: 190, sheet: "classroomsPanel", title: "Classrooms" },
+  { id: "departments", name: "Departments", x: 1010, y: 1338, w: 200, h: 54, sheet: "deptPanel", title: "Departments" },
+];
+const IMM = { open: false, spawned: false, x: 1100, y: 700, tx: 1100, ty: 700, camX: 0, camY: 0, zone: null, dwellId: null, dwellT: 0, frame: 0, stack: [] };
+window.__immOpen = false;
+const immWorld = $("immWorld"), immWrap = $("immWorldWrap");
+IMM_ZONES.forEach((z) => {
+  const d = document.createElement("div");
+  d.className = "imm-zone";
+  d.style.left = z.x + "px"; d.style.top = z.y + "px"; d.style.width = z.w + "px"; d.style.height = z.h + "px"; d.style.background = z.tint;
+  d.innerHTML = '<span class="zlabel">' + z.name + '</span><span class="zsub">' + z.sub + "</span>";
+  immWorld.appendChild(d);
+});
+IMM_PORTALS.forEach((p) => {
+  const d = document.createElement("div");
+  d.className = "imm-portal";
+  d.style.left = p.x + "px"; d.style.top = p.y + "px"; d.style.width = p.w + "px"; d.style.height = p.h + "px";
+  if (p.w < p.h) d.style.writingMode = "vertical-rl";
+  d.textContent = p.name;
+  d.title = "Enter " + p.name;
+  d.addEventListener("click", (e) => { e.stopPropagation(); IMM.tx = p.x + p.w / 2; IMM.ty = p.y + p.h / 2; openSheet(p.sheet, p.title); });
+  immWorld.appendChild(d);
+});
+immWorld.addEventListener("click", (e) => {
+  if (e.target.closest(".person")) return;
+  const wr = immWorld.getBoundingClientRect();
+  IMM.tx = Math.max(50, Math.min(WORLD_W - 50, e.clientX - wr.left));
+  IMM.ty = Math.max(50, Math.min(WORLD_H - 50, e.clientY - wr.top));
+});
+const immKeys = {};
+document.addEventListener("keydown", (e) => { if (IMM.open && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) immKeys[e.key] = true; });
+document.addEventListener("keyup", (e) => { immKeys[e.key] = false; });
+function immZoneAt(x, y) { return IMM_ZONES.find((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) || null; }
+function updateImmCard(z) {
+  IMM.zone = z ? z.id : null;
+  $("immRoomLabel").textContent = z ? z.name : "Between rooms";
+  if (!z || !ROOMS[z.id]) { $("immCard").hidden = true; return; }
+  $("immCardTitle").textContent = z.name;
+  $("immCardBody").textContent = ROOMS[z.id].body;
+  const enter = $("immCardEnter");
+  if (z.sheet) { enter.style.display = ""; enter.onclick = () => openSheet(z.sheet, z.sheetTitle); }
+  else enter.style.display = "none";
+  $("immCard").hidden = false;
+}
+function openSheet(panelId, title) {
+  const panel = $(panelId); if (!panel) return;
+  if (IMM.stack.length && IMM.stack[IMM.stack.length - 1].panel === panel) { $("immSheet").hidden = false; return; }
+  IMM.stack.push({ panel, parent: panel.parentNode, next: panel.nextSibling });
+  $("immSheetBody").appendChild(panel);
+  $("immSheetTitle").textContent = title;
+  $("immSheet").hidden = false;
+  $("immSheet").scrollTop = 0;
+}
+function closeSheet() {
+  const s = IMM.stack.pop();
+  if (s) s.parent.insertBefore(s.panel, s.next);
+  if (!IMM.stack.length) $("immSheet").hidden = true;
+}
+if ($("immSheetBack")) $("immSheetBack").addEventListener("click", closeSheet);
+if ($("immCardClose")) $("immCardClose").addEventListener("click", () => { $("immCard").hidden = true; });
+let youHome = null, remoteHomes = [];
+function enterCampus() {
+  if (IMM.open) return;
+  IMM.open = true; window.__immOpen = true;
+  document.body.style.overflow = "hidden";
+  $("immersive").hidden = false;
+  if (you.el && you.el.parentNode !== immWorld) {
+    youHome = { parent: you.el.parentNode, next: you.el.nextSibling };
+    immWorld.appendChild(you.el);
+  }
+  document.querySelectorAll(".person.remote").forEach((el) => {
+    if (el.parentNode !== immWorld) { remoteHomes.push({ el, parent: el.parentNode, next: el.nextSibling }); immWorld.appendChild(el); }
+  });
+  if (!IMM.spawned) { IMM.x = IMM.tx = 1100; IMM.y = IMM.ty = 700; IMM.spawned = true; }
+  IMM.camX = Math.max(0, Math.min(WORLD_W - immWrap.clientWidth, IMM.x - immWrap.clientWidth / 2));
+  IMM.camY = Math.max(0, Math.min(WORLD_H - immWrap.clientHeight, IMM.y - immWrap.clientHeight / 2));
+  updateImmCard(immZoneAt(IMM.x, IMM.y));
+  logEvent("You", "entered the campus and arrived in the Commons");
+  showToast("You are inside. Click or tap to walk; glowing doors lead into rooms.");
+}
+function exitCampus() {
+  if (!IMM.open) return;
+  IMM.open = false; window.__immOpen = false;
+  document.body.style.overflow = "";
+  while (IMM.stack.length) closeSheet();
+  $("immersive").hidden = true;
+  if (youHome && you.el) youHome.parent.insertBefore(you.el, youHome.next);
+  remoteHomes.forEach((r) => r.parent.insertBefore(r.el, r.next));
+  remoteHomes = [];
+  you.x = 50; you.y = 60; you.tx = 50; you.ty = 60;
+}
+if ($("enterBtn1")) $("enterBtn1").addEventListener("click", enterCampus);
+if ($("immExit")) $("immExit").addEventListener("click", exitCampus);
+function immLoop() {
+  if (IMM.open) {
+    IMM.frame++;
+    let kx = 0, ky = 0;
+    if (immKeys.ArrowLeft || immKeys.a) kx = -1;
+    if (immKeys.ArrowRight || immKeys.d) kx = 1;
+    if (immKeys.ArrowUp || immKeys.w) ky = -1;
+    if (immKeys.ArrowDown || immKeys.s) ky = 1;
+    if (kx || ky) { IMM.x = Math.max(40, Math.min(WORLD_W - 40, IMM.x + kx * 6)); IMM.y = Math.max(40, Math.min(WORLD_H - 40, IMM.y + ky * 6)); IMM.tx = IMM.x; IMM.ty = IMM.y; }
+    const dx = IMM.tx - IMM.x, dy = IMM.ty - IMM.y, dist = Math.hypot(dx, dy);
+    if (dist > 4) {
+      const s = Math.min(dist, 5.6);
+      IMM.x += (dx / dist) * s; IMM.y += (dy / dist) * s;
+      you.el.classList.add("walking");
+    } else you.el.classList.remove("walking");
+    you.el.style.left = IMM.x + "px"; you.el.style.top = IMM.y + "px"; you.el.style.zIndex = 9;
+    const vw = immWrap.clientWidth, vh = immWrap.clientHeight;
+    const dcx = Math.max(0, Math.min(Math.max(0, WORLD_W - vw), IMM.x - vw / 2));
+    const dcy = Math.max(0, Math.min(Math.max(0, WORLD_H - vh), IMM.y - vh / 2));
+    IMM.camX += (dcx - IMM.camX) * 0.09; IMM.camY += (dcy - IMM.camY) * 0.09;
+    immWorld.style.transform = "translate(" + (-IMM.camX) + "px," + (-IMM.camY) + "px)";
+    you.x = (IMM.x / WORLD_W) * 100; you.y = (IMM.y / WORLD_H) * 100;
+    const z = immZoneAt(IMM.x, IMM.y);
+    if ((z ? z.id : null) !== IMM.zone) updateImmCard(z);
+    const p = IMM_PORTALS.find((p) => IMM.x >= p.x - 8 && IMM.x <= p.x + p.w + 8 && IMM.y >= p.y - 8 && IMM.y <= p.y + p.h + 8);
+    if (p && $("immSheet").hidden) {
+      if (IMM.dwellId === p.id) { if (++IMM.dwellT > 45) { openSheet(p.sheet, p.title); IMM.dwellId = null; IMM.dwellT = 0; } }
+      else { IMM.dwellId = p.id; IMM.dwellT = 0; }
+    } else { IMM.dwellId = null; IMM.dwellT = 0; }
+    if (IMM.frame % 90 === 0) document.querySelectorAll("#space2d .person.remote").forEach((el) => immWorld.appendChild(el));
+  }
+  requestAnimationFrame(immLoop);
+}
+requestAnimationFrame(immLoop);
