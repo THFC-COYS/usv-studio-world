@@ -1977,6 +1977,7 @@ function exitCampus() {
 if ($("enterBtn1")) $("enterBtn1").addEventListener("click", enterCampus);
 if ($("immExit")) $("immExit").addEventListener("click", exitCampus);
 function immLoop() {
+  window.__immAlive = true;
   if (IMM.open) {
     IMM.frame++;
     let kx = 0, ky = 0;
