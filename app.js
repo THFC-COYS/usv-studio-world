@@ -743,3 +743,76 @@ function renderDept(d, el) {
 $("deptGrid").innerHTML = DEPARTMENTS.map((d, i) => `<button class="dept-card" data-dept="${i}"><span class="dept-tag${d.audience === "Staff space" ? " staff" : ""}">${d.audience}</span><h3>${d.name}</h3><p>${d.purpose}</p></button>`).join("");
 document.querySelectorAll("[data-dept]").forEach((b) => b.addEventListener("click", () => renderDept(DEPARTMENTS[+b.dataset.dept], b)));
 $("deptDetail").innerHTML = `<div class="od-sub">Thirteen departments</div><h3>Every part of the university has a room</h3><p>Admissions to alumni, the Registrar to the Innovation Office: pick a department above to step in, meet its agent crew, and see exactly which decisions stay human.</p>`;
+
+/* ---------- Crew Studios: assignable group workrooms ---------- */
+const STUDIO_ROOMS = [
+  { id: "tasman", name: "Tasman Studio", crew: "Crew Atlas", focus: "Venture builds and board prep for ENT 595. The big table is reserved for Demo Friday rehearsals on Thursdays." },
+  { id: "diablo", name: "Diablo Studio", crew: "Wholly", focus: "Prototype sprints and safety-flow testing. Test rigs stay set up between sessions." },
+  { id: "palm", name: "Palm Studio", crew: "Pixelforge", focus: "Playtests and level reviews. The blockout wall never gets wiped." },
+  { id: "mission", name: "Mission Studio", crew: null, focus: "Unassigned and ready. A faculty member can give this room to a new crew, a project team, or a study group." },
+];
+const roomSessions = {};
+function roomNotes(id) { try { return JSON.parse(localStorage.getItem("sw-notes-" + id) || "null") || seedNotes(id); } catch (e) { return seedNotes(id); } }
+function seedNotes(id) {
+  const seeds = {
+    tasman: [{ text: "Board prep moved to Thursday so Friday's defense is a rehearsal, not a first run.", meta: "Maya R., Builder" }, { text: "Pricing claim is still Untested. Nobody quotes it until the interviews land.", meta: "Priya S., Critic" }],
+    diablo: [{ text: "Safety Check flow v2 is on the rig. Break it before Thursday, please.", meta: "Jazmyn L., Builder" }],
+    palm: [{ text: "Playtest build is playable in the browser. Leave frame-rate notes here, not in chat.", meta: "Leo M., Builder" }],
+    mission: [],
+  };
+  return seeds[id] || [];
+}
+function saveNotes(id, notes) { try { localStorage.setItem("sw-notes-" + id, JSON.stringify(notes)); } catch (e) {} }
+function crewOf(room) { return CREWS.find((c) => c.name === room.crew) || null; }
+function renderStudioRooms() {
+  $("studioGrid").innerHTML = STUDIO_ROOMS.map((r, i) => {
+    const c = crewOf(r);
+    return `<button class="dept-card studio-card${roomSessions[r.id] ? " in-session" : ""}" data-room="${i}"><span class="dept-tag">${r.crew ? "Assigned: " + r.crew : "Unassigned"}</span><h3><span class="session-dot"></span>${r.name}</h3><p>${roomSessions[r.id] ? "In session now. " : ""}${c ? c.meta + ". " + c.roles.length + " members at the table." : "Ready for a faculty member to assign."}</p></button>`;
+  }).join("");
+  document.querySelectorAll("[data-room]").forEach((b) => b.addEventListener("click", () => renderStudioRoom(STUDIO_ROOMS[+b.dataset.room], b)));
+}
+function renderStudioRoom(r, el) {
+  document.querySelectorAll("[data-room]").forEach((x) => x.classList.remove("selected"));
+  if (el) el.classList.add("selected");
+  const c = crewOf(r);
+  const inSession = !!roomSessions[r.id];
+  const crewWork = c ? board.filter((w) => (w.title + " " + w.meta).toLowerCase().includes(c.name.toLowerCase().split(" ")[0])) : [];
+  const notes = roomNotes(r.id);
+  $("studioDetail").innerHTML = `<div class="od-sub">Crew Studio · ${r.crew ? "Assigned to " + r.crew : "Unassigned"}</div>
+    <h3>${r.name}</h3>
+    <p>${r.focus}</p>
+    <div class="rd-label">Assign this room (the instructor's action)</div>
+    <div class="assign-row"><select id="assignSel"><option value="">Leave unassigned</option>${CREWS.map((cc) => `<option value="${cc.name}"${r.crew === cc.name ? " selected" : ""}>${cc.name}</option>`).join("")}</select><button class="btn ghost" id="assignBtn">Assign room</button><span style="font-size:12.5px;color:var(--muted)">Faculty hand a studio to a crew; the room, its board, and its notes stay with that crew all term.</span></div>
+    ${c ? `<div class="rd-label">At the table (roles rotate weekly)</div>
+    <div class="table-chips">${c.roles.map((role) => `<span class="seat"><span class="seat-face">${role[0].split(" ").map((w) => w[0]).join("")}</span>${role[0]}<span class="seat-role">${role[1]}</span></span>`).join("")}${inSession ? `<span class="seat you"><span class="seat-face">You</span>You<span class="seat-role">in session</span></span>` : ""}</div>
+    <div class="rd-label">The crew's work, from the Studio Board</div>
+    ${crewWork.length ? `<ul>${crewWork.map((w) => `<li>${w.title} (${COLS[w.col]})</li>`).join("")}</ul>` : `<p style="font-size:14px;color:var(--muted)">Nothing on the board yet. The first build card lands here when the crew pins it.</p>`}
+    <div class="rd-label">Work session</div>
+    <p>${inSession ? "Your crew is in session in this room. Your mic and camera state from the campus floor carries in here; the room keeps the work, not a recording." : "Start a session and your crew gathers here, at this table, with the board and the notes where you left them."}</p>
+    <div style="margin-top:10px"><button class="btn" id="sessionBtn">${inSession ? "End session" : "Start a work session"}</button></div>` : `<p style="margin-top:12px;font-size:14px;color:var(--muted)">Assign this studio to a crew above and its table, board, and notes come alive here.</p>`}
+    <div class="rd-label">Room notes (the crew's shared memory)</div>
+    <div id="noteList">${notes.length ? notes.map((n) => `<div class="note-item">${n.text}<div class="note-meta">${n.meta}</div></div>`).join("") : `<p style="font-size:13.5px;color:var(--muted)">No notes yet. The first note a crew leaves here is the start of the room's memory.</p>`}</div>
+    ${c ? `<form class="chat-form" id="noteForm"><input id="noteInput" placeholder="Leave a note for your crew in this room..." autocomplete="off"><button class="btn" type="submit">Pin note</button></form>` : ""}
+    <p style="font-size:12px;color:var(--muted);margin-top:8px">Prototype note: notes save on this device. In production they live in the room, synced for every member, wherever they log in.</p>`;
+  $("assignBtn").addEventListener("click", () => {
+    const v = $("assignSel").value;
+    r.crew = v || null;
+    logEvent("Faculty", v ? "assigned " + r.name + " to " + v : "unassigned " + r.name);
+    renderStudioRooms(); renderStudioRoom(r, el);
+  });
+  const sessionBtn = $("sessionBtn");
+  if (sessionBtn) sessionBtn.addEventListener("click", () => {
+    roomSessions[r.id] = !roomSessions[r.id];
+    logEvent("You", roomSessions[r.id] ? "started a work session in " + r.name : "ended the session in " + r.name);
+    renderStudioRooms(); renderStudioRoom(r, el);
+  });
+  const noteForm = $("noteForm");
+  if (noteForm) noteForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = $("noteInput").value.trim(); if (!text) return;
+    const list = roomNotes(r.id); list.push({ text, meta: "You, just now" }); saveNotes(r.id, list);
+    renderStudioRoom(r, el);
+  });
+}
+renderStudioRooms();
+$("studioDetail").innerHTML = `<div class="od-sub">Four studios</div><h3>A room for every group</h3><p>Three studios are already home to crews; Mission Studio waits for its assignment. Step into one to see the table, the board, and the notes a group actually works with.</p>`;

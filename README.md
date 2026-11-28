@@ -24,6 +24,10 @@ Registration and login are real, backed by a Supabase project (`usv-studio-world
 
 Every office holds the faculty member's **digital twin**: a chatbot chartered on their expertise, their late policy, and their teaching style, on duty at any hour (and explicitly labeled a twin; grades, exceptions, and judgment always route to the human). Students can also **request a meeting with the human** from inside the office. Each office has a **resource shelf** for lecture notes, presentations, videos, and readings; faculty who register can add to their own shelf from inside their office.
 
+## Crew Studios (group workrooms)
+
+Groups are crews, and crews get rooms. Four Crew Studios (Tasman, Diablo, Palm, Mission) can be assigned by a faculty member to a crew; the room then holds the crew's table (members with rotating roles), their work from the Studio Board, a start-a-session presence state, and a persistent notes board, the crew's shared memory. One studio starts unassigned, ready for the next group.
+
 ## The Whole University
 
 All thirteen departments have spaces: Admissions and Enrollment, Registrar, Academics, Student Success, Career Success, Alumni Engagement, Finance and Financial Aid, Events and Credit Accelerator, Library and Learning Resources, Recruiting and Public Relations, IT and Enterprise Architecture, HR and Faculty Affairs, and the Innovation Office. Each room names its agent crew (processing), its human gavel (judgment), and answers front-desk questions.
