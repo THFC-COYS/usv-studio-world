@@ -332,3 +332,9 @@ footer{max-width:1180px;margin:0 auto;padding:6px 22px 34px;color:var(--muted);f
 .note-item .note-meta{font-size:11.5px;color:var(--muted);font-weight:700;margin-top:3px}
 .assign-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .assign-row select{padding:9px 10px;border:1.5px solid var(--line);border-radius:9px;font-size:13.5px;font-family:inherit}
+
+/* ---- Production layer: real presence ---- */
+.person.remote{transition:left 2.2s linear, top 2.2s linear}
+.prole.real{background:var(--teal)}
+.inbox-item{background:#fff;border:1px solid var(--line);border-left:4px solid var(--orange);border-radius:9px;padding:9px 12px;font-size:13.5px;line-height:1.5;margin-top:8px}
+.inbox-item .note-meta{font-size:11.5px;color:var(--muted);font-weight:700;margin-top:3px}

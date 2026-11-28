@@ -1,0 +1,92 @@
+-- The Studio World: production schema (Supabase, project usv-studio-world)
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text, display_name text not null default 'Student',
+  role text not null default 'Student', created_at timestamptz default now());
+create table if not exists public.offices (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid references public.profiles(id) on delete cascade,
+  name text not null, title text default 'Faculty, University of Silicon Valley',
+  course text default '', hours text default 'Set in your profile',
+  blurb text default '', is_open boolean default true, created_at timestamptz default now());
+create table if not exists public.resources (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid references public.profiles(id) on delete cascade,
+  office_name text, type text default 'Notes', title text not null,
+  note text default '', file_url text, created_at timestamptz default now());
+create table if not exists public.studios (
+  id text primary key, name text not null, crew text, focus text default '',
+  updated_at timestamptz default now());
+insert into public.studios (id,name,crew,focus) values
+ ('tasman','Tasman Studio','Crew Atlas','Venture builds and board prep for ENT 595.'),
+ ('diablo','Diablo Studio','Wholly','Prototype sprints and safety-flow testing.'),
+ ('palm','Palm Studio','Pixelforge','Playtests and level reviews.'),
+ ('mission','Mission Studio',null,'Unassigned and ready.')
+ on conflict (id) do nothing;
+create table if not exists public.notes (
+  id uuid primary key default gen_random_uuid(),
+  studio_id text references public.studios(id), author uuid references public.profiles(id),
+  author_name text, text text not null, created_at timestamptz default now());
+create table if not exists public.meeting_requests (
+  id uuid primary key default gen_random_uuid(),
+  office_owner uuid references public.profiles(id), office_name text not null,
+  requester uuid references public.profiles(id), requester_name text,
+  topic text, slot text, status text default 'open', created_at timestamptz default now());
+alter table public.profiles enable row level security;
+alter table public.offices enable row level security;
+alter table public.resources enable row level security;
+alter table public.studios enable row level security;
+alter table public.notes enable row level security;
+alter table public.meeting_requests enable row level security;
+drop policy if exists profiles_read on public.profiles;
+create policy profiles_read on public.profiles for select to authenticated using (true);
+drop policy if exists profiles_write on public.profiles;
+create policy profiles_write on public.profiles for all to authenticated using (id = auth.uid()) with check (id = auth.uid());
+drop policy if exists offices_read on public.offices;
+create policy offices_read on public.offices for select to authenticated using (true);
+drop policy if exists offices_write on public.offices;
+create policy offices_write on public.offices for all to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
+drop policy if exists resources_read on public.resources;
+create policy resources_read on public.resources for select to authenticated using (true);
+drop policy if exists resources_write on public.resources;
+create policy resources_write on public.resources for all to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
+drop policy if exists studios_read on public.studios;
+create policy studios_read on public.studios for select to anon, authenticated using (true);
+drop policy if exists studios_update on public.studios;
+create policy studios_update on public.studios for update to authenticated using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'Faculty')) with check (exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'Faculty'));
+drop policy if exists notes_read on public.notes;
+create policy notes_read on public.notes for select to authenticated using (true);
+drop policy if exists notes_insert on public.notes;
+create policy notes_insert on public.notes for insert to authenticated with check (author = auth.uid());
+drop policy if exists notes_delete on public.notes;
+create policy notes_delete on public.notes for delete to authenticated using (author = auth.uid());
+drop policy if exists meet_insert on public.meeting_requests;
+create policy meet_insert on public.meeting_requests for insert to authenticated with check (requester = auth.uid());
+drop policy if exists meet_read on public.meeting_requests;
+create policy meet_read on public.meeting_requests for select to authenticated using (requester = auth.uid() or office_owner = auth.uid());
+drop policy if exists meet_update on public.meeting_requests;
+create policy meet_update on public.meeting_requests for update to authenticated using (office_owner = auth.uid()) with check (office_owner = auth.uid());
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, email, display_name, role)
+  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'display_name','Student'), coalesce(new.raw_user_meta_data->>'role','Student'));
+  if coalesce(new.raw_user_meta_data->>'role','Student') = 'Faculty' then
+    insert into public.offices (owner, name) values (new.id, coalesce(new.raw_user_meta_data->>'display_name','Faculty'));
+  end if;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+for each row execute function public.handle_new_user();
+insert into storage.buckets (id, name, public) values ('shelf-files','shelf-files', true)
+on conflict (id) do nothing;
+drop policy if exists shelf_public_read on storage.objects;
+create policy shelf_public_read on storage.objects for select to anon, authenticated using (bucket_id = 'shelf-files');
+drop policy if exists shelf_auth_insert on storage.objects;
+create policy shelf_auth_insert on storage.objects for insert to authenticated with check (bucket_id = 'shelf-files');
+drop policy if exists shelf_own_delete on storage.objects;
+create policy shelf_own_delete on storage.objects for delete to authenticated using (bucket_id = 'shelf-files' and owner = auth.uid());
+alter publication supabase_realtime add table public.notes;
+alter publication supabase_realtime add table public.studios;
+alter publication supabase_realtime add table public.meeting_requests;

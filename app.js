@@ -816,3 +816,298 @@ function renderStudioRoom(r, el) {
 }
 renderStudioRooms();
 $("studioDetail").innerHTML = `<div class="od-sub">Four studios</div><h3>A room for every group</h3><p>Three studios are already home to crews; Mission Studio waits for its assignment. Step into one to see the table, the board, and the notes a group actually works with.</p>`;
+
+/* =====================================================================
+   PRODUCTION LAYER: real data (Supabase), real presence (Realtime),
+   persisted notes, assignments, shelves, and meeting requests.
+   These declarations supersede the prototype versions above.
+   ===================================================================== */
+let currentSession = null, myProfile = null, officesLoaded = false;
+const NOTES_CACHE = {}, RES_CACHE = {};
+async function dbProfiles() {
+  if (!sb || !currentSession) return null;
+  const { data } = await sb.from("profiles").select("*").eq("id", currentSession.user.id).single();
+  return data || null;
+}
+async function dbLoadOffices() {
+  if (!sb || !currentSession || officesLoaded) return;
+  officesLoaded = true;
+  const { data, error } = await sb.from("offices").select("*").order("created_at");
+  if (error || !data) return;
+  data.forEach((row) => {
+    if (row.owner === currentSession.user.id) {
+      myOffice = { name: row.name, title: row.title || "Faculty, University of Silicon Valley", course: row.course || "Your courses and committee work live here", hours: row.hours || "Set in your profile; students see them on your door", blurb: row.blurb || "This is your real office on Faculty Row, created when you registered. Students who log in see this door.", open: row.is_open !== false, mine: true, ownerId: row.owner,
+        pinned: ["Your nameplate, hung by the system when you registered"] };
+    } else if (!OFFICES.some((o) => o.name === row.name)) {
+      OFFICES.push({ name: row.name, title: row.title || "Faculty, University of Silicon Valley", course: row.course || "", hours: row.hours || "By appointment", blurb: row.blurb || "A faculty office on Faculty Row.", open: row.is_open !== false, ownerId: row.owner, pinned: [] });
+    }
+  });
+  renderHallway();
+}
+async function dbLoadStudios() {
+  if (!sb) return;
+  const { data } = await sb.from("studios").select("*");
+  if (!data) return;
+  data.forEach((row) => { const r = STUDIO_ROOMS.find((x) => x.id === row.id); if (r) { r.crew = row.crew; if (row.focus) r.focus = row.focus; } });
+  renderRooms();
+}
+function applySession(session) {
+  currentSession = session;
+  if (!session) { gate.hidden = false; $("sessionBox").hidden = true; stopPresence(); return; }
+  const u = session.user;
+  const name = (u.user_metadata && u.user_metadata.display_name) || (u.email || "Student").split("@")[0];
+  const metaRole = (u.user_metadata && u.user_metadata.role) || "Student";
+  you.name = name;
+  you.el.querySelector(".pname").textContent = name;
+  $("sessionName").textContent = name;
+  $("sessionBox").hidden = false;
+  gate.hidden = true;
+  logEvent(name, "walked into the campus");
+  (async () => {
+    myProfile = await dbProfiles();
+    if (!myProfile && sb && currentSession) {
+      await sb.from("profiles").insert({ id: currentSession.user.id, email: currentSession.user.email, display_name: name, role: metaRole });
+      myProfile = await dbProfiles();
+    }
+    const role = (myProfile && myProfile.role) || metaRole;
+    you.role = role;
+    if (role === "Faculty") {
+      you.el.classList.add("faculty");
+      if (!you.el.querySelector(".prole")) {
+        const tag = document.createElement("span"); tag.className = "prole"; tag.textContent = "Faculty";
+        you.el.querySelector(".avatar-body").before(tag);
+      }
+      await dbLoadOffices();
+    }
+    dbLoadStudios();
+    startPresence();
+  })();
+}
+/* ---------- Real presence: signed-in users see each other ---------- */
+let presenceChannel = null, presenceTimer = null;
+const remotePeople = {}, seenRemote = {};
+function myPresenceState() {
+  return { name: you.name, role: you.role || "Student", style: you.style || 0, mic: !!you.mic, cam: !!you.cam, x: Math.round((you.x || 50) * 10) / 10, y: Math.round((you.y || 50) * 10) / 10 };
+}
+function renderRemote() {
+  if (!presenceChannel || !currentSession) return;
+  const state = presenceChannel.presenceState();
+  const live = new Set();
+  Object.entries(state).forEach(([key, states]) => {
+    if (key === currentSession.user.id || !states.length) return;
+    live.add(key);
+    const s = states[states.length - 1];
+    let p = remotePeople[key];
+    if (!p) {
+      p = { name: s.name, role: s.role, style: s.style || 0, mic: s.mic, cam: s.cam, zone: "commons", crew: s.role === "Faculty" ? "Faculty Row" : "Signed-in visitor", work: "A real person, signed in right now" };
+      makePersonEl(p, false);
+      p.el.classList.add("remote");
+      const tag = document.createElement("span"); tag.className = "prole real"; tag.textContent = "Real";
+      p.el.querySelector(".avatar-body").before(tag);
+      remotePeople[key] = p;
+      if (!seenRemote[key]) { seenRemote[key] = true; logEvent(s.name, "walked in (real, signed in)"); }
+    }
+    p.mic = s.mic; p.cam = s.cam; p.name = s.name;
+    p.el.querySelector(".pname").textContent = s.name;
+    p.el.style.left = (s.x || 50) + "%"; p.el.style.top = (s.y || 50) + "%";
+    refreshBadges(p);
+  });
+  Object.keys(remotePeople).forEach((key) => {
+    if (!live.has(key)) { remotePeople[key].el.remove(); delete remotePeople[key]; }
+  });
+}
+function startPresence() {
+  if (!sb || !currentSession || presenceChannel) return;
+  presenceChannel = sb.channel("campus-floor-v1", { config: { presence: { key: currentSession.user.id } } });
+  presenceChannel.on("presence", { event: "sync" }, renderRemote);
+  presenceChannel.subscribe(async (status) => {
+    if (status === "SUBSCRIBED") await presenceChannel.track(myPresenceState());
+  });
+  presenceTimer = setInterval(() => { if (presenceChannel && currentSession) presenceChannel.track(myPresenceState()); }, 2500);
+}
+function stopPresence() {
+  if (presenceTimer) clearInterval(presenceTimer);
+  if (presenceChannel && sb) sb.removeChannel(presenceChannel);
+  presenceChannel = null;
+  Object.values(remotePeople).forEach((p) => p.el.remove());
+  Object.keys(remotePeople).forEach((k) => delete remotePeople[k]);
+}
+/* ---------- Offices: database-backed shelf, twin API, meeting inbox ---------- */
+async function dbOfficeResources(o) {
+  if (RES_CACHE[o.name]) return RES_CACHE[o.name];
+  let items = [];
+  if (o.mine && sb && currentSession) {
+    const { data } = await sb.from("resources").select("*").eq("owner", currentSession.user.id).order("created_at");
+    if (data) items = data.map((r) => ({ type: r.type, title: r.title, note: r.note || "", file_url: r.file_url }));
+  } else if (!o.mine && o.ownerId && sb && currentSession) {
+    const { data } = await sb.from("resources").select("*").eq("owner", o.ownerId).order("created_at");
+    if (data) items = data.map((r) => ({ type: r.type, title: r.title, note: r.note || "", file_url: r.file_url }));
+  }
+  if (!items.length && OFFICE_EXTRAS[o.name]) items = OFFICE_EXTRAS[o.name].resources.slice();
+  RES_CACHE[o.name] = items;
+  return items;
+}
+async function dbInbox() {
+  if (!sb || !currentSession) return [];
+  const { data } = await sb.from("meeting_requests").select("*").eq("office_owner", currentSession.user.id).eq("status", "open").order("created_at", { ascending: false });
+  return data || [];
+}
+async function renderOfficeDB(o, el) {
+  document.querySelectorAll(".office").forEach((x) => x.classList.remove("selected"));
+  if (el) el.classList.add("selected");
+  const shelf = await dbOfficeResources(o);
+  const inbox = o.mine ? await dbInbox() : [];
+  const ex = OFFICE_EXTRAS[o.name] || DEFAULT_EXTRA(o);
+  const thread = twinThreads[o.name] || [{ from: "twin", text: "I am the digital twin of " + o.name + ", chartered on their expertise, their late policy, and their teaching style. Ask me anything about the course at any hour, or ask for the human and I will book you in." }];
+  twinThreads[o.name] = thread;
+  const sent = meetState[o.name];
+  $("officeDetail").innerHTML = `<div class="od-sub">${o.title}${o.mine ? " · Your office" : ""}${o.demo ? " · Sample office" : ""}</div>
+    <h3>${o.name}</h3>
+    <p>${o.blurb}</p>
+    <div class="rd-label">Course and work</div><p>${o.course}</p>
+    <div class="rd-label">Office hours</div><p>${o.hours}</p>
+    <div class="rd-label">Resource shelf</div>
+    <div class="shelf">${shelf.length ? shelf.map((r, i) => `<button class="shelf-item" data-shelf="${i}"><div class="si-type">${r.type}</div><div class="si-title">${r.title}</div></button>`).join("") : `<p style="font-size:13.5px;color:var(--muted)">The shelf is empty for now. In this room that is where the lecture notes, decks, and videos live, not buried in a module list.</p>`}</div>
+    <div class="shelf-view" id="shelfView"></div>
+    ${o.mine ? `<div class="add-resource"><input id="resTitle" placeholder="Add a resource: title"><select id="resType"><option>Notes</option><option>Slides</option><option>Video</option><option>Reading</option><option>Link</option></select><input type="file" id="resFile" style="flex:1;min-width:170px"><button class="btn" id="resAdd">Put it on my shelf</button></div><p style="font-size:12px;color:var(--muted);margin-top:6px">Files upload to your office storage and the shelf saves to the database, so every student who walks in sees the same shelf.</p>` : ""}
+    <div class="rd-label">The digital twin</div>
+    <div class="twin-box">
+      <div class="twin-head"><div class="twin-face">${o.name.replace("Prof. ", "").replace("Dr. ", "").split(" ").map((w) => w[0]).join("").slice(0, 2)}</div>
+        <div><div class="twin-name">${o.name}'s twin</div><div class="twin-duty">${o.open ? "On duty, assisting. The human is also in." : "On duty. The human is away; the twin holds the office."}</div></div></div>
+      <div class="chat-log" id="chatLog">${thread.map((m) => `<div class="bubble ${m.from}">${m.text}</div>`).join("")}</div>
+      <form class="chat-form" id="chatForm"><input id="chatInput" placeholder="Ask the twin about the course, policies, the work..." autocomplete="off"><button class="btn" type="submit">Ask</button></form>
+    </div>
+    <div class="rd-label">The human</div>
+    <p>${sent ? "Request sent and saved. " + o.name + " sees it in their office inbox." : "Questions are the twin's job. Judgment, exceptions, and encouragement are the human's. Request time and it is saved to the office inbox, not lost in a thread."}</p>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      ${o.open ? `<button class="btn ghost" id="enterBtn">${visitingOffice === o ? "Leave office" : "Step inside"}</button>` : ""}
+      <button class="btn" id="meetBtn">${sent ? "Meeting requested" : "Request a meeting with the human"}</button>
+    </div>
+    <form class="meet-form" id="meetForm"><input id="meetTopic" placeholder="What do you want to talk about?"><select id="meetSlot"><option>First available office hour</option><option>${o.hours}</option><option>Request a different time</option></select><button class="btn" type="submit">Send request</button></form>
+    ${o.mine ? `<div class="rd-label">Your meeting inbox</div><div id="inboxList">${inbox.length ? inbox.map((r) => `<div class="inbox-item"><b>${r.requester_name || "A student"}</b>: ${r.topic || "Office hours visit"}<div class="note-meta">${r.slot || ""} · <button class="mini-btn" data-handled="${r.id}">Mark handled</button></div></div>`).join("") : `<p style="font-size:13.5px;color:var(--muted)">No open requests. When a student books you from this office, it lands here.</p>`}</div>` : ""}
+    <p id="officeMsg" style="margin-top:10px"></p>`;
+  document.querySelectorAll("[data-shelf]").forEach((b) => b.addEventListener("click", () => {
+    const r = shelf[+b.dataset.shelf];
+    if (r.file_url) { window.open(r.file_url, "_blank"); return; }
+    $("shelfView").textContent = r.type + ": " + r.title + ". " + (r.note || "");
+  }));
+  const resAdd = $("resAdd");
+  if (resAdd) resAdd.addEventListener("click", async () => {
+    const title = $("resTitle").value.trim(); if (!title || !sb || !currentSession) return;
+    let fileUrl = null;
+    const file = $("resFile").files[0];
+    if (file) {
+      const path = currentSession.user.id + "/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const up = await sb.storage.from("shelf-files").upload(path, file);
+      if (!up.error) fileUrl = sb.storage.from("shelf-files").getPublicUrl(path).data.publicUrl;
+    }
+    await sb.from("resources").insert({ owner: currentSession.user.id, office_name: o.name, type: $("resType").value, title, file_url: fileUrl });
+    delete RES_CACHE[o.name];
+    logEvent("You", "put a resource on your office shelf");
+    renderOfficeDB(o, el);
+  });
+  document.querySelectorAll("[data-handled]").forEach((b) => b.addEventListener("click", async () => {
+    await sb.from("meeting_requests").update({ status: "handled" }).eq("id", b.dataset.handled);
+    renderOfficeDB(o, el);
+  }));
+  $("chatForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const q = $("chatInput").value.trim(); if (!q) return;
+    thread.push({ from: "student", text: q });
+    thread.push({ from: "twin", text: "One moment." });
+    renderOfficeDB(o, el);
+    let answer = null;
+    try {
+      const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 15000);
+      const resp = await fetch("/api/twin", { method: "POST", headers: { "content-type": "application/json" }, signal: ctrl.signal,
+        body: JSON.stringify({ office: { name: o.name, expertise: ex.twin.expertise, style: ex.twin.style, latePolicy: ex.twin.latePolicy, grading: ex.twin.grading }, question: q, history: thread.slice(0, -2) }) });
+      clearTimeout(to);
+      if (resp.ok) { const j = await resp.json(); answer = j.answer; }
+    } catch (err) { answer = null; }
+    thread[thread.length - 1].text = answer || twinReply(o, q);
+    renderOfficeDB(o, el);
+    const log = $("chatLog"); if (log) log.scrollTop = log.scrollHeight;
+  });
+  const enterBtn = $("enterBtn");
+  if (enterBtn) enterBtn.addEventListener("click", () => {
+    visitingOffice = visitingOffice === o ? null : o;
+    logEvent("You", visitingOffice ? "stepped into " + o.name + "'s office" : "left " + o.name + "'s office");
+    renderOfficeDB(o, el);
+  });
+  $("meetBtn").addEventListener("click", () => { $("meetForm").classList.toggle("open"); });
+  $("meetForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const topic = $("meetTopic").value.trim() || "Office hours visit";
+    meetState[o.name] = topic;
+    if (sb && currentSession) {
+      await sb.from("meeting_requests").insert({ office_owner: o.ownerId || null, office_name: o.name, requester: currentSession.user.id, requester_name: you.name, topic, slot: $("meetSlot").value });
+    }
+    logEvent("You", "requested a meeting with " + o.name);
+    renderOfficeDB(o, el);
+  });
+}
+function renderOffice(o, el) { renderOfficeDB(o, el); }
+/* ---------- Crew Studios: database notes and faculty-gated assignment ---------- */
+async function dbRoomNotes(id) {
+  if (NOTES_CACHE[id]) return NOTES_CACHE[id];
+  let notes = [];
+  if (sb && currentSession) {
+    const { data } = await sb.from("notes").select("*").eq("studio_id", id).order("created_at");
+    if (data && data.length) notes = data.map((n) => ({ text: n.text, meta: (n.author_name || "Crew member") + ", " + new Date(n.created_at).toLocaleDateString() }));
+  }
+  if (!notes.length) notes = seedNotes(id);
+  NOTES_CACHE[id] = notes;
+  return notes;
+}
+async function renderStudioRoomDB(r, el) {
+  document.querySelectorAll("[data-room]").forEach((x) => x.classList.remove("selected"));
+  if (el) el.classList.add("selected");
+  const c = crewOf(r);
+  const inSession = !!roomSessions[r.id];
+  const isFaculty = myProfile && myProfile.role === "Faculty";
+  const crewWork = c ? board.filter((w) => (w.title + " " + w.meta).toLowerCase().includes(c.name.toLowerCase().split(" ")[0])) : [];
+  const notes = await dbRoomNotes(r.id);
+  $("studioDetail").innerHTML = `<div class="od-sub">Crew Studio · ${r.crew ? "Assigned to " + r.crew : "Unassigned"}</div>
+    <h3>${r.name}</h3>
+    <p>${r.focus}</p>
+    <div class="rd-label">Assign this room (faculty only, enforced by the database)</div>
+    <div class="assign-row"><select id="assignSel" ${isFaculty ? "" : "disabled"}><option value="">Leave unassigned</option>${CREWS.map((cc) => `<option value="${cc.name}"${r.crew === cc.name ? " selected" : ""}>${cc.name}</option>`).join("")}</select><button class="btn ghost" id="assignBtn" ${isFaculty ? "" : "disabled"}>Assign room</button><span style="font-size:12.5px;color:var(--muted)">${isFaculty ? "Assignments save to the database; every login sees the same row of rooms." : "You are signed in as a student. Faculty accounts hold the keys to the rooms."}</span></div>
+    ${c ? `<div class="rd-label">At the table (roles rotate weekly)</div>
+    <div class="table-chips">${c.roles.map((role) => `<span class="seat"><span class="seat-face">${role[0].split(" ").map((w) => w[0]).join("")}</span>${role[0]}<span class="seat-role">${role[1]}</span></span>`).join("")}${inSession ? `<span class="seat you"><span class="seat-face">You</span>You<span class="seat-role">in session</span></span>` : ""}</div>
+    <div class="rd-label">The crew's work, from the Studio Board</div>
+    ${crewWork.length ? `<ul>${crewWork.map((w) => `<li>${w.title} (${COLS[w.col]})</li>`).join("")}</ul>` : `<p style="font-size:14px;color:var(--muted)">Nothing on the board yet. The first build card lands here when the crew pins it.</p>`}
+    <div class="rd-label">Work session</div>
+    <p>${inSession ? "Your crew is in session in this room. Your mic and camera state from the campus floor carries in here; the room keeps the work, not a recording." : "Start a session and your crew gathers here, at this table, with the board and the notes where you left them."}</p>
+    <div style="margin-top:10px"><button class="btn" id="sessionBtn">${inSession ? "End session" : "Start a work session"}</button></div>` : `<p style="margin-top:12px;font-size:14px;color:var(--muted)">Assign this studio to a crew above and its table, board, and notes come alive here.</p>`}
+    <div class="rd-label">Room notes (the crew's shared memory, saved)</div>
+    <div id="noteList">${notes.length ? notes.map((n) => `<div class="note-item">${n.text}<div class="note-meta">${n.meta}</div></div>`).join("") : `<p style="font-size:13.5px;color:var(--muted)">No notes yet. The first note a crew leaves here is the start of the room's memory.</p>`}</div>
+    ${c ? `<form class="chat-form" id="noteForm"><input id="noteInput" placeholder="Leave a note for your crew in this room..." autocomplete="off"><button class="btn" type="submit">Pin note</button></form>` : ""}`;
+  const assignBtn = $("assignBtn");
+  if (assignBtn && isFaculty) assignBtn.addEventListener("click", async () => {
+    const v = $("assignSel").value;
+    r.crew = v || null;
+    if (sb) await sb.from("studios").update({ crew: r.crew }).eq("id", r.id);
+    logEvent("Faculty", v ? "assigned " + r.name + " to " + v : "unassigned " + r.name);
+    renderRooms(); renderStudioRoomDB(r, el);
+  });
+  const sessionBtn = $("sessionBtn");
+  if (sessionBtn) sessionBtn.addEventListener("click", () => {
+    roomSessions[r.id] = !roomSessions[r.id];
+    logEvent("You", roomSessions[r.id] ? "started a work session in " + r.name : "ended the session in " + r.name);
+    renderRooms(); renderStudioRoomDB(r, el);
+  });
+  const noteForm = $("noteForm");
+  if (noteForm) noteForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = $("noteInput").value.trim(); if (!text) return;
+    if (sb && currentSession) {
+      await sb.from("notes").insert({ studio_id: r.id, author: currentSession.user.id, author_name: you.name, text });
+      delete NOTES_CACHE[r.id];
+    } else {
+      const list = roomNotes(r.id); list.push({ text, meta: "You, just now" }); saveNotes(r.id, list); delete NOTES_CACHE[r.id];
+    }
+    renderStudioRoomDB(r, el);
+  });
+}
+function renderStudioRoom(r, el) { renderStudioRoomDB(r, el); }
+dbLoadStudios();

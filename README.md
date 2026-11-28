@@ -12,6 +12,15 @@ Not a message board and not an LMS. A persistent 2D campus where:
 - Student work lives in a public Gallery with jury notes instead of a private gradebook
 - Agents carry the processing; humans keep judgment, critique, gates, and defenses. Faculty are instructors of record
 
+## Production architecture
+
+- **Auth:** Supabase Auth (project `usv-studio-world`, West US). Email confirmation is ON: new accounts confirm by email before first login. A database trigger creates a profile for every signup, and an office for every faculty signup.
+- **Data:** Postgres tables `profiles`, `offices`, `resources`, `studios`, `notes`, `meeting_requests`, all behind row-level security (students cannot reassign studios; only faculty can; users write only their own rows). Schema of record: `supabase-schema.sql`.
+- **Presence:** Supabase Realtime presence channel `campus-floor-v1`. Signed-in users see each other's real avatars move on the floor, with mic and camera state, badged REAL. Simulated classmates remain as ambient population and are labeled as such in the UI copy.
+- **Files:** shelf uploads go to the public `shelf-files` storage bucket (authenticated upload, public read).
+- **Twins:** `api/twin.js` is a Vercel serverless endpoint that runs each office twin on a real model under the faculty charter in the system prompt. It activates when `ANTHROPIC_API_KEY` is set in the Vercel project environment; until then it returns 501 and the site uses the built-in chartered twin answers, so the office never goes dark.
+- **Known remaining step for full media:** live peer audio/video streams between users need a WebRTC provider (Daily, LiveKit, or Twilio). Presence, mic, and camera state are already real; the streams are the one provider decision left.
+
 ## Run it
 
 Open `index.html` in any browser, or visit the live deployment. No build step: three files (`index.html`, `styles.css`, `app.js`) plus the Supabase JS client from CDN.
