@@ -57,7 +57,7 @@ const ROOMS = {
 
 /* ---------- People ---------- */
 const PEOPLE = []; // No simulated people: every person on this floor is a real, signed-in account.
-const you = { name: "You", role: "Student", zone: "commons", style: 0, mic: false, cam: false, work: "Exploring the campus" };
+const you = { name: "You", role: "Student", zone: "commons", style: 0, photo: null, mic: false, cam: false, work: "Exploring the campus" };
 
 /* ---------- Space engine ---------- */
 const space = $("space2d");
@@ -102,9 +102,13 @@ function zoneOf(x, y) {
   for (const z of ZONES) if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) return z.id;
   return "commons";
 }
+function avatarHTML(p) {
+  return p.photo ? `<img class="pf" src="${p.photo}" alt="">` : avatarSVG(AVATAR_STYLES[p.style || 0]);
+}
 function makePersonEl(p, isYou) {
   const el = document.createElement("div");
   el.className = "person" + (p.role === "Faculty" ? " faculty" : "") + (isYou ? " you" : "");
+  el.dataset.photo = p.photo || "";
   el.innerHTML = `
     <div class="badges">
       <span class="badge mic">${micSVG(p.mic)}</span>
@@ -112,7 +116,7 @@ function makePersonEl(p, isYou) {
     </div>
     <span class="pname">${p.name}</span>
     ${p.role === "Faculty" ? '<span class="prole">Faculty</span>' : ""}
-    <div class="avatar-body">${avatarSVG(AVATAR_STYLES[p.style])}</div>`;
+    <div class="avatar-body">${avatarHTML(p)}</div>`;
   el.addEventListener("click", (e) => { e.stopPropagation(); selectPerson(p, isYou); });
   space.appendChild(el);
   const z = ZONES.find((zz) => zz.id === p.zone);
@@ -198,13 +202,42 @@ AVATAR_STYLES.forEach((s, i) => {
   b.innerHTML = avatarSVG(s);
   b.addEventListener("click", () => {
     you.style = i;
+    you.photo = null; you.el.dataset.photo = "";
     you.el.querySelector(".avatar-body").innerHTML = avatarSVG(AVATAR_STYLES[i]);
+    if ($("photoRemove")) $("photoRemove").hidden = true;
+    if (sb && currentSession) sb.from("profiles").update({ avatar_url: null }).eq("id", currentSession.user.id);
     picker.querySelectorAll(".avatar-choice").forEach((c, j) => {
       c.classList.toggle("selected", j === i); c.setAttribute("aria-checked", j === i ? "true" : "false");
     });
     logEvent("You", "changed avatars in the Commons");
   });
   picker.appendChild(b);
+});
+function setMyPhoto(url) {
+  you.photo = url || null;
+  if (you.el) { you.el.querySelector(".avatar-body").innerHTML = avatarHTML(you); you.el.dataset.photo = you.photo || ""; }
+  if ($("photoRemove")) $("photoRemove").hidden = !you.photo;
+  if (presenceChannel && currentSession) presenceChannel.track(myPresenceState());
+}
+if ($("photoInput")) $("photoInput").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  if (!sb || !currentSession) { showToast("Sign in first, and your photo will stick with your account."); return; }
+  if (!f.type.startsWith("image/")) { showToast("That file is not an image."); return; }
+  if (f.size > 5 * 1024 * 1024) { showToast("Please pick an image under 5 MB."); return; }
+  const ext = ((f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "")) || "jpg";
+  const path = currentSession.user.id + "/avatar/photo-" + Date.now() + "." + ext;
+  const up = await sb.storage.from("shelf-files").upload(path, f, { upsert: true });
+  if (up.error) { showToast("The photo upload did not go through. Try again."); return; }
+  const url = sb.storage.from("shelf-files").getPublicUrl(path).data.publicUrl;
+  setMyPhoto(url);
+  await sb.from("profiles").update({ avatar_url: url }).eq("id", currentSession.user.id);
+  showToast("Photo avatar live. That is your face on the floor now.");
+});
+if ($("photoRemove")) $("photoRemove").addEventListener("click", () => {
+  setMyPhoto(null);
+  if (sb && currentSession) sb.from("profiles").update({ avatar_url: null }).eq("id", currentSession.user.id);
+  showToast("Back to a drawn avatar.");
 });
 let camStream = null;
 $("micBtn").addEventListener("click", () => {
@@ -929,6 +962,7 @@ function applySession(session) {
       myProfile = await dbProfiles();
     }
     const role = (myProfile && myProfile.role) || metaRole;
+    if (myProfile && myProfile.avatar_url) setMyPhoto(myProfile.avatar_url);
     you.role = role;
     if (role === "Faculty") {
       you.el.classList.add("faculty");
@@ -949,7 +983,7 @@ function applySession(session) {
 let presenceChannel = null, presenceTimer = null;
 const remotePeople = {}, seenRemote = {};
 function myPresenceState() {
-  return { name: you.name, role: you.role || "Student", style: you.style || 0, mic: !!you.mic, cam: !!you.cam, x: Math.round((you.x || 50) * 10) / 10, y: Math.round((you.y || 50) * 10) / 10 };
+  return { name: you.name, role: you.role || "Student", style: you.style || 0, photo: you.photo || null, mic: !!you.mic, cam: !!you.cam, x: Math.round((you.x || 50) * 10) / 10, y: Math.round((you.y || 50) * 10) / 10 };
 }
 function renderRemote() {
   if (!presenceChannel || !currentSession) return;
@@ -961,7 +995,7 @@ function renderRemote() {
     const s = states[states.length - 1];
     let p = remotePeople[key];
     if (!p) {
-      p = { name: s.name, role: s.role, style: s.style || 0, mic: s.mic, cam: s.cam, zone: "commons", crew: s.role === "Faculty" ? "Faculty Row" : "Signed-in visitor", work: "A real person, signed in right now" };
+      p = { name: s.name, role: s.role, style: s.style || 0, photo: s.photo || null, mic: s.mic, cam: s.cam, zone: "commons", crew: s.role === "Faculty" ? "Faculty Row" : "Signed-in visitor", work: "A real person, signed in right now" };
       makePersonEl(p, false);
       p.el.classList.add("remote");
       const tag = document.createElement("span"); tag.className = "prole real"; tag.textContent = "Real";
@@ -970,6 +1004,7 @@ function renderRemote() {
       if (!seenRemote[key]) { seenRemote[key] = true; logEvent(s.name, "walked in (real, signed in)"); }
     }
     p.mic = s.mic; p.cam = s.cam; p.name = s.name;
+    if ((s.photo || null) !== (p.photo || null)) { p.photo = s.photo || null; p.el.querySelector(".avatar-body").innerHTML = avatarHTML(p); p.el.dataset.photo = p.photo || ""; }
     p.el.querySelector(".pname").textContent = s.name;
     p.el.style.left = (s.x || 50) + "%"; p.el.style.top = (s.y || 50) + "%";
     refreshBadges(p);
@@ -2197,7 +2232,28 @@ function makeAvatar3(styleIdx, name, isYou) {
   const micB = badgeSprite("mic", false); micB.position.set(-0.85, 3.2, 0); grp.add(micB);
   const camB = badgeSprite("cam", false); camB.position.set(0.85, 3.2, 0); grp.add(camB);
   grp.traverse((o) => { if (o.isMesh && o.geometry.type !== "CircleGeometry" && o.geometry.type !== "RingGeometry") o.castShadow = true; });
-  return { grp, legL, legR, armL, armR, label, micB, camB, phase: Math.random() * 6, micOn: null, camOn: null, name: name || "" };
+  return { grp, legL, legR, armL, armR, eyeL, eyeR, label, micB, camB, phase: Math.random() * 6, micOn: null, camOn: null, name: name || "" };
+}
+function setAvatar3Photo(av, url) {
+  if (!av || av.photoUrl === url) return;
+  av.photoUrl = url;
+  if (av.photoDisc) { av.grp.remove(av.photoDisc); av.photoDisc = null; }
+  if (av.eyeL) { av.eyeL.visible = !url; av.eyeR.visible = !url; }
+  if (!url) return;
+  const img = new Image(); img.crossOrigin = "anonymous";
+  img.onload = () => {
+    if (av.photoUrl !== url) return;
+    const cv = document.createElement("canvas"); cv.width = cv.height = 256;
+    const g = cv.getContext("2d");
+    g.beginPath(); g.arc(128, 128, 126, 0, Math.PI * 2); g.clip();
+    const sc = Math.max(256 / img.width, 256 / img.height);
+    g.drawImage(img, (256 - img.width * sc) / 2, (256 - img.height * sc) / 2, img.width * sc, img.height * sc);
+    g.beginPath(); g.arc(128, 128, 123, 0, Math.PI * 2); g.lineWidth = 8; g.strokeStyle = "#ffffff"; g.stroke();
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.46, 28), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
+    disc.position.set(0, 2.52, 0.42);
+    av.grp.add(disc); av.photoDisc = disc;
+  };
+  img.src = url;
 }
 function setBadge(av, kind, on) {
   const key = kind === "mic" ? "micOn" : "camOn";
@@ -2585,6 +2641,7 @@ function threeLoop(t) {
   T3.frame++;
   const yx = w2uX(IMM.x), yz = w2uZ(IMM.y);
   T3.youAv.grp.position.set(yx, 0.5, yz);
+  setAvatar3Photo(T3.youAv, you.photo || null);
   const moving = Math.hypot(IMM.tx - IMM.x, IMM.ty - IMM.y) > 6;
   if (moving) T3.youAv.grp.rotation.y = angLerp(T3.youAv.grp.rotation.y, Math.atan2(IMM.tx - IMM.x, IMM.ty - IMM.y), 0.16);
   swingWalk(T3.youAv, moving, dt);
@@ -2604,6 +2661,7 @@ function threeLoop(t) {
         T3.scene.add(av.grp);
         T3.remoteMeshes.set(el, av);
       }
+      setAvatar3Photo(av, el.dataset.photo || null);
       av.tx = w2uX((parseFloat(el.style.left) || 50) / 100 * WORLD_W);
       av.tz = w2uZ((parseFloat(el.style.top) || 50) / 100 * WORLD_H);
       const micEl = el.querySelector(".mic"), camEl = el.querySelector(".cam");

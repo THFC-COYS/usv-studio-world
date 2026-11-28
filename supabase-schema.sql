@@ -179,3 +179,6 @@ create policy class_write on public.classroom_state for update to authenticated
   using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'Faculty'))
   with check (exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'Faculty'));
 alter publication supabase_realtime add table public.classroom_state;
+
+-- Part 6: photo avatars (profiles.avatar_url holds the public storage URL)
+alter table public.profiles add column if not exists avatar_url text;

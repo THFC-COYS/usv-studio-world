@@ -164,6 +164,12 @@
       <div class="avatar-pick">
         <div class="avatar-bar-title">Pick your avatar</div>
         <div class="avatar-picker" id="avatarPicker" role="radiogroup" aria-label="Choose your avatar"></div>
+        <div class="photo-row">
+          <label class="btn small" for="photoInput" style="cursor:pointer">Upload your photo</label>
+          <input type="file" id="photoInput" accept="image/*" hidden>
+          <button class="btn small ghost" id="photoRemove" type="button" hidden>Use a drawn avatar</button>
+          <span class="photo-note">Or be yourself: your photo becomes your face on the floor. Square works best.</span>
+        </div>
       </div>
       <div class="my-controls">
         <div class="avatar-bar-title">You, in the space</div>
