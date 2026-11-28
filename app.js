@@ -548,40 +548,153 @@ function renderHallway() {
   v.innerHTML = `<div class="door-frame"><div class="door"></div></div><div class="nameplate">Reserved</div><div class="door-state">Next faculty office</div><div class="visitors"></div>`;
   hw.appendChild(v);
 }
+const OFFICE_EXTRAS = {
+  "Prof. Greg Lucas": {
+    resources: [
+      { type: "Reading", title: "The Founder Residency one-pager", note: "The course in one page: coursework ends, the company runs. Part 1 proposed, Part 2 proves." },
+      { type: "Notes", title: "Sample Week 4 Operating Report (pAIgeBreaker)", note: "Deliberately basic. One page, the shipped thing with a live link, an honest map, one decision. This is the floor, not the ceiling." },
+      { type: "Slides", title: "How to run a Tuesday board meeting", note: "Chair's deck: sprint first, evidence second, decision last. Twelve slides." },
+      { type: "Video", title: "Welcome to my office (2 min)", note: "Video card. In production the recording plays here; this prototype carries the title card and the transcript line: walk in any time the door is open." },
+      { type: "Reading", title: "ENT 595 syllabus, Founder Residency edition", note: "The full syllabus: rhythm, grading, the Ledger, and the Founder Defense Package." },
+    ],
+    twin: {
+      expertise: "entrepreneurship, venture evidence, and AI in education",
+      style: "Direct, warm, evidence first. Every claim gets a label: Known, Partly supported, Untested, or Contradicted.",
+      latePolicy: "Weekly labs and Operating Reports: up to 3 days late at 10 percent per day, then not accepted. Sprints run in session; an approved absence makes the sprint up the same week. The final Founder Defense Package is not accepted late outside the Incomplete process. Week 4 carried a one-time extra week with no penalty for the holiday.",
+      grading: "Reports are graded on the quality of the decision and the honesty of the evidence map, not on how big the numbers are. A pivot or a stop on strong evidence can earn full credit.",
+      topics: [
+        { keys: ["operating report", "report"], answer: "One page, investor-update format. The heart is the shipped thing with a live link. Then the honest map of where the venture actually stands, and one decision it forces. Stage decides which extras apply: a first landing page is a complete Week 4." },
+        { keys: ["evidence", "interview", "ledger", "conversation"], answer: "Evidence beats opinion in this room. Log every conversation in the Ledger, AI and human both count, and grade yourself on decision impact, not volume. AI output is never evidence; it is a sparring partner." },
+        { keys: ["build", "lovable", "replit", "Muse", "landing"], answer: "Build with Lovable, Replit, or Muse, your pick, and name the tool in your appendix disclosure. Ship the smallest real thing a stranger can touch, then watch what they do." },
+        { keys: ["pivot", "gate"], answer: "A pivot is a decision, not a failure. Bring the evidence that contradicts the current path, name the narrower claim you can actually support, and the board will respect it. LockerBite narrowed; that was the right call." },
+      ],
+    },
+  },
+  "Dean P.": {
+    resources: [
+      { type: "Reading", title: "Founder Defense rubric", note: "Dossier 10, Pitch and Q and A 10, Advisory Working Session 4, Continuity Plan 6. Thirty points, all of them earned in public." },
+      { type: "Notes", title: "Sample claim trace, annotated", note: "One claim followed from the pitch back through the Ledger to the raw conversation. This is the standard." },
+    ],
+    twin: {
+      expertise: "defenses, juries, and claim tracing",
+      style: "Socratic and calm. Short questions, long pauses, no rescue.",
+      latePolicy: "Defense dates are fixed by the jury calendar and do not move. The Dossier is due with the package; a late Dossier reads as an unprepared founder.",
+      grading: "The jury grades whether every number in the room can be traced to evidence in under a minute. Untraceable claims cost more than small numbers.",
+      topics: [
+        { keys: ["defense", "jury", "pitch"], answer: "Ten minutes of pitch, then the jury traces your three biggest claims. Bring the Ledger, not adjectives. If a claim is Untested, say so before they find it; honesty is scored." },
+        { keys: ["trace", "claim"], answer: "Pick your biggest claim and walk it backwards: pitch line, report line, Ledger entry, raw notes. If any link is missing, that is your homework this week." },
+      ],
+    },
+  },
+  "Ruth D.": {
+    resources: [
+      { type: "Reading", title: "Studio catalog, next term draft", note: "Every course a studio, every studio a room in this campus. Draft for faculty review." },
+      { type: "Notes", title: "Faculty twin charter template", note: "The one-page charter every licensed twin runs under: expertise, policies, style, and the line where the twin hands off to the human." },
+    ],
+    twin: {
+      expertise: "curriculum design and faculty twin charters",
+      style: "Precise and encouraging. Standards are high and stated early.",
+      latePolicy: "Catalog and curriculum deadlines are accreditation deadlines; they are published a term ahead and they hold.",
+      grading: "Course designs are reviewed against the studio standard: a real audience, real work, and a defense at the end.",
+      topics: [
+        { keys: ["twin", "charter"], answer: "A twin runs only under its human's charter: their expertise, their policies, their style, and a hard rule that grades, exceptions, and judgment calls belong to the human. Consent, compensation, and control stay with the faculty member." },
+        { keys: ["course", "catalog", "studio"], answer: "In the studio catalog a course is a room, not a playlist: a crew, a build, a public gallery, and a defense. If a course cannot name its room, it is not ready for the catalog." },
+      ],
+    },
+  },
+};
+const DEFAULT_EXTRA = (o) => ({
+  resources: [],
+  twin: {
+    expertise: "their field, as chartered in their twin profile",
+    style: "Their own teaching style, captured in their charter. This twin is newly licensed and still learning its human's voice.",
+    latePolicy: "This office follows the standard course policy: weekly work up to 3 days late at 10 percent per day, then not accepted, unless the syllabus says otherwise.",
+    grading: "Work is graded against the published rubric, and decision quality counts for more than number size.",
+    topics: [],
+  },
+});
+const twinThreads = {}, meetState = {};
+function shelfFor(o) {
+  const ex = OFFICE_EXTRAS[o.name] || DEFAULT_EXTRA(o);
+  let items = ex.resources.slice();
+  if (o.mine) { try { items = items.concat(JSON.parse(localStorage.getItem("sw-shelf") || "[]")); } catch (e) {} }
+  return items;
+}
+function twinReply(o, q) {
+  const ex = OFFICE_EXTRAS[o.name] || DEFAULT_EXTRA(o), t = ex.twin, ql = q.toLowerCase();
+  if (/(meet|book|appointment|talk to|see (him|her|them|the human)|human)/.test(ql) && /(meet|book|appointment|talk|see|human)/.test(ql))
+    return "That is exactly what the Request a meeting button below is for. The twin handles questions; the human handles you. Office hours here: " + o.hours + ". Send the request and the office agent holds the slot and sends the human your question in advance, so the meeting starts warm.";
+  if (/late|extension|deadline|due|overdue/.test(ql)) return t.latePolicy;
+  if (/grade|grading|rubric|score|points|credit/.test(ql)) return t.grading;
+  if (/office hour|when.*(available|open)|hours/.test(ql)) return "Office hours: " + o.hours + ". When the door on Faculty Row is open, you can also just step in.";
+  if (/who are you|are you real|twin|robot|ai\b/.test(ql)) return "I am the digital twin of " + o.name + ", licensed and chartered on their expertise in " + t.expertise + ", their policies, and their teaching style. I answer questions at any hour. Grades, exceptions, and judgment calls are never mine; those go to the human, and I will happily book you in.";
+  for (const topic of t.topics) if (topic.keys.some((k) => ql.includes(k))) return topic.answer;
+  if (/^(hi|hello|hey)\b/.test(ql)) return "Hello. Ask me about the course, the policies, or the work itself. Or say the word and I will point you to a meeting with the human.";
+  return "That one sits past my charter, and a good twin says so instead of guessing. Two good moves: rephrase it as a course or policy question, or tap Request a meeting and put it to " + o.name + " directly. The human is the point of this office; I am the always-open door.";
+}
 function renderOffice(o, el) {
   document.querySelectorAll(".office").forEach((x) => x.classList.remove("selected"));
   if (el) el.classList.add("selected");
-  const isVisiting = visitingOffice === o;
+  const ex = OFFICE_EXTRAS[o.name] || DEFAULT_EXTRA(o);
+  const shelf = shelfFor(o);
+  const thread = twinThreads[o.name] || [{ from: "twin", text: "I am the digital twin of " + o.name + ", chartered on their expertise, their late policy, and their teaching style. Ask me anything about the course at any hour, or ask for the human and I will book you in." }];
+  twinThreads[o.name] = thread;
+  const sent = meetState[o.name];
   $("officeDetail").innerHTML = `<div class="od-sub">${o.title}${o.mine ? " · Your office" : ""}${o.demo ? " · Sample office" : ""}</div>
     <h3>${o.name}</h3>
     <p>${o.blurb}</p>
     <div class="rd-label">Course and work</div><p>${o.course}</p>
     <div class="rd-label">Office hours</div><p>${o.hours}</p>
-    <div class="rd-label">On the desk</div><ul>${o.pinned.map((x) => `<li>${x}</li>`).join("")}</ul>
-    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-      ${o.open ? `<button class="btn" id="officeAction">${isVisiting ? "Leave office" : "Step inside"}</button>` : `<button class="btn" id="officeAction">Knock and leave a note</button>`}
+    <div class="rd-label">Resource shelf</div>
+    <div class="shelf">${shelf.length ? shelf.map((r, i) => `<button class="shelf-item" data-shelf="${i}"><div class="si-type">${r.type}</div><div class="si-title">${r.title}</div></button>`).join("") : `<p style="font-size:13.5px;color:var(--muted)">The shelf is empty for now. In production this is where the lecture notes, decks, and videos live, inside the office, not buried in a module list.</p>`}</div>
+    <div class="shelf-view" id="shelfView"></div>
+    ${o.mine ? `<div class="add-resource"><input id="resTitle" placeholder="Add a resource: title"><select id="resType"><option>Notes</option><option>Slides</option><option>Video</option><option>Reading</option><option>Link</option></select><button class="btn" id="resAdd">Put it on my shelf</button></div><p style="font-size:12px;color:var(--muted);margin-top:6px">Prototype note: your additions are stored on this device. In production they save to your office for every student who walks in.</p>` : ""}
+    <div class="rd-label">The digital twin</div>
+    <div class="twin-box">
+      <div class="twin-head"><div class="twin-face">${o.name.replace("Prof. ", "").replace("Dr. ", "").split(" ").map((w) => w[0]).join("").slice(0, 2)}</div>
+        <div><div class="twin-name">${o.name}'s twin</div><div class="twin-duty">${o.open ? "On duty, assisting. The human is also in." : "On duty. The human is away; the twin holds the office."}</div></div></div>
+      <div class="chat-log" id="chatLog">${thread.map((m) => `<div class="bubble ${m.from}">${m.text}</div>`).join("")}</div>
+      <form class="chat-form" id="chatForm"><input id="chatInput" placeholder="Ask the twin about the course, policies, the work..." autocomplete="off"><button class="btn" type="submit">Ask</button></form>
     </div>
+    <div class="rd-label">The human</div>
+    <p>${sent ? "Request sent. The office agent is holding a slot and " + o.name + " has your topic in advance." : "Questions are the twin's job. Judgment, exceptions, and encouragement are the human's. Request time and it happens here, in this room."}</p>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      ${o.open ? `<button class="btn ghost" id="enterBtn">${visitingOffice === o ? "Leave office" : "Step inside"}</button>` : ""}
+      <button class="btn" id="meetBtn">${sent ? "Meeting requested" : "Request a meeting with the human"}</button>
+    </div>
+    <form class="meet-form" id="meetForm"><input id="meetTopic" placeholder="What do you want to talk about?"><select id="meetSlot"><option>First available office hour</option><option>${o.hours}</option><option>Request a different time</option></select><button class="btn" type="submit">Send request</button></form>
     <p id="officeMsg" style="margin-top:10px"></p>`;
-  $("officeAction").addEventListener("click", () => {
-    if (!o.open) {
-      $("officeMsg").textContent = "Knock noted. " + o.name.split(" ").slice(-1)[0] + "'s office agent has your note and your name; expect a reply inside a school day. Some doors are appointment doors, and that is by design.";
-      logEvent("You", "knocked on " + o.name + "'s office door");
-      return;
-    }
-    if (visitingOffice === o) {
-      visitingOffice = null;
-      document.querySelectorAll("[data-visitors]").forEach((v) => { if (v.textContent.includes("You are")) v.textContent = ""; });
-      $("officeMsg").textContent = "You step back into the hallway.";
-      logEvent("You", "left " + o.name + "'s office");
-    } else {
-      visitingOffice = o;
-      document.querySelectorAll(".office").forEach((x) => { const v = x.querySelector("[data-visitors]"); if (v) v.textContent = ""; });
-      if (el) el.querySelector("[data-visitors]").textContent = "You are inside";
-      $("officeMsg").textContent = o.mine ? "Your office, your rules. Students see your door open and know they can walk in." : "You are in " + o.name + "'s office. This is what office hours become when the campus is a place: a room, a desk, a conversation, not a thread.";
-      logEvent("You", "stepped into " + o.name + "'s office");
-    }
+  document.querySelectorAll("[data-shelf]").forEach((b) => b.addEventListener("click", () => {
+    const r = shelf[+b.dataset.shelf];
+    $("shelfView").textContent = r.type + ": " + r.title + ". " + r.note;
+  }));
+  const resAdd = $("resAdd");
+  if (resAdd) resAdd.addEventListener("click", () => {
+    const title = $("resTitle").value.trim(); if (!title) return;
+    const item = { type: $("resType").value, title, note: "Added from your office. In production the file itself lives here for students to open." };
+    try { const cur = JSON.parse(localStorage.getItem("sw-shelf") || "[]"); cur.push(item); localStorage.setItem("sw-shelf", JSON.stringify(cur)); } catch (e) {}
+    renderOffice(o, el); logEvent("You", "put a resource on your office shelf");
+  });
+  $("chatForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = $("chatInput").value.trim(); if (!q) return;
+    thread.push({ from: "student", text: q });
+    thread.push({ from: "twin", text: twinReply(o, q) });
     renderOffice(o, el);
-    if (visitingOffice === o && el) el.querySelector("[data-visitors]").textContent = "You are inside";
+    const log = $("chatLog"); if (log) log.scrollTop = log.scrollHeight;
+  });
+  const enterBtn = $("enterBtn");
+  if (enterBtn) enterBtn.addEventListener("click", () => {
+    visitingOffice = visitingOffice === o ? null : o;
+    logEvent("You", visitingOffice ? "stepped into " + o.name + "'s office" : "left " + o.name + "'s office");
+    renderOffice(o, el);
+  });
+  $("meetBtn").addEventListener("click", () => { $("meetForm").classList.toggle("open"); });
+  $("meetForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    meetState[o.name] = $("meetTopic").value.trim() || "Office hours visit";
+    logEvent("You", "requested a meeting with " + o.name);
+    renderOffice(o, el);
   });
 }
 function addMyOffice(name) {
@@ -594,3 +707,39 @@ function addMyOffice(name) {
 }
 renderHallway();
 $("officeDetail").innerHTML = `<div class="od-sub">The hallway</div><h3>Walk the row</h3><p>Pick a door. Open doors mean the faculty member is in and receiving students; a closed door takes a knock and a note instead. When you register as faculty or staff, your own office is hung at the end of the row with your name on it.</p>`;
+
+/* ---------- The Whole University: department spaces ---------- */
+const DEPARTMENTS = [
+  { name: "Admissions and Enrollment", audience: "Students welcome", lead: "Director of Admissions", purpose: "The front door. First click to enrolled, with a decision and an aid picture inside about a day.", agents: ["Admissions Scout", "Application Assembly", "Aid Explainer"], gavel: "A human signs every denial. Veteran first contact is a human, by rule, never a bot.", qa: [["How fast is a decision?", "The design target is a decision in about a day once documents are in, and documents assembled within 24 hours. A human reviews every file a machine prepares."], ["I am a veteran. Who do I talk to?", "A human VA specialist, first contact, by rule. Agents prepare your paperwork in the background; your first conversation is with a person."], ["What will it cost?", "Degrees carry one published total price, billed flat per term, and the price steps down on a published schedule as enrollment grows. Your aid picture comes with your decision, not weeks later."]] },
+  { name: "Registrar", audience: "Students welcome", lead: "The Registrar (a human, always)", purpose: "The record of record: enrollment, transcripts, and the seal on every credential.", agents: ["Enrollment Verifier", "Transcript Processor", "Credit Evaluator (support)"], gavel: "The Registrar is a human sanctuary role. Agents process; the Registrar verifies and seals.", qa: [["Can I get credit for my experience?", "Yes, by petition: two or more years of relevant professional experience and a portfolio matched to course objectives, evaluated by qualified faculty. There is a petition fee and a per-credit portfolio fee, refunded if credit is not approved."], ["I need proof of enrollment.", "The Enrollment Verifier prepares it in minutes; the Registrar's seal makes it official."]] },
+  { name: "Academics", audience: "Students welcome", lead: "Provost and Deans", purpose: "Programs, studios, and the curriculum itself, designed as places rather than playlists.", agents: ["Course Studio Assistant", "Schedule Builder", "Catalog Keeper"], gavel: "Faculty own the curriculum. Agents draft and assemble; instructors of record decide.", qa: [["Who teaches my course?", "A named faculty member of record, supported by agents and, where licensed, their digital twin. Agents never substitute for your instructor."], ["Can a course be redesigned?", "Every course here is a studio with a crew, a build, a gallery, and a defense. Redesign proposals go to the dean's office, with evidence."]] },
+  { name: "Student Success", audience: "Students welcome", lead: "Director of Student Success", purpose: "A success agent for every student, and a human coach the moment things get hard.", agents: ["Per-student Success Agent", "Early Alert Watcher", "Momentum Nudge"], gavel: "Agents notice and nudge. Humans coach, intervene, and decide. If you want out, no agent will argue; a human owns that conversation.", qa: [["I am falling behind. What happens?", "Your success agent notices early and a human coach reaches out, with your full picture in hand. Asking for help here is a strength move, not a flag on your record."], ["Who is my advisor?", "A named human, backed by your success agent. Book them from this room or meet them in the Commons."]] },
+  { name: "Career Success", audience: "Students welcome", lead: "Director of Career Success", purpose: "From first project to first job: portfolios, juries, employers in the room.", agents: ["Job Match Scout", "Portfolio Coach", "Employer Liaison"], gavel: "Humans run employer relationships and sit on juries. Agents match and prepare.", qa: [["What do I graduate with?", "A degree plus a public portfolio of real work, agents, and workflows built for your industry, defended in front of a jury. That portfolio is your entry-level experience, already done."], ["Can employers see my work?", "Yes, in the Gallery, with your permission, and at Demo Days where industry juries score the defenses."]] },
+  { name: "Alumni Engagement", audience: "Students welcome", lead: "Director of Alumni Engagement", purpose: "Graduation is a change of room, not an exit. Alumni mentor crews and hire from the Gallery.", agents: ["Mentor Matcher", "Chapter Coordinator", "Story Collector"], gavel: "Humans host and mentor. Agents match, schedule, and remember.", qa: [["Can alumni mentor my crew?", "Yes. The Mentor Matcher pairs alumni with studios by industry, and alumni sit in critique as outside eyes."], ["Is there a chapter near me?", "Online students get a city, not just a login: chapters, co-working days, and intensives where the people are."]] },
+  { name: "Finance and Financial Aid", audience: "Students welcome", lead: "Bursar and Director of Financial Aid", purpose: "Money, explained plainly: aid, billing, and the One Price ceiling on every degree.", agents: ["Aid Packager (support)", "Billing Explainer", "Document Chaser"], gavel: "A human signs every aid package and every denial. Agents assemble and explain.", qa: [["Does One Price change my FAFSA?", "No. Aid stays term-based against cost of attendance, exactly as federal rules expect. Finish in fewer terms and you borrow less; every term you shave is a loan you never take."], ["Why is my bill flat per term?", "Your degree has one published total price, billed evenly per term, and you keep the better of your locked price or any lower new price."]] },
+  { name: "Events and Credit Accelerator", audience: "Students welcome", lead: "Events and Accelerator Lead", purpose: "Demo Days, intensives, guest sessions, and the credit sprint for experienced learners.", agents: ["Event Producer", "Credit Sprint Coordinator", "Guest Host"], gavel: "Faculty evaluate every credit petition. Agents run the calendar and the paperwork.", qa: [["What is the Credit Accelerator?", "A structured sprint that turns documented professional experience into a portfolio a faculty evaluator can judge quickly, so credit decisions take weeks, not terms."], ["When is Demo Day?", "Every term, in the Defense Room and streamed to the Gallery. Industry juries, public work, real stakes."]] },
+  { name: "Library and Learning Resources", audience: "Students welcome", lead: "Head Librarian", purpose: "Research help, sources that hold up, and the quiet room of the campus.", agents: ["Research Assistant", "Source Checker", "Citation Coach"], gavel: "Librarians judge sources with you. Agents search and fetch.", qa: [["Can you help me research?", "Yes. The Research Assistant gathers, the Source Checker pressure-tests, and a librarian helps you decide what deserves to be cited."], ["Is tutoring available?", "AI tutors for pace and practice at any hour, human mentors for judgment and formation. Both live one floor up, in the studios."]] },
+  { name: "Recruiting and Public Relations", audience: "Students welcome", lead: "Director of Marketing", purpose: "Telling the truth about this place, loudly: stories from the Gallery, not stock photos.", agents: ["Story Scout", "Inquiry Responder", "Social Listener"], gavel: "Humans approve every public claim. Zero-claims discipline: if it is not evidenced, it is not published.", qa: [["Can I visit the real campus?", "Yes: 90 E. Tasman Drive, North San Jose, on the light rail line. The digital campus you are standing in is modeled on it."], ["Can my work be featured?", "Build something worth showing and the Story Scout will find it. The Gallery is the marketing department here."]] },
+  { name: "IT and Enterprise Architecture", audience: "Staff space", lead: "VP of Enterprise Architecture", purpose: "The pipes: identity, integrations, data, and the governance strip every agent runs under.", agents: ["Access Provisioner", "Integration Watcher", "Audit Keeper"], gavel: "No agent touches a university system without a signed charter and a human owner. The kill switch lives here, and so does the audit ledger.", qa: [["How do agents get system access?", "By charter, per system, least privilege, fully logged. Access is requested in Phase 0 and granted by this office, never assumed."], ["What happens if an agent misbehaves?", "The fleet kill switch stops it, the Audit Keeper holds the full trail, and a human reviews before anything restarts."]] },
+  { name: "HR and Faculty Affairs", audience: "Staff space", lead: "Director of HR and Faculty Affairs", purpose: "Hiring, onboarding, credentials, and the human side of a faculty that designs transformation.", agents: ["Onboarding Assistant", "Credential Tracker", "Handbook Guide"], gavel: "Humans hire, review, and decide. Agents carry paperwork and chase signatures.", qa: [["How do faculty twins get licensed?", "Through this office: consent, compensation, and faculty control, in writing, before any twin answers a single student question."], ["Where is the faculty handbook?", "The Handbook Guide answers from the current edition and cites the page. Policy questions with consequences go to a human."]] },
+  { name: "Innovation Office", audience: "Students welcome", lead: "Chief Innovation Officer", purpose: "The reinvention lab: experiments, evidence, and Operation Dragonfire's scoreboard.", agents: ["Experiment Tracker", "Evidence Librarian", "Prototype Scout"], gavel: "Humans pick the bets and own the kill criteria. Agents run experiments and keep the receipts.", qa: [["What is Operation Dragonfire?", "The plan to grow this university from hundreds of students to many thousands by making it a place: agents carrying everything that is not human about education, so the human parts get more human."], ["Can students propose an experiment?", "Yes. Bring a hypothesis and a measure. The best student experiments become part of the campus itself."]] },
+];
+function renderDept(d, el) {
+  document.querySelectorAll(".dept-card").forEach((x) => x.classList.remove("selected"));
+  if (el) el.classList.add("selected");
+  $("deptDetail").innerHTML = `<div class="od-sub">${d.audience} · Led by ${d.lead}</div>
+    <h3>${d.name}</h3>
+    <p>${d.purpose}</p>
+    <div class="rd-label">The agent crew (processing)</div><p>${d.agents.join(" · ")}</p>
+    <div class="rd-label">The human gavel (judgment)</div><p>${d.gavel}</p>
+    <div class="rd-label">Ask the front desk agent</div>
+    <div class="qa-chips">${d.qa.map((pair, i) => `<button class="chip" data-qa="${i}">${pair[0]}</button>`).join("")}</div>
+    <p id="deptAnswer" style="margin-top:10px"></p>`;
+  document.querySelectorAll("[data-qa]").forEach((b) => b.addEventListener("click", () => {
+    $("deptAnswer").textContent = d.qa[+b.dataset.qa][1];
+    logEvent("Front desk", "answered a question in " + d.name);
+  }));
+}
+$("deptGrid").innerHTML = DEPARTMENTS.map((d, i) => `<button class="dept-card" data-dept="${i}"><span class="dept-tag${d.audience === "Staff space" ? " staff" : ""}">${d.audience}</span><h3>${d.name}</h3><p>${d.purpose}</p></button>`).join("");
+document.querySelectorAll("[data-dept]").forEach((b) => b.addEventListener("click", () => renderDept(DEPARTMENTS[+b.dataset.dept], b)));
+$("deptDetail").innerHTML = `<div class="od-sub">Thirteen departments</div><h3>Every part of the university has a room</h3><p>Admissions to alumni, the Registrar to the Innovation Office: pick a department above to step in, meet its agent crew, and see exactly which decisions stay human.</p>`;
