@@ -153,7 +153,10 @@ function tick(now) {
       p.y += (dy / dist) * Math.min(sp, dist);
     }
     if (p === you && window.__immOpen) { /* the immersive loop owns your avatar inside the campus */ }
-    else { p.el.style.left = p.x + "%"; p.el.style.top = p.y + "%"; p.el.classList.toggle("walking", dist >= 0.4); }
+    else {
+      if (Math.abs(p.x - (p._lx ?? -99)) > 0.01 || Math.abs(p.y - (p._ly ?? -99)) > 0.01) { p.el.style.left = p.x + "%"; p.el.style.top = p.y + "%"; p._lx = p.x; p._ly = p.y; }
+      const wk = dist >= 0.4; if (p._wk !== wk) { p.el.classList.toggle("walking", wk); p._wk = wk; }
+    }
     if (p.mic && Math.random() < 0.02) p.el.querySelector(".mic").classList.toggle("speaking");
   });
   requestAnimationFrame(tick);
@@ -2010,6 +2013,8 @@ requestAnimationFrame(immLoop);
 
 /* ---------- The 3D campus ---------- */
 if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect) { CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); return this; }; }
+const PERF_MOBILE = (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || window.innerWidth < 860;
+const PR_CAP = PERF_MOBILE ? 1.25 : 1.5;
 IMM.view = "walk";
 const T3 = { ready: false, remoteMeshes: new Map(), frame: 0 };
 const ZONE3_COLORS = { studioA: 0x2b4c8c, simlab: 0x12708c, studioB: 0x6d3fc4, commons: 0x9a5a24, critique: 0x1d8a68, defense: 0x93322e, library: 0x8a6a1c, gallery: 0xa8780f };
@@ -2140,8 +2145,8 @@ function initThree() {
   if (T3.ready || !window.THREE) return;
   const wrap = $("imm3d");
   T3.renderer = new THREE.WebGLRenderer({ antialias: true });
-  T3.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  T3.renderer.shadowMap.enabled = true;
+  T3.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PR_CAP));
+  T3.renderer.shadowMap.enabled = !PERF_MOBILE;
   T3.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   T3.renderer.outputEncoding = THREE.sRGBEncoding;
   T3.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2183,7 +2188,7 @@ function initThree() {
   T3.scene.add(new THREE.HemisphereLight(0x9db8e8, 0x6b4e2e, 0.72));
   const sun = new THREE.DirectionalLight(0xffbe78, 0.95); sun.position.set(-75, 36, 42);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.left = -85; sun.shadow.camera.right = 85; sun.shadow.camera.top = 85; sun.shadow.camera.bottom = -85;
   sun.shadow.camera.far = 340; sun.shadow.bias = -0.0006;
   T3.scene.add(sun);
@@ -2313,7 +2318,7 @@ function initThree() {
   });
   // ---- The graphics push: architecture, vegetation, water, air (all guarded; the core scene stands without it) ----
   try {
-    if (THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.ShaderPass && THREE.FXAAShader) {
+    if (!PERF_MOBILE && THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.ShaderPass && THREE.FXAAShader) {
       T3.composer = new THREE.EffectComposer(T3.renderer);
       T3.composer.addPass(new THREE.RenderPass(T3.scene, T3.camera));
       T3.composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(1280, 720), 0.5, 0.65, 0.82));
@@ -2473,7 +2478,7 @@ function threeLoop(t) {
   requestAnimationFrame(threeLoop);
   if (!T3.ready || !IMM.open || IMM.mode !== "3d") return;
   const wrap = $("imm3d");
-  if (wrap.clientWidth && T3.renderer.domElement.width !== Math.round(wrap.clientWidth * Math.min(window.devicePixelRatio || 1, 2))) resizeThree();
+  if (wrap.clientWidth && T3.renderer.domElement.width !== Math.round(wrap.clientWidth * Math.min(window.devicePixelRatio || 1, PR_CAP))) resizeThree();
   const dt = Math.min(0.05, (t - (T3.lastT || t)) / 1000 || 0.016); T3.lastT = t;
   T3.frame++;
   const yx = w2uX(IMM.x), yz = w2uZ(IMM.y);
