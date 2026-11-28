@@ -2640,6 +2640,63 @@ function initThree() {
     T3.motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xffd9a0, size: 0.32, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
     T3.scene.add(T3.motes);
   } catch (e) { /* the core campus stands on its own */ }
+  /* Realism pass: dress the rooms as the real Tasman campus spaces */
+  try {
+    const zc = (id) => { const z = IMM_ZONES.find((zz) => zz.id === id); return { cx: w2uX(z.x + z.w / 2), cz: w2uZ(z.y + z.h / 2), w: z.w / 20, h: z.h / 20, n: w2uZ(z.y), s: w2uZ(z.y + z.h), wE: w2uX(z.x), eE: w2uX(z.x + z.w) }; };
+    const glow = (w, h, d, color, x, y, z2) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: 0x11141a, emissive: new THREE.Color(color), emissiveIntensity: 0.85, roughness: 0.6 })); m.position.set(x, y, z2); T3.scene.add(m); return m; };
+    const stickyTex = (() => { const cv = document.createElement("canvas"); cv.width = 256; cv.height = 160; const g = cv.getContext("2d"); g.fillStyle = "#f3ead8"; g.fillRect(0, 0, 256, 160); const cols = ["#ffd166", "#f4a7c3", "#9be3c0", "#a8c8ff", "#ffb347", "#d9c8ff"]; for (let i = 0; i < 42; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(8 + (i % 7) * 35, 8 + Math.floor(i / 7) * 25, 26, 19); } return new THREE.CanvasTexture(cv); })();
+    const foamTex = (() => { const cv = document.createElement("canvas"); cv.width = cv.height = 128; const g = cv.getContext("2d"); g.fillStyle = "#191d26"; g.fillRect(0, 0, 128, 128); g.fillStyle = "#232a3a"; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) if ((x + y) % 2) g.fillRect(x * 32, y * 32, 32, 32); return new THREE.CanvasTexture(cv); })();
+    // The Commons as the student lounge: rug, sofa clusters, coffee tables
+    { const z = zc("commons");
+      const rug = new THREE.Mesh(new THREE.CircleGeometry(5.6, 26), new THREE.MeshStandardMaterial({ color: 0x14424e, roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(z.cx, 0.06, z.cz); T3.scene.add(rug);
+      [[-6.5, 2.5, 0.5], [6.5, 2.5, -0.5], [0, -6.8, 0]].forEach(([ox, oz, ry]) => { const g = new THREE.Group(); g.position.set(z.cx + ox, 0, z.cz + oz); g.rotation.y = ry; T3.scene.add(g);
+        box3(3.6, 0.65, 1.35, 0x22355c, 0, 0.45, 0, g); box3(3.6, 1.15, 0.38, 0x22355c, 0, 0.85, -0.55, g); box3(3.1, 0.16, 1.0, 0xf26522, 0, 0.82, 0.05, g); box3(1.9, 0.32, 0.95, 0xb08954, 0, 0.18, 1.9, g); });
+    }
+    // Venture Studio dressed as the Cogswell Center: sticky-note wall and standing desks
+    { const z = zc("studioA");
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(z.w * 0.66, 3.1), new THREE.MeshStandardMaterial({ map: stickyTex, roughness: 0.95 })); wall.position.set(z.cx, 1.95, z.n + 0.16); T3.scene.add(wall);
+      for (let i = 0; i < 4; i++) { const x = z.cx - 9 + i * 6; box3(2.7, 0.12, 1.15, 0xf2f4f7, x, 1.06, z.cz + 2.5); glow(1.15, 0.68, 0.06, 0x9fd8ff, x, 1.62, z.cz + 2.05); }
+    }
+    // Game Dev Lab: rows of glowing PC stations and a playtest screen
+    { const z = zc("studioB");
+      glow(8.5, 3.2, 0.14, 0x2e6da4, z.cx, 2.5, z.n + 0.2);
+      [-3.6, 3.6].forEach((oz) => { for (let i = 0; i < 4; i++) { const x = z.cx - 8.4 + i * 5.6; box3(2.3, 0.1, 0.95, 0x2a2f3a, x, 0.95, z.cz + oz); glow(1.2, 0.72, 0.05, 0x86e3ff, x, 1.5, z.cz + oz - 0.32); box3(0.36, 0.82, 0.72, 0x14171d, x + 0.85, 0.45, z.cz + oz); } });
+    }
+    // Simulation Lab dressed as the Dolby Atmos studio: acoustic walls, console, speaker arc
+    { const z = zc("simlab");
+      const foamN = new THREE.Mesh(new THREE.PlaneGeometry(z.w * 0.84, 3.6), new THREE.MeshStandardMaterial({ map: foamTex, roughness: 1 })); foamN.position.set(z.cx, 2.1, z.n + 0.14); T3.scene.add(foamN);
+      const foamS = foamN.clone(); foamS.rotation.y = Math.PI; foamS.position.z = z.s - 0.14; T3.scene.add(foamS);
+      box3(9.2, 3.7, 0.2, 0x0d1017, z.cx, 2.3, z.n + 0.3); glow(8.4, 3.0, 0.06, 0x35486b, z.cx, 2.3, z.n + 0.45);
+      box3(4.4, 0.9, 1.5, 0x232833, z.cx, 0.5, z.cz + 3.4); glow(3.5, 0.07, 0.55, 0xffb347, z.cx, 1.0, z.cz + 3.4);
+      for (let i = 0; i < 7; i++) { const a = (-70 + i * 23) * Math.PI / 180; box3(0.55, 0.8, 0.55, 0x0c0e13, z.cx + Math.sin(a) * 5.6, 1.7, z.cz - Math.cos(a) * 5.6 + 1.2); }
+      [-2.4, 2.4].forEach((ox) => box3(0.5, 0.3, 0.5, 0x0c0e13, z.cx + ox, 4.6, z.cz + 0.6));
+    }
+    // Critique Wall: the pinboard and the long critique table
+    { const z = zc("critique");
+      const pin = new THREE.Mesh(new THREE.PlaneGeometry(z.h * 0.7, 3.0), new THREE.MeshStandardMaterial({ map: stickyTex, roughness: 0.95 })); pin.rotation.y = Math.PI / 2; pin.position.set(z.wE + 0.16, 1.9, z.cz); T3.scene.add(pin);
+      box3(7.2, 0.16, 1.7, 0x8a6a48, z.cx, 0.95, z.cz);
+      for (let i = 0; i < 6; i++) box3(0.52, 0.55, 0.52, 0x33475e, z.cx - 3 + i * 1.25, 0.3, z.cz + 1.7);
+    }
+    // Defense Room: board table, chairs, presentation screen, seal
+    { const z = zc("defense");
+      glow(7.2, 2.8, 0.12, 0xdfe8f5, z.cx, 2.5, z.n + 0.2);
+      const seal = new THREE.Mesh(new THREE.CircleGeometry(1.05, 26), new THREE.MeshBasicMaterial({ color: 0xf26522 })); seal.position.set(z.cx, 4.6, z.n + 0.22); T3.scene.add(seal);
+      box3(8.2, 0.24, 2.7, 0x4a3220, z.cx, 0.98, z.cz); box3(7.2, 0.82, 2.2, 0x3a2718, z.cx, 0.45, z.cz);
+      [-3.2, 0, 3.2].forEach((ox) => { box3(0.72, 1.0, 0.72, 0x22355c, z.cx + ox, 0.5, z.cz - 2.1); box3(0.72, 1.0, 0.72, 0x22355c, z.cx + ox, 0.5, z.cz + 2.1); });
+    }
+    // Learning Resource Center: reading tables, lamps, help desk
+    { const z = zc("library");
+      [-3.4, 3.4].forEach((oz) => { box3(4.6, 0.15, 1.9, 0x8a6a48, z.cx, 0.95, z.cz + oz); [-1.5, 1.5].forEach((ox) => { box3(0.07, 0.55, 0.07, 0x554433, z.cx + ox, 1.3, z.cz + oz); glow(0.2, 0.2, 0.2, 0xffd9a0, z.cx + ox, 1.65, z.cz + oz); }); });
+      box3(3.8, 1.1, 1.05, 0x22355c, z.cx, 0.55, z.s - 1.2);
+    }
+    // The Gallery: plinths, glowing work, pools of light
+    { const z = zc("gallery");
+      const cols = [0xff8c42, 0x37c8b4, 0x9a7bff];
+      [-6.5, 0, 6.5].forEach((ox, i) => { box3(0.95, 1.1, 0.95, 0xf2f4f7, z.cx + ox, 0.55, z.cz);
+        const art = new THREE.Mesh(new THREE.OctahedronGeometry(0.44), new THREE.MeshStandardMaterial({ color: 0x11141a, emissive: new THREE.Color(cols[i]), emissiveIntensity: 0.75, roughness: 0.4 })); art.position.set(z.cx + ox, 1.65, z.cz); T3.scene.add(art);
+        const pool = new THREE.Mesh(new THREE.CircleGeometry(0.95, 20), new THREE.MeshBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: 0.3, depthWrite: false })); pool.rotation.x = -Math.PI / 2; pool.position.set(z.cx + ox, 0.07, z.cz); T3.scene.add(pool); });
+    }
+  } catch (e) { /* dressing only: the campus stands without it */ }
   T3.youAv = makeAvatar3(you.style || 0, you.name || "You", true);
   T3.scene.add(T3.youAv.grp);
   T3.ray = new THREE.Raycaster();
