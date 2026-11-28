@@ -2399,6 +2399,14 @@ function badgeSprite(kind, on) {
   s.scale.set(1.05, 1.05, 1);
   return s;
 }
+function avTex(kind) {
+  window.__avTex = window.__avTex || {};
+  if (window.__avTex[kind]) return window.__avTex[kind];
+  const cv = document.createElement("canvas"); cv.width = cv.height = 128; const g = cv.getContext("2d");
+  if (kind === "fabric") { g.fillStyle = "#808080"; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 2600; i++) { const v = 108 + (Math.random() * 42 | 0); g.fillStyle = "rgb(" + v + "," + v + "," + v + ")"; g.fillRect(Math.random() * 128, Math.random() * 128, 1.6, 1.6); } }
+  else { g.fillStyle = "#3a4a63"; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 2200; i++) { g.fillStyle = Math.random() < 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.09)"; g.fillRect(Math.random() * 128, Math.random() * 128, 1.4, 2.2); } g.fillStyle = "rgba(230,200,150,0.45)"; g.fillRect(62, 0, 2, 128); }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; window.__avTex[kind] = t; return t;
+}
 function makeAvatar3(styleIdx, name, isYou, build) {
   const st = AVATAR_STYLES[styleIdx % AVATAR_STYLES.length];
   const female = build === "female";
@@ -2406,25 +2414,30 @@ function makeAvatar3(styleIdx, name, isYou, build) {
   const grp = new THREE.Group();
   const mat = (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.85 });
   const skin = mat(st.skin), shirt = mat(st.shirt), hairM = mat(st.hair), dark = mat("#3a4a63");
-  const legGeo = new THREE.BoxGeometry(0.34, 0.85, 0.34); legGeo.translate(0, -0.4, 0);
-  const legL = new THREE.Mesh(legGeo, dark); legL.position.set(-0.22, 0.88, 0);
-  const legR = new THREE.Mesh(legGeo, dark); legR.position.set(0.22, 0.88, 0);
-  const shoeGeo = new THREE.BoxGeometry(0.36, 0.16, 0.58); const shoeM = mat("#1c1f26");
-  const shoeL = new THREE.Mesh(shoeGeo, shoeM); shoeL.position.set(-0.22, 0.08, 0.07);
-  const shoeR = new THREE.Mesh(shoeGeo, shoeM); shoeR.position.set(0.22, 0.08, 0.07);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(female ? 0.46 : 0.55, female ? 0.6 : 0.63, 1.2, 14), shirt); body.position.y = 1.5; if (!female) body.scale.x = 1.12;
-  const mkArm = (side) => { const g = new THREE.Group(); g.position.set(side * (female ? 0.62 : 0.74), 2.04, 0); const up = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.52, 0.27), shirt); up.position.y = -0.24; const fore = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.52, 0.22), skin); fore.position.y = -0.74; g.add(up, fore); return g; };
+  skin.roughness = 0.55; hairM.roughness = 0.5; shirt.roughness = 0.95; shirt.bumpMap = avTex("fabric"); shirt.bumpScale = 0.02; dark.map = avTex("denim"); dark.roughness = 0.92;
+  const legGeo = new THREE.CylinderGeometry(0.155, 0.125, 1.0, 10); legGeo.translate(0, -0.46, 0);
+  const legL = new THREE.Mesh(legGeo, dark); legL.position.set(-0.2, 1.02, 0);
+  const legR = new THREE.Mesh(legGeo, dark); legR.position.set(0.2, 1.02, 0);
+  const shoeGeo = new THREE.BoxGeometry(0.34, 0.15, 0.6); const shoeM = mat("#1c1f26");
+  const shoeL = new THREE.Mesh(shoeGeo, shoeM); shoeL.position.set(-0.2, 0.07, 0.08);
+  const shoeR = new THREE.Mesh(shoeGeo, shoeM); shoeR.position.set(0.2, 0.07, 0.08);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(female ? 0.44 : 0.52, female ? 0.56 : 0.6, 1.16, 16), shirt); body.position.y = 1.58; if (!female) body.scale.x = 1.12;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.18, 0.3, 10), skin); neck.position.y = 2.22;
+  const mkArm = (side) => { const g = new THREE.Group(); g.position.set(side * (female ? 0.6 : 0.72), 2.1, 0); const up = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.115, 0.52, 10), shirt); up.position.y = -0.24; const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.09, 0.52, 10), skin); fore.position.y = -0.74; const hand = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), skin); hand.position.y = -1.03; g.add(up, fore, hand); return g; };
   const armL = mkArm(-1), armR = mkArm(1);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.47, 18, 14), skin); head.position.y = 2.52;
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 12), hairM); cap.scale.set(1, 0.62, 1); cap.position.y = 2.72;
-  grp.add(legL, legR, shoeL, shoeR, body, armL, armR, head, cap);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.43, 22, 18), skin); head.position.y = 2.46; head.scale.set(0.94, 1.05, 0.98);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.455, 20, 14), hairM); cap.scale.set(0.98, 0.66, 1.0); cap.position.y = 2.6;
+  grp.add(legL, legR, shoeL, shoeR, body, neck, armL, armR, head, cap);
   const eyeM = mat("#20242c");
   const eyeGeo = new THREE.SphereGeometry(0.055, 8, 6);
-  const eyeL = new THREE.Mesh(eyeGeo, eyeM); eyeL.position.set(-0.17, 2.56, 0.42);
-  const eyeR = new THREE.Mesh(eyeGeo, eyeM); eyeR.position.set(0.17, 2.56, 0.42);
-  grp.add(eyeL, eyeR);
-  if (effHair === "bun") { const bun = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), hairM); bun.position.set(0, 2.98, -0.16); grp.add(bun); }
-  if (effHair === "long") { const back = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.3, 0.18), hairM); back.position.set(0, 2.12, -0.44); grp.add(back); [-0.43, 0.43].forEach((sx) => { const side = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 0.55), hairM); side.position.set(sx, 2.18, -0.06); grp.add(side); }); }
+  const eyeL = new THREE.Mesh(eyeGeo, eyeM); eyeL.position.set(-0.15, 2.5, 0.395);
+  const eyeR = new THREE.Mesh(eyeGeo, eyeM); eyeR.position.set(0.15, 2.5, 0.395);
+  const browGeo = new THREE.BoxGeometry(0.11, 0.025, 0.02);
+  const browL = new THREE.Mesh(browGeo, hairM); browL.position.set(-0.15, 2.62, 0.4);
+  const browR = new THREE.Mesh(browGeo, hairM); browR.position.set(0.15, 2.62, 0.4);
+  grp.add(eyeL, eyeR, browL, browR);
+  if (effHair === "bun") { const bun = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), hairM); bun.position.set(0, 2.86, -0.14); grp.add(bun); }
+  if (effHair === "long") { const back = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 12), hairM); back.scale.set(0.92, 1.5, 0.5); back.position.set(0, 2.05, -0.3); grp.add(back); [-0.4, 0.4].forEach((sx) => { const side = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.95, 8), hairM); side.position.set(sx, 2.1, -0.02); grp.add(side); }); }
   const shC = document.createElement("canvas"); shC.width = shC.height = 128;
   const sg = shC.getContext("2d"); const grad = sg.createRadialGradient(64, 64, 6, 64, 64, 62);
   grad.addColorStop(0, "rgba(0,0,0,.42)"); grad.addColorStop(1, "rgba(0,0,0,0)");
@@ -2435,9 +2448,9 @@ function makeAvatar3(styleIdx, name, isYou, build) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.2, 28), new THREE.MeshBasicMaterial({ color: 0xe3a008, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; grp.add(ring);
   }
-  const label = labelSprite(name || "You"); label.position.y = 3.85; grp.add(label);
-  const micB = badgeSprite("mic", false); micB.position.set(-0.85, 3.2, 0); grp.add(micB);
-  const camB = badgeSprite("cam", false); camB.position.set(0.85, 3.2, 0); grp.add(camB);
+  const label = labelSprite(name || "You"); label.position.y = 3.55; grp.add(label);
+  const micB = badgeSprite("mic", false); micB.position.set(-0.78, 3.0, 0); grp.add(micB);
+  const camB = badgeSprite("cam", false); camB.position.set(0.78, 3.0, 0); grp.add(camB);
   grp.traverse((o) => { if (o.isMesh && o.geometry.type !== "CircleGeometry" && o.geometry.type !== "RingGeometry") o.castShadow = true; });
   return { grp, legL, legR, armL, armR, eyeL, eyeR, label, micB, camB, phase: Math.random() * 6, micOn: null, camOn: null, name: name || "" };
 }
@@ -2463,8 +2476,8 @@ function setAvatar3Photo(av, url) {
     const sc = Math.max(256 / img.width, 256 / img.height);
     g.drawImage(img, (256 - img.width * sc) / 2, (256 - img.height * sc) / 2, img.width * sc, img.height * sc);
     g.beginPath(); g.arc(128, 128, 123, 0, Math.PI * 2); g.lineWidth = 8; g.strokeStyle = "#ffffff"; g.stroke();
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.46, 28), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
-    disc.position.set(0, 2.52, 0.42);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.4, 28), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
+    disc.position.set(0, 2.46, 0.395);
     av.grp.add(disc); av.photoDisc = disc;
   };
   img.src = url;
