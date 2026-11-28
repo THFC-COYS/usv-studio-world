@@ -1036,6 +1036,65 @@ function stopPresence() {
   Object.values(remotePeople).forEach((p) => p.el.remove());
   Object.keys(remotePeople).forEach((k) => delete remotePeople[k]);
 }
+/* ---------- Room chat: talk with the people in this room (live only, nothing stored) ---------- */
+let rcChannel = null, rcRoom = null;
+const rcKey = (() => { try { let k = sessionStorage.getItem("sw-rc-key"); if (!k) { k = "g-" + Math.random().toString(36).slice(2, 10); sessionStorage.setItem("sw-rc-key", k); } return k; } catch (e) { return "g-" + Math.random().toString(36).slice(2, 10); } })();
+function escHtml(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function myRoomId() {
+  if (IMM.open && IMM.zone) return IMM.zone;
+  const z = ZONES.find((zz) => you.x >= zz.x && you.x <= zz.x + zz.w && you.y >= zz.y && you.y <= zz.y + zz.h);
+  return z ? z.id : "commons";
+}
+function roomNameOf(id) { const z = ZONES.find((zz) => zz.id === id); return z ? z.name : "The Commons"; }
+function rcLine(html, cls) {
+  const box = $("rcMsgs"); if (!box) return;
+  const d = document.createElement("div"); d.className = cls || "rc-msg"; d.innerHTML = html;
+  box.appendChild(d);
+  while (box.children.length > 60) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+function rcRenderRoster() {
+  const el = $("rcRoster"); if (!el || !rcChannel) return;
+  const st = rcChannel.presenceState();
+  const names = [];
+  Object.values(st).forEach((arr) => { if (arr && arr.length) names.push(arr[arr.length - 1].name || "Dragon"); });
+  const near = new Set();
+  Object.values(remotePeople).forEach((p) => {
+    const dx = (parseFloat(p.el.style.left) || 50) - (you.x || 50), dy = (parseFloat(p.el.style.top) || 50) - (you.y || 50);
+    if (Math.hypot(dx, dy) < 20) near.add(p.name);
+  });
+  el.innerHTML = names.map((n) => `<span class="rc-chip${near.has(n) ? " near" : ""}">${escHtml(n)}${near.has(n) ? " · near you" : ""}</span>`).join("");
+}
+function joinRoomChat(room) {
+  if (rcChannel && sb) { sb.removeChannel(rcChannel); rcChannel = null; }
+  rcRoom = room;
+  if ($("rcRoomName")) $("rcRoomName").textContent = roomNameOf(room);
+  if ($("rcMsgs")) $("rcMsgs").innerHTML = "";
+  rcLine("You are in <b>" + escHtml(roomNameOf(room)) + "</b>. Everyone standing here can hear you.", "rc-sys");
+  if (!sb) return;
+  const key = currentSession ? currentSession.user.id : rcKey;
+  rcChannel = sb.channel("room-chat-" + room, { config: { presence: { key }, broadcast: { self: true } } });
+  rcChannel.on("broadcast", { event: "msg" }, (m) => {
+    const p = m.payload || {};
+    const mine = p.name === you.name;
+    rcLine("<b>" + escHtml(p.name || "Dragon") + "</b> " + escHtml(p.text || ""), mine ? "rc-msg mine" : "rc-msg");
+  });
+  rcChannel.on("presence", { event: "sync" }, rcRenderRoster);
+  rcChannel.subscribe(async (status) => { if (status === "SUBSCRIBED") { await rcChannel.track({ name: you.name }); rcRenderRoster(); } });
+}
+function checkRoomChat() { if (!sb) return; const r = myRoomId(); if (r !== rcRoom) joinRoomChat(r); }
+setInterval(checkRoomChat, 1500);
+if ($("rcForm")) $("rcForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const inp = $("rcInput"); const text = (inp.value || "").trim();
+  if (!text) return;
+  if (you.name === "You") { showToast("Use a guest door or sign in first, so the room knows your name."); return; }
+  if (!rcChannel) joinRoomChat(myRoomId());
+  if (rcChannel) rcChannel.send({ type: "broadcast", event: "msg", payload: { name: you.name, text } });
+  inp.value = "";
+});
+if ($("rcMin")) $("rcMin").addEventListener("click", () => { const b = $("rcBody"); const hide = b.style.display !== "none"; b.style.display = hide ? "none" : ""; $("rcMin").textContent = hide ? "+" : "–"; });
+
 /* ---------- Offices: database-backed shelf, twin API, meeting inbox ---------- */
 async function dbOfficeResources(o) {
   if (RES_CACHE[o.name]) return RES_CACHE[o.name];

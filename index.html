@@ -396,6 +396,21 @@
 </div>
 
 <div id="toasts" aria-live="polite"></div>
+<div id="roomChat">
+  <div class="rc-head">
+    <div><b>Room chat</b> <span class="rc-room" id="rcRoomName">The Commons</span></div>
+    <button class="btn small ghost" id="rcMin" type="button" aria-label="Minimize chat">–</button>
+  </div>
+  <div id="rcBody">
+    <div class="rc-roster" id="rcRoster"></div>
+    <div class="rc-msgs" id="rcMsgs"></div>
+    <form class="rc-form" id="rcForm">
+      <input id="rcInput" type="text" maxlength="300" placeholder="Talk to this room..." autocomplete="off">
+      <button class="btn small primary" type="submit">Send</button>
+    </form>
+    <div class="rc-note">Live only: chat reaches the people standing in this room, and nothing is stored.</div>
+  </div>
+</div>
 <div id="tourCard" hidden>
   <div class="tour-step" id="tourStep">Step 1 of 10</div>
   <div class="tour-title" id="tourTitle"></div>
