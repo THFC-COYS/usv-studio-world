@@ -328,6 +328,59 @@ $("heartbeat").querySelectorAll("[data-beat]").forEach((btn) => btn.addEventList
   if (joined) logEvent("You", `joined ${BEATS[i].name}`);
 }));
 
+/* ---------- Campus events: the real schedule, with live states ---------- */
+const CAMPUS_EVENTS = [
+  { name: "Guest Session: Ifeanyi Imachukwu, CEO of SeenU", body: "A founder who hires the people this class is building. Live in class, with questions in the room.", place: "Mission Control classroom", when: "Tue, Dec 1 · 6:30 PM PT", once: [Date.UTC(2026, 11, 2, 2, 30), Date.UTC(2026, 11, 2, 4, 0)] },
+  { name: "Board Meeting · ENT 595", body: "The Founder Residency board convenes: shipped work on the table, evidence out loud, decisions recorded.", place: "Mission Control + Zoom", when: "Tuesdays · 6:30 PM PT", weekly: [2], startMin: 1110, endMin: 1200 },
+  { name: "Build Lab · ENT 595", body: "Studios open, coaches on the floor. Bring the thing you are stuck on; leave with it moving.", place: "Pixel Arcade + Zoom", when: "Thursdays · 6:30 PM PT", weekly: [4], startMin: 1110, endMin: 1200 },
+  { name: "Office Hours · Prof. Lucas", body: "Drop in, no appointment. Ventures, grades, or the road ahead.", place: "Faculty Row, Prof. Lucas's office", when: "Mon & Fri · 11:00 AM PT", weekly: [1, 5], startMin: 660, endMin: 720 },
+  { name: "AI-U Build Session, Day 1: Architect", body: "USV designs its agentic university: charters, governance, and the front door, with every department at the table.", place: "Franciscan Renewal Center, Lincoln Dr", when: "Wed, Dec 9 · All day", once: [Date.UTC(2026, 11, 9, 17, 0), Date.UTC(2026, 11, 10, 1, 0)] },
+  { name: "AI-U Build Session, Day 2: Build", body: "Day two turns the architecture into working agents, live in the room.", place: "Franciscan Renewal Center, Lincoln Dr", when: "Thu, Dec 10 · All day", once: [Date.UTC(2026, 11, 10, 17, 0), Date.UTC(2026, 11, 11, 1, 0)] },
+  { name: "Build Your Agent Workshop", body: "The CCOB advisory board and TIGER 21 build their first agents, hands on, in one morning.", place: "Cañon 49, Phoenix", when: "Fri, Dec 11 · 9:00 AM Phoenix", once: [Date.UTC(2026, 11, 11, 16, 0), Date.UTC(2026, 11, 11, 17, 30)] },
+  { name: "Founder Defense: packages due", body: "The Founder Defense Package lands by 11:59 PM Pacific: dossier, pitch record, and continuity plan.", place: "The Defense Room", when: "Sun, Dec 20 · Due 11:59 PM PT", once: [Date.UTC(2026, 11, 20, 8, 0), Date.UTC(2026, 11, 21, 7, 59)], due: true },
+];
+function ptNowParts() {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date());
+  const get = (t) => (parts.find((p) => p.type === t) || {}).value;
+  const days = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return { day: days[get("weekday")], min: (Number(get("hour")) % 24) * 60 + Number(get("minute")) };
+}
+function evWindow(ev, nowMs) {
+  if (ev.once) return { start: ev.once[0], end: ev.once[1] };
+  const pt = ptNowParts();
+  let best = null;
+  ev.weekly.forEach((wd) => {
+    const deltaD = (wd - pt.day + 7) % 7;
+    let start = nowMs + ((deltaD * 1440 + ev.startMin - pt.min) * 60000);
+    if (start + (ev.endMin - ev.startMin) * 60000 <= nowMs) start += 7 * 1440 * 60000;
+    if (best === null || start < best) best = start;
+  });
+  return { start: best, end: best + (ev.endMin - ev.startMin) * 60000 };
+}
+function fmtIn(ms) {
+  const m = Math.max(1, Math.round(ms / 60000));
+  if (m < 60) return "in " + m + "m";
+  const hh = Math.floor(m / 60), mm = m % 60;
+  if (hh < 24) return "in " + hh + "h" + (mm ? " " + mm + "m" : "");
+  return "in " + Math.floor(hh / 24) + "d " + (hh % 24) + "h";
+}
+function renderEvents() {
+  const box = $("eventsBoard"); if (!box) return;
+  const now = Date.now();
+  const rows = CAMPUS_EVENTS.map((ev) => ({ ev, w: evWindow(ev, now) })).filter((r) => r.w.end > now);
+  rows.sort((a, b) => ((b.w.start <= now) - (a.w.start <= now)) || (a.w.start - b.w.start));
+  box.innerHTML = rows.map(({ ev, w }) => {
+    const live = w.start <= now && now < w.end;
+    const soon = !live && (w.start - now) < 24 * 3600000;
+    const pill = live ? (ev.due ? "Due today" : "Happening now") : soon ? "Starts " + fmtIn(w.start - now) : ev.when;
+    const cls = live ? "ev-pill live" : soon ? "ev-pill soon" : "ev-pill";
+    return `<div class="event"><span class="${cls}"><span class="ev-dot"></span>${pill}</span><h3>${ev.name}</h3><p>${ev.body}</p><p style="margin-bottom:10px"><b>${ev.place}</b> · ${ev.when}</p><button class="btn small" data-ev-enter type="button">Enter the campus</button></div>`;
+  }).join("");
+  box.querySelectorAll("[data-ev-enter]").forEach((b) => b.addEventListener("click", () => enterCampus()));
+}
+renderEvents();
+setInterval(renderEvents, 60000);
+
 /* ---------- Personas ---------- */
 const PERSONAS = [
   { name: "Maya, first-generation, working days", sub: "Retail shift worker. Studies in the seams of the day. Her crew is her campus.", rows: [["6:40 AM", "<b>Commons, phone.</b> Checks the crew board over coffee; her tutor queued two retrieval questions from yesterday's build."], ["1:15 PM", "<b>Studio A, lunch break.</b> Twenty focused minutes: advances the prototype card, leaves a voice note for her crew."], ["7:30 PM", "<b>Critique Hour replay, then live Build Night.</b> Her build gets critiqued in the room; she defends the pricing call herself."], ["Sunday", "<b>City chapter meetup.</b> Her online crew meets in person at the San Jose chapter. The place has a local address."]] },
@@ -1886,6 +1939,8 @@ const IMM_PORTALS = [
   { id: "advisors", name: "Entrepreneurship Studio", x: 8, y: 610, w: 58, h: 190, sheet: "ventureStudioPanel", title: "The Entrepreneurship Studio" },
   { id: "classrooms", name: "Classrooms", x: 2134, y: 610, w: 58, h: 190, sheet: "classroomsPanel", title: "Classrooms" },
   { id: "departments", name: "Departments", x: 1010, y: 1338, w: 200, h: 54, sheet: "deptPanel", title: "Departments" },
+  { id: "studios", name: "Crew Studios", x: 872, y: 892, w: 176, h: 50, sheet: "studioRoomsPanel", title: "Crew Studios" },
+  { id: "observatory", name: "The Observatory", x: 1160, y: 892, w: 196, h: 50, sheet: "observatoryPanel", title: "The Observatory" },
 ];
 const IMM = { open: false, spawned: false, x: 1100, y: 700, tx: 1100, ty: 700, camX: 0, camY: 0, zone: null, dwellId: null, dwellT: 0, frame: 0, stack: [] };
 window.__immOpen = false;
@@ -1894,7 +1949,8 @@ IMM_ZONES.forEach((z) => {
   const d = document.createElement("div");
   d.className = "imm-zone";
   d.style.left = z.x + "px"; d.style.top = z.y + "px"; d.style.width = z.w + "px"; d.style.height = z.h + "px"; d.style.background = z.tint;
-  d.innerHTML = '<span class="zlabel">' + z.name + '</span><span class="zsub">' + z.sub + "</span>";
+  d.innerHTML = '<span class="zlabel">' + z.name + '</span><span class="zsub">' + z.sub + '</span><span class="zcount"></span>';
+  z.el = d;
   immWorld.appendChild(d);
 });
 IMM_PORTALS.forEach((p) => {
@@ -2030,7 +2086,15 @@ function immLoop() {
       if (IMM.dwellId === p.id) { if (++IMM.dwellT > 45) { openSheet(p.sheet, p.title); IMM.dwellId = null; IMM.dwellT = 0; } }
       else { IMM.dwellId = p.id; IMM.dwellT = 0; }
     } else { IMM.dwellId = null; IMM.dwellT = 0; }
-    if (IMM.frame % 90 === 0) document.querySelectorAll("#space2d .person.remote").forEach((el) => immWorld.appendChild(el));
+    if (IMM.frame % 90 === 0) {
+      document.querySelectorAll("#space2d .person.remote").forEach((el) => immWorld.appendChild(el));
+      const tally = {};
+      document.querySelectorAll(".person.remote").forEach((el) => {
+        const zx = (parseFloat(el.style.left) || 50) / 100 * WORLD_W, zy = (parseFloat(el.style.top) || 50) / 100 * WORLD_H;
+        const zz = immZoneAt(zx, zy); if (zz) tally[zz.id] = (tally[zz.id] || 0) + 1;
+      });
+      IMM_ZONES.forEach((z) => { if (z.el) { const c = z.el.querySelector(".zcount"); if (c) c.textContent = tally[z.id] ? tally[z.id] + (tally[z.id] === 1 ? " person inside" : " people inside") : ""; } });
+    }
   }
   requestAnimationFrame(immLoop);
 }
