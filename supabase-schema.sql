@@ -141,3 +141,41 @@ drop policy if exists ach_read on public.achievements;
 create policy ach_read on public.achievements for select to authenticated using (true);
 drop policy if exists ach_insert on public.achievements;
 create policy ach_insert on public.achievements for insert to authenticated with check (user_id = auth.uid());
+
+-- Part 4 (2026-11-28): twin inbox (questions routed past the twin to the human layer)
+create table if not exists public.twin_questions (
+  id uuid primary key default gen_random_uuid(),
+  office_owner uuid references public.profiles(id) on delete set null,
+  office_name text not null,
+  asker uuid references public.profiles(id) on delete set null,
+  asker_name text not null,
+  question text not null,
+  answer text,
+  status text not null default 'open',
+  created_at timestamptz default now());
+alter table public.twin_questions enable row level security;
+drop policy if exists twin_q_read on public.twin_questions;
+create policy twin_q_read on public.twin_questions for select to authenticated using (asker = auth.uid() or office_owner = auth.uid() or status = 'answered');
+drop policy if exists twin_q_insert on public.twin_questions;
+create policy twin_q_insert on public.twin_questions for insert to authenticated with check (asker = auth.uid());
+drop policy if exists twin_q_update on public.twin_questions;
+create policy twin_q_update on public.twin_questions for update to authenticated using (office_owner = auth.uid()) with check (office_owner = auth.uid());
+
+-- Part 5 (2026-11-28): classroom screen state (seats ride on realtime presence)
+create table if not exists public.classroom_state (
+  classroom_id text primary key,
+  screen_title text, screen_url text,
+  set_by uuid references public.profiles(id) on delete set null,
+  updated_at timestamptz default now());
+insert into public.classroom_state (classroom_id, screen_title) values
+  ('mission', 'Mission Control: no class video yet'),
+  ('arcade', 'Pixel Arcade: no class video yet')
+  on conflict (classroom_id) do nothing;
+alter table public.classroom_state enable row level security;
+drop policy if exists class_read on public.classroom_state;
+create policy class_read on public.classroom_state for select to authenticated using (true);
+drop policy if exists class_write on public.classroom_state;
+create policy class_write on public.classroom_state for update to authenticated
+  using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'Faculty'))
+  with check (exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'Faculty'));
+alter publication supabase_realtime add table public.classroom_state;

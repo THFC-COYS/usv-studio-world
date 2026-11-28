@@ -39,6 +39,15 @@
     </form>
     <button class="auth-link" id="forgotBtn" type="button">Forgot password</button>
     <p class="auth-note">Accounts are real and you stay signed in on this device. The classmates on the floor are simulated for now, so you may be the first real person in here. That is rather the point of a front door.</p>
+    <div class="guest-card">
+      <div class="guest-title">Just looking? Walk in as a guest.</div>
+      <p class="guest-sub">No account needed to look around. Two doors, on purpose:</p>
+      <div class="guest-btns">
+        <button class="btn" id="guestFuture" type="button">Enter as a Future Dragon</button>
+        <button class="btn" id="guestVet" type="button">I am a veteran: human first</button>
+      </div>
+      <p class="guest-sub">Prospective students come through the front door and watch the campus work. Veterans skip every agent: the first contact is a human being, by rule, not by request.</p>
+    </div>
   </div>
 </div>
 
@@ -52,6 +61,7 @@
   </div>
   <div class="topbar-right">
     <div class="presence-pill"><span class="dot live"></span><span id="presenceCount">47</span> people in the campus now</div>
+    <div id="guestChip" hidden><span>Visiting as a guest</span><button class="btn small" id="guestExit" type="button">Exit guest mode</button></div>
     <div id="gameBar" hidden><span class="gb-item" title="Your day streak"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2s1.2 3.6-1.4 6.2C8.2 10.6 7 12.8 7 15.2A5.2 5.2 0 0 0 17.4 15c0-1.9-.8-3.4-1.8-4.8-.5 1-1.2 1.8-2.1 2.1.3-2 .1-6.4-1.5-10.3z" fill="#F26522"/></svg><b id="gbStreak">0</b>&nbsp;day streak</span><span class="gb-item"><b id="gbSparks">0</b>&nbsp;Sparks</span><span class="gb-rank" id="gbRank">Newcomer</span></div>
     <div id="sessionBox" hidden><span>Signed in as <b id="sessionName"></b></span><button class="btn ghost" id="signOutBtn">Sign out</button></div>
     <button class="btn ghost" id="humanBtn">Talk to a human now</button>
@@ -64,6 +74,7 @@
   </div>
   <h1>Online education, rebuilt as <span class="hl">a place.</span></h1>
   <p class="lede">Not a message board. Not a filing cabinet of videos. A persistent campus where crews build real work in public, agents carry the processing, and humans keep the judgment. This is a working coded prototype of the Phase 3 learning layer in Operation Dragonfire.</p>
+  <div style="margin-top:18px"><button class="btn primary" id="tourBtn" type="button">Take the 90-second tour</button></div>
   <div class="hero-facts">
     <div class="fact"><span class="fact-num">285 of 477</span><span class="fact-label">USV students are exclusively online today (IPEDS 2024-25)</span></div>
     <div class="fact"><span class="fact-num">8 rooms</span><span class="fact-label">One campus: studios, galleries, defense rooms, a commons</span></div>
@@ -210,6 +221,42 @@
     </ul>
   </section>
 
+  <section class="panel" id="observatoryPanel">
+    <div class="panel-head">
+      <h2>The Observatory: leadership view</h2>
+      <p>The operating model, visible. Everything below is live platform data: who is here, what moved today, and every human request still waiting, with a clock on it. This is what a handful of standing humans actually watch while agents carry the processing.</p>
+    </div>
+    <div id="obsBody"><p class="obs-locked">Sign in with a faculty or staff account to open the Observatory.</p></div>
+    <div class="sec-label">The road this campus is on (official Operation Dragonfire targets, real IPEDS baseline)</div>
+    <div class="growth-bars">
+      <div class="gb-row"><span class="gb-lab">Today</span><span class="gb-track"><span class="gb-fill" style="width:3%"></span></span><span class="gb-val">477</span></div>
+      <div class="gb-row"><span class="gb-lab">Year 1</span><span class="gb-track"><span class="gb-fill" style="width:8%"></span></span><span class="gb-val">1,500</span></div>
+      <div class="gb-row"><span class="gb-lab">Year 2</span><span class="gb-track"><span class="gb-fill" style="width:18%"></span></span><span class="gb-val">3,600</span></div>
+      <div class="gb-row"><span class="gb-lab">Year 3</span><span class="gb-track"><span class="gb-fill" style="width:35%"></span></span><span class="gb-val">7,000</span></div>
+      <div class="gb-row"><span class="gb-lab">Year 4</span><span class="gb-track"><span class="gb-fill" style="width:60%"></span></span><span class="gb-val">12,000</span></div>
+      <div class="gb-row"><span class="gb-lab">Year 5</span><span class="gb-track"><span class="gb-fill" style="width:90%"></span></span><span class="gb-val">18,000</span></div>
+      <div class="gb-row"><span class="gb-lab">Year 6</span><span class="gb-track"><span class="gb-fill" style="width:100%"></span></span><span class="gb-val">20,000</span></div>
+    </div>
+  </section>
+
+  <section class="panel" id="ventureStudioPanel">
+    <div class="panel-head">
+      <h2>The Entrepreneurship Studio: ten industry advisors</h2>
+      <p>One room, ten chairs, each held by a chartered advisor built on the public practice of a different industry: the patterns, the traps, and the questions that industry asks every founder. Walk up to a chair, describe your venture, and get pressure-tested in that industry's own language. These are synthetic advisors, not the real leaders, and they will tell you so. Judgment stays human; this room is for sharper questions before the humans weigh in.</p>
+    </div>
+    <div class="adv-grid" id="advGrid"></div>
+    <div id="advDetail" style="margin-top:16px"><p style="font-size:14px;color:var(--muted)">Pick an advisor above. Bring a venture, an almost-venture, or a bad idea you secretly love. The room works best on honest material.</p></div>
+  </section>
+
+  <section class="panel" id="classroomsPanel">
+    <div class="panel-head">
+      <h2>Classrooms: pick a seat</h2>
+      <p>Real rooms for class, not video tiles. Pick a themed classroom, take a seat, and watch the instructor's video on the big screen at the front. Seats are live: when a classmate sits down, you see their name in the chair. The instructor can take the stage and put a video on the screen for everyone at once. Screen sharing from the stage arrives with the streaming layer; the room, the seats, and the screen are ready for it.</p>
+    </div>
+    <div class="class-tabs" id="classTabs"></div>
+    <div id="classView" style="margin-top:14px"></div>
+  </section>
+
   <section class="panel" id="facultyRowPanel">
     <div class="panel-head">
       <h2>Faculty Row</h2>
@@ -335,5 +382,11 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="app.js"></script>
 <div id="toasts" aria-live="polite"></div>
+<div id="tourCard" hidden>
+  <div class="tour-step" id="tourStep">Step 1 of 10</div>
+  <div class="tour-title" id="tourTitle"></div>
+  <p class="tour-text" id="tourText"></p>
+  <div class="tour-btns"><button class="btn small" id="tourBack" type="button">Back</button><button class="btn small primary" id="tourNext" type="button">Next</button><button class="btn small ghost" id="tourEnd" type="button">End tour</button></div>
+</div>
 </body>
 </html>

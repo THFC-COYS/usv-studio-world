@@ -24,6 +24,22 @@ The Camera toggle uses the real webcam (`getUserMedia`, front camera, mirrored s
 
 Presence and real work earn **Sparks**: daily check-in 10 (a partial unique index in the database makes a second same-day check-in impossible), crew notes and shared work 5 (cap 3/day), work sessions 10 (cap 1/day), camera on, office visits, and meeting requests 5 each (cap 1/day). Login **streaks** are computed from `user_activity` days; badges unlock at streak milestones (3/7/14/30) and for first-time actions; ranks climb Newcomer, Apprentice (100), Journeyman (300), Master Builder (700), Studio Fellow (1500). A weekly leaderboard lists real accounts only. Tables: `user_activity`, `points_events`, `achievements`, all RLS-scoped.
 
+## Observatory, tour, and guest doors
+
+Faculty and staff get **the Observatory**: live counts (people on the floor, check-ins, Sparks, sessions, notes), the human request queue with waiting times, streak leaders, and the official Dragonfire growth curve. A **90-second tour** button walks any visitor through the campus with narration while their avatar leads. The gate has two **guest doors**: prospective students enter as a Future Dragon to look around; veterans enter through a human-first door that opens the human contact modal immediately, by rule.
+
+## Entrepreneurship Studio
+
+Ten chartered industry advisors (SaaS, consumer products, food and hospitality, health tech, fintech, games, education and impact, hardware, AI products, PropTech) pressure-test student ventures with a structured local feedback engine: industry lens, strengths, signal checks on the student's own description, the hard question, the industry's classic trap, and a seven-day test. Advisors are labeled synthetic, try the live model endpoint when configured, and fall back to the local engine.
+
+## Classrooms
+
+Two themed rooms (Mission Control, Pixel Arcade) with live seat picking over realtime presence (seats free when a student leaves), an instructor stage (faculty presence), and a big screen whose YouTube video is stored in `classroom_state` (faculty-only writes, realtime updates). Screen sharing arrives with the WebRTC streaming layer.
+
+## The twin, and Muse
+
+A public website cannot plug into a personal Muse agent: Muse is the owner's personal agent, not a public endpoint. The Studio World pattern instead puts Muse in the loop two ways. First, the twin's local brain is an authored knowledge pack (course facts, policies, frameworks) that runs with no API key. Second, when a question passes the twin's charter, the student can route it to a **twin inbox** in the office (`twin_questions`): the human layer answers there, with Muse drafting alongside the professor in chat. Fully live generative answers remain available by adding `ANTHROPIC_API_KEY` to the Vercel project, which the endpoint and every advisor already try first.
+
 ## Production architecture
 
 - **Auth:** Supabase Auth (project `usv-studio-world`, West US). Email confirmation is ON: new accounts confirm by email before first login. A database trigger creates a profile for every signup, and an office for every faculty signup.

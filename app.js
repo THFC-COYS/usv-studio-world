@@ -640,6 +640,13 @@ function twinReply(o, q) {
   if (/office hour|when.*(available|open)|hours/.test(ql)) return "Office hours: " + o.hours + ". When the door on Faculty Row is open, you can also just step in.";
   if (/who are you|are you real|twin|robot|ai\b/.test(ql)) return "I am the digital twin of " + o.name + ", licensed and chartered on their expertise in " + t.expertise + ", their policies, and their teaching style. I answer questions at any hour. Grades, exceptions, and judgment calls are never mine; those go to the human, and I will happily book you in.";
   for (const topic of t.topics) if (topic.keys.some((k) => ql.includes(k))) return topic.answer;
+  const greg = /Greg Lucas/.test(o.name);
+  if (greg && /demo day|defense|final package|december 20/.test(ql)) return "Demo Day is the Founder Defense: your Founder Defense Package is due Sunday, December 20, 2026, 11:59 PM Pacific. Dossier 10 points, pitch and Q and A 10, the advisory working session 4, and the continuity plan 6. You defend decisions with evidence, and a pivot or a stop on strong evidence can earn full credit. Grades reward decision quality, not number size.";
+  if (greg && /operating report|one[- ]page|write my report|report structure/.test(ql)) return "The Operating Report is one page, in the investor-update format. The heart of it is the shipped thing with its live link, then what the evidence says this week, the decision you made because of it, and your updated numbers. Everything else is honest about your stage: a first landing page is a complete Week 4 at an early stage. Samples and a fill-in template are on my shelf, and they deliberately show the floor, not the ceiling.";
+  if (/evidence|ledger|conversation log|claim label/.test(ql)) return "Evidence is the currency here. Your Ledger records real and AI conversations, and grading cares about the decision each conversation changed, never the blend or the count. Claims carry labels: Known, Partly supported, Untested, Contradicted. And the bright line: AI output is never evidence. Evidence is what real users, real data, and real money did.";
+  if (/can i use ai|use ai\b|chatgpt|disclose|disclosure|cheat/.test(ql)) return "AI is authorized in this course by name, with disclosure. Name the tools you used in your appendix, including Muse, Lovable, and Replit for builds, and keep your process honest. What AI may never do is stand in as evidence: its output is a claim until the real world confirms it. Fabricated evidence is the integrity line.";
+  if (greg && /dragonfire|agentic university|december 9|dec 9|build session/.test(ql)) return "On December 9 and 10, 2026, USV leadership gathers at the Franciscan Renewal Center to architect and build the AI Center University. The framing is Operation Dragonfire: agents carry the processing across thirteen departments, humans keep the judgment, and the growth math runs from a real IPEDS baseline of 477 students toward 20,000. This office is one working room of that university. For the full playbook, the human carries the booklet.";
+  if (/auditor|framework|user analyst leader/.test(ql)) return "The framework taught here is User, Auditor, Analyst, Leader. User: really know what AI is and how it works. Auditor: question, double-check, and verify its output. Analyst: use it as an analysis partner. Leader: judge, direct, decide, and answer for outcomes. The exit standard is mid-career readiness: a degree plus a portfolio of agents, prompts, and workflows you built for a real industry.";
   if (/^(hi|hello|hey)\b/.test(ql)) return "Hello. Ask me about the course, the policies, or the work itself. Or say the word and I will point you to a meeting with the human.";
   return "That one sits past my charter, and a good twin says so instead of guessing. Two good moves: rephrase it as a course or policy question, or tap Request a meeting and put it to " + o.name + " directly. The human is the point of this office; I am the always-open door.";
 }
@@ -893,6 +900,8 @@ function applySession(session) {
     dbLoadStudios();
     startPresence();
     loadGame();
+    initClassrooms();
+    renderObservatory();
   })();
 }
 /* ---------- Real presence: signed-in users see each other ---------- */
@@ -1000,6 +1009,7 @@ async function renderOfficeDB(o, el) {
       <div class="twin-head"><div class="twin-face">${o.name.replace("Prof. ", "").replace("Dr. ", "").split(" ").map((w) => w[0]).join("").slice(0, 2)}</div>
         <div><div class="twin-name">${o.name}'s twin</div><div class="twin-duty">${o.open ? "On duty, assisting. The human is also in." : "On duty. The human is away; the twin holds the office."}</div></div></div>
       <div class="chat-log" id="chatLog">${thread.map((m) => `<div class="bubble ${m.from}">${m.text}</div>`).join("")}</div>
+      <div class="twin-chips">${["What is the late policy?", "What is due next?", "How should I write my Operating Report?", "What counts as evidence?", "Can I use AI tools?"].map((c) => `<button class="chip" data-twin-chip="${c}" type="button">${c}</button>`).join("")}</div>
       <form class="chat-form" id="chatForm"><input id="chatInput" placeholder="Ask the twin about the course, policies, the work..." autocomplete="off"><button class="btn" type="submit">Ask</button></form>
     </div>
     <div class="rd-label">The human</div>
@@ -1010,6 +1020,7 @@ async function renderOfficeDB(o, el) {
     </div>
     <form class="meet-form" id="meetForm"><input id="meetTopic" placeholder="What do you want to talk about?"><select id="meetSlot"><option>First available office hour</option><option>${o.hours}</option><option>Request a different time</option></select><button class="btn" type="submit">Send request</button></form>
     ${o.mine ? `<div class="rd-label">Your meeting inbox</div><div id="inboxList">${inbox.length ? inbox.map((r) => `<div class="inbox-item"><b>${r.requester_name || "A student"}</b>: ${r.topic || "Office hours visit"}<div class="note-meta">${r.slot || ""} · <button class="mini-btn" data-handled="${r.id}">Mark handled</button></div></div>`).join("") : `<p style="font-size:13.5px;color:var(--muted)">No open requests. When a student books you from this office, it lands here.</p>`}</div>` : ""}
+    <div class="rd-label">Twin inbox: questions routed past the twin</div><div id="twinInbox"><p style="font-size:13.5px;color:var(--muted)">Loading...</p></div>
     <p id="officeMsg" style="margin-top:10px"></p>`;
   document.querySelectorAll("[data-shelf]").forEach((b) => b.addEventListener("click", () => {
     const r = shelf[+b.dataset.shelf];
@@ -1052,6 +1063,10 @@ async function renderOfficeDB(o, el) {
     } catch (err) { answer = null; }
     thread[thread.length - 1].text = answer || twinReply(o, q);
     renderOfficeDB(o, el);
+    if (!o.mine && sb && currentSession && thread[thread.length - 1].text.includes("past my charter")) {
+      const lg = $("chatLog");
+      if (lg) { const b = document.createElement("button"); b.className = "btn small route-btn"; b.textContent = "Send this question to " + o.name + "'s Muse"; b.dataset.routeQ = q; b.dataset.routeOffice = o.name; b.dataset.routeOwner = o.ownerId || ""; lg.appendChild(b); }
+    }
     const log = $("chatLog"); if (log) log.scrollTop = log.scrollHeight;
   });
   const enterBtn = $("enterBtn");
@@ -1073,7 +1088,7 @@ async function renderOfficeDB(o, el) {
     logEvent("You", "requested a meeting with " + o.name);
     renderOfficeDB(o, el);
   });
-  wireOfficeBoardNotebook(o, el);
+  wireOfficeBoardNotebook(o, el); loadTwinInbox(o);
 }
 function renderOffice(o, el) { renderOfficeDB(o, el); }
 /* ---------- Crew Studios: database notes and faculty-gated assignment ---------- */
@@ -1412,3 +1427,448 @@ async function renderLeaderboard() {
   const rows = ids.map((id) => ({ id, name: names[id] || "A Dragon", pts: totals[id] })).sort((a, b) => b.pts - a.pts).slice(0, 8);
   $("lbList").innerHTML = rows.map((r, i) => `<div class="lb-row${r.id === currentSession.user.id ? " me" : ""}"><span>${i + 1}. ${r.name}${r.id === currentSession.user.id ? " (you)" : ""}</span><span class="lb-pts">${r.pts} Sparks</span></div>`).join("");
 }
+
+/* ---------- The Entrepreneurship Studio: ten industry advisors ---------- */
+const ADVISORS = [
+  { id: "andre", name: "Andre", title: "SaaS and B2B Software Advisor", industry: "B2B software", color: "#274690", tagline: "I think in churn, expansion, and the second year of the contract.",
+    lens: "Software sold to businesses lives or dies on whether one named human inside the customer feels pain weekly and has budget authority.",
+    loves: ["A wedge so narrow it feels embarrassing is usually the right size. One workflow, one team, undeniable relief.", "You are selling to a person with a boss. Anything that makes your champion look good upstairs is a feature.", "Usage inside the account is your sales team. Land small, expand on evidence."],
+    traps: ["Building for the demo instead of the renewal. Pilots are easy to win and easier to lose.", "Selling to everyone with a logo. A pipeline of maybes is worse than ten true believers.", "Pricing by your costs. Businesses pay for outcomes and avoided pain, never for your effort."],
+    questions: ["Who inside the customer loses sleep over this today, and what is their title?", "What has to be true at renewal time for this to be an easy yes?", "If a big platform copies your best feature next quarter, what is still yours?"],
+    tests: ["Get five target users to watch you use your own prototype and narrate their confusion out loud. Fix the top three confusions before writing new code.", "Ask three prospects for a paid pilot with a success metric in writing. A yes with a metric beats twenty enthusiastic maybes."],
+    money: "In B2B software the honest models are per-seat, per-team, or per-outcome pricing, usually with an annual contract once trust exists. Your price should track the cost of the pain, and your real revenue event is the renewal, not the signature.",
+    customers: "Your first ten customers come from one narrow beachhead: one industry, one company size, one painful workflow. Name ten actual companies, find the human with the pain on LinkedIn, and ask for twenty minutes about their current workaround, not your product.",
+    feature: "A feature serves an existing product's roadmap. A business owns a customer relationship and a billing relationship. If your users would shrug and switch to the platform's built-in version, you have a feature. If they would riot, you have a business." },
+  { id: "sofia", name: "Sofia", title: "Consumer Products and E-commerce Advisor", industry: "consumer products", color: "#c2452d", tagline: "I think in repeat purchase, shelf presence, and the second order.",
+    lens: "Consumer products are a media business wearing a product costume. Attention is the rent; the product has to earn the second purchase.",
+    loves: ["A product a customer can photograph and explain in one sentence has distribution built in.", "Unboxing, first use, and the moment of visible result are your real product surface.", "A small obsessed niche beats a large indifferent audience every single time."],
+    traps: ["Confusing a launch spike with a business. Day thirty repeat rate is the truth serum.", "Letting paid ads carry a product people do not reorder. You are renting customers at a loss.", "Too many variants too early. Complexity eats margin and confuses the story."],
+    questions: ["Why will someone buy the second one, and when?", "What does a customer say to a friend, word for word, when they recommend this?", "What is your contribution margin after shipping, returns, and the platform's cut?"],
+    tests: ["Sell twenty units to strangers at full price with zero paid ads, through content and community only. If strangers will not find it, ads will not save it.", "Run a simple reorder test: offer the first twenty buyers a replenishment reminder and count how many actually reorder within your window."],
+    money: "Consumer money is margin math: price minus product, packaging, shipping, returns, and acquisition. Subscriptions and bundles raise lifetime value; retail takes its cut later in exchange for discovery. Know your contribution margin per order before you scale anything.",
+    customers: "Your first ten customers live where the niche already gathers: a subreddit, a creator's comments, a local community, a marketplace search term. Show up as a person, sell the first units by hand, and interview every buyer about the moment they decided.",
+    feature: "A product becomes a brand when customers ask for it by name and buy it again on rhythm. If the purchase is one-and-done and interchangeable, you have a listing, not a business. Repeat behavior is the moat at this scale." },
+  { id: "marcus", name: "Marcus", title: "Food and Hospitality Advisor", industry: "food and hospitality", color: "#b97d10", tagline: "I think in covers, ticket averages, and whether Tuesday works.",
+    lens: "Hospitality is a game of Tuesdays. Anyone can fill a Saturday; the business is whether the slow nights and the repeat regulars carry the rent.",
+    loves: ["A regular is worth twenty first-timers. Design for the person who comes back weekly.", "Constraints are the brand. A short menu done perfectly beats a long menu done adequately.", "The experience before and after the meal, booking, welcome, goodbye, is where loyalty is built."],
+    traps: ["Pricing from the menu you want instead of the ticket the neighborhood can sustain weekly.", "Ignoring labor math. A beautiful concept that needs twelve staff on a Tuesday is a hobby.", "Chasing novelty tourists while the neighborhood, your actual annuity, feels uninvited."],
+    questions: ["What does your Tuesday look like in month six, in covers and in dollars?", "Who is your regular, and what ritual brings them back?", "What is your prime cost, labor plus food, as a percentage of sales, honestly?"],
+    tests: ["Run a one-week pop-up or ghost test at real prices and count repeat faces, not compliments. Compliments are free; second visits are data.", "Cost your three best sellers to the cent, including waste. If the margin is not there at small scale, it will not appear at large scale."],
+    money: "Food money is prime cost discipline: food cost plus labor should leave room for rent, and the ticket average times realistic covers is the whole model. Catering, subscriptions, and retail versions of your hits are how small rooms grow beyond their seats.",
+    customers: "Your first ten customers are within walking distance. Feed the neighborhood first: the gym, the offices, the school pickup line. Ten regulars who each bring one friend is a marketing department.",
+    feature: "A dish is a feature. A place people organize their week around is a business. If removing your concept just sends people to the place next door without a pang, you are a menu item in someone else's evening." },
+  { id: "priya", name: "Priya", title: "Health and Wellness Tech Advisor", industry: "health and wellness technology", color: "#0f7a5c", tagline: "I think in adherence, trust, and evidence a clinician would respect.",
+    lens: "Health products do not fail on features. They fail on adherence in week three and on trust the first time something feels off.",
+    loves: ["Designing for the worst day, not the best. The product that helps at 11 PM on a bad Tuesday wins.", "Outcomes a user can feel and a clinician can verify are the strongest growth loop in this industry.", "Frictionless logging beats beautiful dashboards. Every tap you remove is adherence you buy."],
+    traps: ["Making medical claims your evidence cannot carry. Regulators and platforms both notice.", "Confusing downloads with patients. Health is a relationship measured in weeks of use.", "Building for the worried well while ignoring the people with the actual condition and the actual budget."],
+    questions: ["What outcome changes, measurably, in thirty days, and who verifies it?", "Why does your user quit in week three, and what exactly happens in your product that day?", "Who pays: the user, an employer, a clinic, or an insurer, and what proof do they demand?"],
+    tests: ["Recruit five users with the real condition and watch day one, day seven, and day twenty-one usage without coaching. Adherence curves do not lie.", "Draft your boldest marketing claim, then write the evidence paragraph under it. If the paragraph is thin, shrink the claim now."],
+    money: "Health money flows from whoever carries the cost of the problem: employers buying fewer sick days, clinics buying adherence, insurers buying avoided claims, or users buying outcomes they can feel. Subscriptions work when the outcome renews monthly too.",
+    customers: "Your first ten users come from condition communities, clinic waiting rooms (with permission), and practitioner referrals. Trust transfers person to person in health faster than any ad. Earn ten believers with real outcomes and they will bring the next hundred.",
+    feature: "A tracker is a feature. A program that changes an outcome and can prove it is a business. If a platform's built-in health app absorbs your function without users noticing a loss, you were a feature." },
+  { id: "daniel", name: "Daniel", title: "Fintech and Payments Advisor", industry: "financial technology", color: "#33546d", tagline: "I think in trust, float, and the regulator reading over your shoulder.",
+    lens: "Money is the most conservative product on earth. People forgive a broken game; they never forgive a missing dollar.",
+    loves: ["Boring reliability is a brand. Every on-time, to-the-cent transaction is marketing.", "A narrow wedge inside an existing money flow beats a grand plan to replace the bank.", "Transparent pricing people can explain to their spouse is a growth strategy in this industry."],
+    traps: ["Treating compliance as a later problem. In fintech, later is spelled shutdown.", "Growth that outruns your fraud controls. The first chargeback wave teaches expensive lessons.", "Revenue that depends on customers misunderstanding fees. It works until it is the only thing people know about you."],
+    questions: ["Whose money are you touching, under whose license, and what happens on your worst day?", "What does one fraudulent or angry customer cost you, end to end?", "Why will a customer trust you with the second transaction, not just the first?"],
+    tests: ["Run your flow with ten users moving small real amounts and watch every support question. Each question is a trust leak; plug them in order.", "Write your own shutdown letter: if you closed in ninety days, how does every customer get every cent back? If you cannot write it, you are not ready to scale."],
+    money: "Fintech money is interchange, subscription for premium tiers, float where legal, and take-rates on flows you genuinely improve. The model must survive compliance costs, fraud losses, and support, all of which are real line items from day one.",
+    customers: "Your first ten customers come from one community with one shared money pain: freelancers invoicing, creators getting paid, landlords collecting. Serve one flow perfectly for people who talk to each other, and let trust compound.",
+    feature: "A nicer interface on someone else's rails is a feature until you own the relationship, the data, and the risk decisions. Businesses in this space own a moment of trust that customers would not hand to a stranger." },
+  { id: "kenji", name: "Kenji", title: "Games and Interactive Media Advisor", industry: "games and interactive media", color: "#7c3aed", tagline: "I think in the first sixty seconds, the loop, and day-seven retention.",
+    lens: "A game is a promise renewed every session. The first sixty seconds decide whether there is a second session.",
+    loves: ["A core loop a player can feel in their hands in under a minute is worth more than a year of content.", "Watching a stranger play silently teaches more than a hundred survey answers.", "A small game finished beats a big game imagined. Scope is a creative decision."],
+    traps: ["Building the tenth system before the first loop is fun. Content cannot rescue a dull core.", "Copying a hit's surface instead of its underlying fantasy. Players smell the difference.", "Monetizing before retention. Selling harder to players who are leaving is a leak, not a model."],
+    questions: ["What does the player do in the first sixty seconds, and why is it fun by second thirty?", "What brings a player back on day seven: a goal, a friend, or a habit?", "What is your game in one sentence a player would text to a friend?"],
+    tests: ["Put the build in front of five strangers, say nothing, and time how long before each understands the goal. Fix everything that takes over a minute.", "Cut one planned feature completely and see if the game gets better. It usually does; ship the tighter game."],
+    money: "Games money is retention times monetization: cosmetics, passes, expansions, and content that respects the player. Premium pricing still works for distinctive work. The unforgivable sin is charging in ways that make players feel tricked.",
+    customers: "Your first players live in the genre's Discords, subreddits, and itch.io pages. Post devlogs, run tiny playtests, and treat every early player like a co-developer. Ten players who finish your demo and ask for more are worth more than a thousand wishlist ghosts.",
+    feature: "A mechanic is a feature. A world players return to, talk about, and make their own is a business. If your game is one clever system with nothing around it, a bigger studio will ship it as an update." },
+  { id: "grace", name: "Grace", title: "Education and Social Impact Advisor", industry: "education and social impact", color: "#a03d63", tagline: "I think in outcomes a funder can verify and a learner can feel.",
+    lens: "Impact work runs on two currencies that must agree: outcomes you can prove and stories a human can feel. Either one alone eventually fails.",
+    loves: ["Defining the outcome in the learner's life, not in your program's activities, changes every decision for the better.", "A small cohort with deep results is a stronger funding story than a huge cohort with shallow ones.", "Designing with the community in the room from day one is both ethics and strategy."],
+    traps: ["Counting participation as impact. Funders eventually ask what changed, and attendance is not change.", "Building for the grant cycle instead of the learner. The money renews when the outcomes do.", "Technology that routes around teachers and mentors. The human relationship is the intervention; tech is the amplifier."],
+    questions: ["What is observably different in a learner's life ninety days later?", "Who pays, and what evidence do they need at renewal time?", "What do the people you serve say the problem is, in their own words?"],
+    tests: ["Run a ten-person pilot with a before-and-after measure you did not invent the night before. Report the honest numbers, including the misses.", "Interview five people you aim to serve and ask what they already tried. Your real competitors are their current workarounds."],
+    money: "Impact money is a braid: institutions paying for outcomes, philanthropy funding the frontier, and sometimes learners paying for transformation they can feel. Each strand wants different evidence. Price and report accordingly, and never let one strand's metrics distort the mission.",
+    customers: "Your first ten are a founding cohort, recruited through one trusted community partner. Their results, told in their words, are your entire early marketing and fundraising engine.",
+    feature: "A workshop is a feature. A pathway that changes trajectories and can show the receipts is a business. If your impact disappears when you leave the room, you built an event, not an institution." },
+  { id: "victor", name: "Victor", title: "Hardware and Deep Tech Advisor", industry: "hardware and deep technology", color: "#4a4e69", tagline: "I think in bill of materials, iteration cycles, and physics that does not negotiate.",
+    lens: "Hardware forgives nothing. Every decision is a tooling cost, a lead time, and a warehouse, so the discipline is deciding slowly and prototyping brutally fast.",
+    loves: ["A founder who has touched the problem physically, torn down the incumbents, and knows where the bodies are buried.", "Designing for manufacture from the second prototype. The best lab demo that cannot be built a thousand times is art.", "A waitlist of people who have paid a deposit. Opinions are free; deposits are data."],
+    traps: ["Underpricing the unglamorous: certification, returns, warranty, spare parts. They are the business.", "Freezing the design around a component with a forty-week lead time and no second source.", "Crowdfunding as a business model. It is a preorder event with an audience attached, and the audience leaves."],
+    questions: ["What is your fully loaded unit cost at one hundred units and at ten thousand, including returns?", "Which single component can kill your schedule, and what is your second source?", "What does the tenth iteration fix that the first cannot, and who pays for the nine in between?"],
+    tests: ["Get ten deposits, not emails, at your real target price. A deposit is the only market research hardware respects.", "Build the ugly version with off-the-shelf parts and put it in a real user's environment for a week. Physics and users will grade it honestly."],
+    money: "Hardware money is margin after everything: bill of materials, assembly, freight, certification, channel cut, returns, and warranty. Software and service layers on top are where the durable margin lives, which is why the best hardware companies sell an ongoing relationship, not a box.",
+    customers: "Your first ten customers are lead users with the problem at its most painful, often professionals who will tolerate rough edges for capability. They become your test lab, your references, and your harshest honest critics.",
+    feature: "A clever device is a feature of a future platform until you own the service, the data, and the replacement cycle. Ask what the customer relationship looks like in year three; if there is none, you are selling a gadget." },
+  { id: "nadia", name: "Nadia", title: "AI and Data Products Advisor", industry: "AI and data products", color: "#0e7490", tagline: "I think in moats, evals, and what the model cannot do for your competitor.",
+    lens: "In AI products the model is the commodity and everything around it is the company: the data, the workflow, the trust, and the evaluation discipline.",
+    loves: ["A product that gets better with every customer because the data compounds in a way competitors cannot copy.", "Evaluation as a habit, not a launch event. Teams that measure failure modes weekly ship calmer products.", "Narrow, verifiable promises. The AI product that does one thing provably beats the one that claims everything."],
+    traps: ["Wrapping a foundation model and calling the wrapper a moat. Your competitor rents the same model tonight.", "Demo-driven development. A cherry-picked demo hides the failure rate your customers will meet on day one.", "Ignoring the human in the loop. In high-stakes work, the product is the partnership between the model and the person's judgment."],
+    questions: ["What do you own that the model provider cannot ship next quarter: data, distribution, workflow, or trust?", "What is your product's failure rate on real customer inputs, and how do you know?", "When the AI is wrong, what does your user experience do in the first five seconds?"],
+    tests: ["Run fifty real, messy customer inputs through your product and grade every output by hand. Your failure taxonomy from those fifty is your roadmap.", "Remove the AI from your pitch and describe the value. If the sentence collapses, your moat is a rental."],
+    money: "AI products price on value and verification: per seat for copilots, per outcome for agents, per volume for infrastructure, with premium tiers for auditability and control. Your costs include inference, evaluation, and the humans who handle the edge cases; price for all three.",
+    customers: "Your first ten customers are teams with one painful, measurable workflow and data they will let you learn from. Win them with a narrow promise kept perfectly, instrument everything, and let their results sell the eleventh.",
+    feature: "If swapping in a competitor's model changes nothing for your customer, you are a feature of the model. A business owns the workflow, the proprietary feedback data, and the trust that makes customers let it act." },
+  { id: "rachel", name: "Rachel", title: "Real Estate and PropTech Advisor", industry: "real estate and property technology", color: "#5b7553", tagline: "I think in transactions, trust between strangers, and local density.",
+    lens: "Real estate is local, lumpy, and built on trust between people who will meet again. Density in one market beats presence in ten.",
+    loves: ["Winning one neighborhood completely before touching the next. Local density is the whole game.", "Products that make an existing professional look better beat products that promise to replace them.", "Revenue tied to the transaction, so your success is visibly the customer's success."],
+    traps: ["Launching in five cities at once. You will be thin everywhere and trusted nowhere.", "Ignoring the regulatory and licensing layer until a letter arrives. It always arrives.", "Assuming the incumbent's process is stupid. It usually encodes a scar you have not earned yet."],
+    questions: ["In your first market, what does winning look like in one zip code, in numbers?", "Who trusts you with the largest purchase of a customer's life, and why?", "What happens to your business in a down market, honestly?"],
+    tests: ["Close ten real transactions by hand, concierge style, before automating anything. The manual version teaches you what the product actually is.", "Get five local professionals to refer one client each. Referrals are the trust metric that matters in this industry."],
+    money: "PropTech money is take-rates on transactions, subscriptions for professionals whose income you raise, and data products once density gives you a view nobody else has. Price against the value of one closed deal and you will never lack for a story.",
+    customers: "Your first ten customers come from one market and one niche: one brokerage, one property manager, one investor circle. Serve them in person, learn the local rituals, and let reputation do the expanding.",
+    feature: "A prettier listing page is a feature. Owning the local relationship graph, the transaction flow, and the trust record is a business. If a portal can absorb your function in a release note, it will." },
+];
+const ADV_SIGNALS = [
+  { keys: ["subscription", "subscribe", "monthly fee", "per month"], line: "You mentioned a subscription shape. Then your real product is retention: month two matters more than launch day, and churn is your true competitor." },
+  { keys: ["marketplace", "two-sided", "platform where"], line: "You described a marketplace. That is two businesses wearing one coat: tell me which side you serve first, which side pays, and how the first side shows up before the second exists." },
+  { keys: [" app ", "app.", "mobile app", "an app"], line: "An app is not a distribution strategy. Nobody wakes up searching for you. Name the channel that puts this in front of people in week one." },
+  { keys: [" ai ", "artificial intelligence", " ai", "agent", "llm"], line: "You are building with AI. If your edge is a model you rent, your edge is rented. The moat has to be data, workflow, or trust that you own." },
+  { keys: ["free", "no charge", "doesn't pay", "do not pay"], line: "Free is a pricing decision, not a business model. Somewhere a specific person pays for a specific reason. Find that sentence and say it out loud." },
+  { keys: ["student", "campus", "college", "school"], line: "A campus is a beachhead, not a market. It is a fine place to win your first hundred believers and a dangerous place to mistake for the world." },
+];
+const advThreads = {};
+let currentAdvisor = null;
+function hashStr(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+function advPick(arr, seed) { return arr[seed % arr.length]; }
+function advisorReply(a, q) {
+  const ql = " " + q.toLowerCase() + " ";
+  if (/make money|revenue|monet|pricing|price it|charge/.test(ql)) return a.money + "\n\nAnd the question under the question: " + advPick(a.questions, hashStr(ql) >> 2);
+  if (/first (ten|10)|first customers|find customers|get customers|early customers/.test(ql)) return a.customers;
+  if (/kill|fail|risk|go wrong|biggest danger/.test(ql)) return "Three honest dangers in " + a.industry + ":\n\n" + a.traps.map((t, i) => (i + 1) + ". " + t).join("\n\n") + "\n\nThe one I would lose sleep over is the first. Tell me how you are testing it this month, not this year.";
+  if (/feature or a business|feature\?|just a feature/.test(ql)) return a.feature;
+  const seed = hashStr(ql);
+  const sig = ADV_SIGNALS.filter((s) => s.keys.some((k) => ql.includes(k))).slice(0, 2);
+  const parts = [
+    "Here is how this lands in " + a.industry + ". " + a.lens,
+    "**What I like:** " + advPick(a.loves, seed),
+  ];
+  sig.forEach((s) => parts.push("**From the field:** " + s.line));
+  parts.push("**The hard question:** " + advPick(a.questions, seed >> 3));
+  parts.push("**The trap I watch founders hit:** " + advPick(a.traps, seed >> 5));
+  parts.push("**Your seven-day test:** " + advPick(a.tests, seed >> 7));
+  parts.push("Run that test and bring me the result, and we will talk like operators. My charter, stated plainly: I am a synthetic advisor built on this industry's public practice, not the real thing, and final judgment belongs to the humans in this building.");
+  return parts.join("\n\n");
+}
+function advBubble(text) {
+  const safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  return safe.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n\n/g, "<br><br>").replace(/\n/g, "<br>");
+}
+function renderAdvisors() {
+  const grid = $("advGrid"); if (!grid) return;
+  grid.innerHTML = ADVISORS.map((a) => `<button class="adv-card${currentAdvisor && currentAdvisor.id === a.id ? " selected" : ""}" data-adv="${a.id}"><div class="adv-face" style="background:${a.color}">${a.name[0]}</div><div class="adv-name">${a.name}</div><div class="adv-title">${a.title}</div><div class="adv-tag">${a.tagline}</div></button>`).join("");
+  grid.querySelectorAll("[data-adv]").forEach((b) => b.addEventListener("click", () => selectAdvisor(ADVISORS.find((x) => x.id === b.dataset.adv))));
+}
+function selectAdvisor(a) {
+  currentAdvisor = a;
+  renderAdvisors();
+  if (!advThreads[a.id]) advThreads[a.id] = [{ from: "twin", text: "I am " + a.name + ", chartered on the public practice of " + a.industry + ". " + a.tagline + " Describe your venture in a few honest sentences and I will pressure-test it the way this industry actually does. Or use a chip below." }];
+  const thread = advThreads[a.id];
+  $("advDetail").innerHTML = `<div class="twin-box">
+      <div class="twin-head"><div class="twin-face" style="background:${a.color};color:#fff">${a.name[0]}</div>
+        <div><div class="twin-name">${a.name}, ${a.title}</div><div class="twin-duty">Synthetic advisor. Chartered on industry practice; judgment stays human.</div></div></div>
+      <div class="chat-log" id="advLog">${thread.map((m) => `<div class="bubble ${m.from}">${m.from === "twin" ? advBubble(m.text) : m.text}</div>`).join("")}</div>
+      <div class="twin-chips">
+        <button class="chip" data-adv-chip="Pressure-test my idea" type="button">Pressure-test my idea</button>
+        <button class="chip" data-adv-chip="What would kill this?" type="button">What would kill this?</button>
+        <button class="chip" data-adv-chip="How does this make money?" type="button">How does this make money?</button>
+        <button class="chip" data-adv-chip="Who are my first 10 customers?" type="button">First 10 customers</button>
+        <button class="chip" data-adv-chip="Is this a business or a feature?" type="button">Business or feature?</button>
+      </div>
+      <form class="chat-form" id="advForm"><input id="advInput" placeholder="Describe your venture for ${a.name}..." autocomplete="off"><button class="btn" type="submit">Ask</button></form>
+    </div>`;
+  const log = $("advLog"); if (log) log.scrollTop = log.scrollHeight;
+  $("advForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const q = $("advInput").value.trim(); if (!q) return;
+    thread.push({ from: "student", text: q });
+    thread.push({ from: "twin", text: "One moment." });
+    selectAdvisorRenderLog(a);
+    let answer = null;
+    try {
+      const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 15000);
+      const resp = await fetch("/api/twin", { method: "POST", headers: { "content-type": "application/json" }, signal: ctrl.signal,
+        body: JSON.stringify({ office: { name: a.name + ", " + a.title, expertise: a.industry + ". " + a.lens, style: a.tagline, latePolicy: "Not applicable; this is a venture advisor, not a course twin.", grading: "Not applicable." }, question: q, history: thread.slice(0, -2) }) });
+      clearTimeout(to);
+      if (resp.ok) { const j = await resp.json(); answer = j.answer; }
+    } catch (err) { answer = null; }
+    thread[thread.length - 1].text = answer || advisorReply(a, q);
+    selectAdvisorRenderLog(a);
+    logEvent("You", "took a venture to " + a.name + " in the Entrepreneurship Studio");
+  });
+  document.querySelectorAll("[data-adv-chip]").forEach((chip) => chip.addEventListener("click", () => {
+    const input = $("advInput"); if (input) { input.value = chip.dataset.advChip; $("advForm").requestSubmit(); }
+  }));
+}
+function selectAdvisorRenderLog(a) {
+  const thread = advThreads[a.id];
+  const log = $("advLog"); if (!log) return;
+  log.innerHTML = thread.map((m) => `<div class="bubble ${m.from}">${m.from === "twin" ? advBubble(m.text) : m.text}</div>`).join("");
+  log.scrollTop = log.scrollHeight;
+}
+renderAdvisors();
+
+/* ---------- Classrooms: themed rooms, live seats, instructor screen ---------- */
+const CLASSROOMS = [
+  { id: "mission", name: "Mission Control", theme: "Space tech", accent: "#274690", desc: "Built like a flight control room: calm, focused, every seat facing the big board. For deep work, demos, and classes that run on telemetry and clear comms." },
+  { id: "arcade", name: "Pixel Arcade", theme: "Game development", accent: "#7c3aed", desc: "Built like the game labs downstairs at 90 E. Tasman: playtest energy, builds on the big screen, and a room that expects you to ship something playable." },
+];
+const ROWS = ["A", "B", "C", "D"], PER_ROW = 6;
+let classState = {}, classChannels = {}, mySeats = {}, stageState = {}, currentClass = "mission", classroomsReady = false;
+function youtubeId(url) {
+  if (!url) return null;
+  const m = String(url).match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{6,})/);
+  return m ? m[1] : null;
+}
+async function initClassrooms() {
+  renderClassroom();
+  if (!sb || !currentSession || classroomsReady) return;
+  classroomsReady = true;
+  const { data } = await sb.from("classroom_state").select("*");
+  (data || []).forEach((r) => { classState[r.classroom_id] = r; });
+  try {
+    sb.channel("classroom-state-rt").on("postgres_changes", { event: "UPDATE", schema: "public", table: "classroom_state" }, (p) => { classState[p.new.classroom_id] = p.new; renderClassroom(); }).subscribe();
+  } catch (e) {}
+  CLASSROOMS.forEach((c) => {
+    const ch = sb.channel("classroom-" + c.id, { config: { presence: { key: currentSession.user.id } } });
+    ch.on("presence", { event: "sync" }, () => renderClassroom());
+    ch.subscribe(async (st) => { if (st === "SUBSCRIBED") await trackClass(c); });
+    classChannels[c.id] = ch;
+  });
+  renderClassroom();
+}
+async function trackClass(c) {
+  const ch = classChannels[c.id]; if (!ch) return;
+  try { await ch.track({ name: you.name, seat: mySeats[c.id] || null, stage: !!stageState[c.id], role: myProfile ? myProfile.role : "Student" }); } catch (e) {}
+}
+function classOccupancy(c) {
+  const ch = classChannels[c.id]; const occ = {};
+  if (!ch) return occ;
+  const st = ch.presenceState();
+  Object.entries(st).forEach(([k, arr]) => {
+    const m = arr && arr[0]; if (!m) return;
+    if (m.seat) occ[m.seat] = { name: m.name, key: k };
+    if (m.stage) occ.__stage = { name: m.name, key: k };
+  });
+  return occ;
+}
+function renderClassroom() {
+  const tabs = $("classTabs"), view = $("classView");
+  if (!tabs || !view) return;
+  tabs.innerHTML = CLASSROOMS.map((c) => `<button class="class-tab${currentClass === c.id ? " active" : ""}" data-class="${c.id}" type="button">${c.name} · ${c.theme}</button>`).join("");
+  tabs.querySelectorAll("[data-class]").forEach((b) => b.addEventListener("click", () => { currentClass = b.dataset.class; renderClassroom(); }));
+  const c = CLASSROOMS.find((x) => x.id === currentClass);
+  const st = classState[c.id] || {};
+  const occ = classOccupancy(c);
+  const signedIn = !!(sb && currentSession);
+  const isFaculty = myProfile && myProfile.role === "Faculty";
+  const vid = youtubeId(st.screen_url);
+  const mySeat = mySeats[c.id];
+  const stage = occ.__stage;
+  const seatsHtml = ROWS.map((r) => `<div class="seat-row">${Array.from({ length: PER_ROW }, (_, i) => {
+    const id = r + (i + 1);
+    const who = occ[id];
+    const mine = mySeat === id;
+    if (who && !mine) return `<button class="seat taken" disabled><span class="seat-who">${who.name}</span>${id}</button>`;
+    return `<button class="seat${mine ? " mine" : ""}" data-seat="${id}" ${signedIn ? "" : "disabled"}>${mine ? '<span class="seat-who">You</span>' : ""}${id}</button>`;
+  }).join("")}</div>`).join("");
+  view.innerHTML = `
+    <p style="font-size:14px;color:var(--muted);line-height:1.6">${c.desc}</p>
+    <div class="class-screen" style="margin-top:12px">
+      <div class="screen-frame">${vid ? `<iframe src="https://www.youtube.com/embed/${vid}" title="${st.screen_title || "Class video"}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>` : `<div class="screen-idle"><div class="si-title">${st.screen_title || c.name + ": the screen is dark"}</div><div class="si-sub">When the instructor puts a video on this screen, it plays here for every seat at once. Faculty: use the controls below the stage.</div></div>`}</div>
+      <div class="stage-strip">
+        <span class="stage-who">${stage ? "On stage: " + stage.name + (stageState[c.id] ? " (you)" : "") : "The stage is open."}</span>
+        ${isFaculty ? `<button class="btn small" id="stageBtn" type="button">${stageState[c.id] ? "Leave the stage" : "Take the stage"}</button>` : `<span style="color:#9fb2cc">Faculty take the stage; students take a seat.</span>`}
+      </div>
+      ${isFaculty ? `<form class="screen-form" id="screenForm"><input id="screenTitle" placeholder="Video title, e.g. Week 5 kickoff" value="${(st.screen_title || "").replace(/"/g, "&quot;")}"><input id="screenUrl" placeholder="YouTube link" value="${(st.screen_url || "").replace(/"/g, "&quot;")}"><button class="btn" type="submit">Put it on the screen</button></form>` : ""}
+    </div>
+    <div class="sec-label">${signedIn ? (mySeat ? "You are in seat " + mySeat + ". Tap it again to stand up." : "Pick your seat") : "Sign in to take a seat"}</div>
+    <div class="seat-grid">${seatsHtml}</div>
+    <p style="font-size:12.5px;color:var(--muted);margin-top:10px">Seats are live presence: they free up when a classmate leaves. Screen sharing from the stage arrives with the streaming layer; the stage, seats, and big screen are ready for it.</p>`;
+  view.querySelectorAll("[data-seat]").forEach((b) => b.addEventListener("click", async () => {
+    const id = b.dataset.seat;
+    mySeats[c.id] = mySeats[c.id] === id ? null : id;
+    await trackClass(c);
+    if (mySeats[c.id]) { logEvent("You", "took seat " + id + " in " + c.name); showToast("Seat " + id + " in " + c.name + " is yours. The screen is at the front."); }
+    renderClassroom();
+  }));
+  const stageBtn = $("stageBtn");
+  if (stageBtn) stageBtn.addEventListener("click", async () => {
+    stageState[c.id] = !stageState[c.id];
+    await trackClass(c);
+    logEvent("You", stageState[c.id] ? "took the stage in " + c.name : "left the stage in " + c.name);
+    renderClassroom();
+  });
+  const screenForm = $("screenForm");
+  if (screenForm) screenForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!sb || !currentSession) return;
+    const upd = await sb.from("classroom_state").update({ screen_title: $("screenTitle").value.trim(), screen_url: $("screenUrl").value.trim(), set_by: currentSession.user.id, updated_at: new Date().toISOString() }).eq("classroom_id", c.id);
+    if (!upd.error) { classState[c.id] = { ...classState[c.id], screen_title: $("screenTitle").value.trim(), screen_url: $("screenUrl").value.trim() }; showToast("On the screen in " + c.name + " for every seat."); logEvent("You", "put a video on the screen in " + c.name); }
+    renderClassroom();
+  });
+}
+renderClassroom();
+
+/* ---------- The Observatory (leadership view) ---------- */
+async function renderObservatory() {
+  const box = $("obsBody"); if (!box) return;
+  if (!sb || !currentSession) { box.innerHTML = '<p class="obs-locked">Sign in with a faculty or staff account to open the Observatory.</p>'; return; }
+  if (!myProfile || myProfile.role !== "Faculty") { box.innerHTML = '<p class="obs-locked">The Observatory is the leadership view, open to faculty and staff accounts. Your campus is fully open below.</p>'; return; }
+  const today = localDay();
+  const since = localDay(new Date(Date.now() - 29 * 864e5));
+  const [act, pts, notesRes, meets] = await Promise.all([
+    sb.from("user_activity").select("user_id,day").gte("day", since),
+    sb.from("points_events").select("points,action").eq("day", today),
+    sb.from("notes").select("id", { count: "exact", head: true }).gte("created_at", today + "T00:00:00"),
+    sb.from("meeting_requests").select("requester_name,topic,office_name,created_at").eq("status", "open").order("created_at", { ascending: true }).limit(6),
+  ]);
+  const rows = act.data || [];
+  const checkins = new Set(rows.filter((r) => r.day === today).map((r) => r.user_id)).size;
+  const sparks = (pts.data || []).reduce((a, r) => a + r.points, 0);
+  const sessions = (pts.data || []).filter((r) => r.action === "session").length;
+  const byUser = {};
+  rows.forEach((r) => { (byUser[r.user_id] = byUser[r.user_id] || []).push(r.day); });
+  const ids = Object.keys(byUser);
+  let leaders = [];
+  if (ids.length) {
+    const profs = await sb.from("profiles").select("id,display_name").in("id", ids);
+    const names = {}; (profs.data || []).forEach((p) => { names[p.id] = p.display_name; });
+    leaders = ids.map((id) => ({ name: names[id] || "A Dragon", streak: computeStreaks(byUser[id]).streak })).filter((x) => x.streak > 0).sort((a, b) => b.streak - a.streak).slice(0, 3);
+  }
+  const onFloor = document.querySelectorAll(".person.remote").length + 1;
+  const queue = meets.data || [];
+  box.innerHTML = `<div class="stat-grid">
+      <div class="stat-card"><div class="stat-num">${onFloor}</div><div class="stat-label">Real people on the floor now</div></div>
+      <div class="stat-card"><div class="stat-num">${checkins}</div><div class="stat-label">Check-ins today</div></div>
+      <div class="stat-card"><div class="stat-num">${sparks}</div><div class="stat-label">Sparks awarded today</div></div>
+      <div class="stat-card"><div class="stat-num">${sessions}</div><div class="stat-label">Work sessions started today</div></div>
+      <div class="stat-card"><div class="stat-num">${notesRes.count || 0}</div><div class="stat-label">Crew notes pinned today</div></div>
+      <div class="stat-card"><div class="stat-num">${queue.length}</div><div class="stat-label">Human requests waiting</div></div>
+    </div>
+    <div class="sec-label">The human queue (oldest first, every one with a clock on it)</div>
+    ${queue.length ? queue.map((r) => { const mins = Math.max(0, Math.round((Date.now() - new Date(r.created_at).getTime()) / 60000)); return `<div class="obs-q"><span><b>${r.requester_name || "A student"}</b> · ${r.topic || "Office hours visit"} · for ${r.office_name || "an office"}</span><span class="q-wait">${mins < 60 ? mins + " min waiting" : Math.round(mins / 60) + " hr waiting"}</span></div>`; }).join("") : '<p style="font-size:13.5px;color:var(--muted);margin-top:8px">The queue is empty. Every human request has been picked up.</p>'}
+    <div class="sec-label">Streak leaders (consecutive days on campus)</div>
+    ${leaders.length ? leaders.map((l, i) => `<div class="lb-row"><span>${i + 1}. ${l.name}</span><span class="lb-pts">${l.streak} day streak</span></div>`).join("") : '<p style="font-size:13.5px;color:var(--muted);margin-top:8px">No streaks yet. Day one starts them.</p>'}`;
+}
+setInterval(() => { if (currentSession && myProfile && myProfile.role === "Faculty") renderObservatory(); }, 30000);
+
+/* ---------- Guest doors ---------- */
+let guestMode = null;
+function enterGuest(kind) {
+  guestMode = kind;
+  $("authGate").hidden = true;
+  $("guestChip").hidden = false;
+  you.name = kind === "veteran" ? "Veteran guest" : "Future Dragon";
+  const nm = you.el.querySelector(".pname"); if (nm) nm.textContent = you.name;
+  const tag = you.el.querySelector(".prole"); if (tag) { tag.textContent = "Guest"; tag.style.display = ""; }
+  if (kind === "veteran") {
+    logEvent("A veteran", "walked in and was routed to a human first, by rule");
+    showToast("Welcome. You are routed to a human first. No agent will contact you.");
+    $("humanModal").hidden = false;
+  } else {
+    logEvent("A Future Dragon", "walked in through the front door to look around");
+    showToast("Welcome in, Future Dragon. Take the 90-second tour at the top of the page, or just wander.");
+    $("controlNote").textContent = "You are visiting as a Future Dragon. Everything you see is the real campus. Register at the gate any time to keep your streak, Sparks, and seats.";
+  }
+}
+if ($("guestFuture")) $("guestFuture").addEventListener("click", () => enterGuest("future"));
+if ($("guestVet")) $("guestVet").addEventListener("click", () => enterGuest("veteran"));
+if ($("guestExit")) $("guestExit").addEventListener("click", () => location.reload());
+
+/* ---------- The 90-second tour ---------- */
+const TOUR_STEPS = [
+  { t: "hero", title: "A university you can walk into", text: "This is the Studio World: a persistent online campus for the University of Silicon Valley. Not a message board with videos attached. A place, with rooms, people, and work in public." },
+  { t: "zone:commons", title: "Presence is the curriculum", text: "Every avatar is a person. Real, signed-in people carry a REAL badge and walk the same floor you do. Mic and camera state rides above every head, and turning your camera on puts your live face above your avatar." },
+  { t: "zone:studioA", title: "Crews build in public", text: "Studios are persistent crew workspaces. Boards, ledgers, and half-built products stay exactly where the crew left them, because this campus never closes." },
+  { t: "panel:studioRoomsPanel", title: "Crew Studios", text: "Each crew gets a named studio with rotating roles: builder, critic, presenter, closer. Sessions run at the table, notes persist in the database, and faculty assign the rooms." },
+  { t: "panel:facultyRowPanel", title: "Faculty Row", text: "Every office has a door, a shelf of real files, a Trello-style board, a OneNote-style notebook, a meeting inbox, and a chartered digital twin that answers at 2 AM and routes judgment to the human." },
+  { t: "zone:defense", title: "Mastery is proved, not clicked", text: "The Defense Room is where work is defended in front of people. The Gallery next door keeps the evidence public, jury notes attached." },
+  { t: "panel:momentumPanel", title: "Momentum: belonging, measured", text: "Streaks for showing up. Sparks for real work. Badges and ranks that climb from Newcomer to Studio Fellow. Presence stops being a hope and becomes a number the Observatory can see." },
+  { t: "panel:observatoryPanel", title: "The Observatory", text: "The leadership view: who is here, what moved today, and every human request still waiting, with a clock on it. A handful of standing humans can run this campus because this is what they watch." },
+  { t: "panel:classroomsPanel", title: "Classrooms with seats", text: "Themed rooms where students pick a seat, the instructor takes the stage, and the video plays on the big screen for everyone at once." },
+  { t: "zone:commons", title: "Meet Maya", text: "A student applies here at 9 PM. Agents assemble her application and explain her aid before midnight. A human signs her decision in the morning, and she never once wonders whether anyone saw her. That is the whole design. The front door is below, and a human is always one tap away.", last: true },
+];
+let tourIdx = -1, tourTimer = null;
+function zoneElById(id) { const i = ZONES.findIndex((z) => z.id === id); return document.querySelectorAll(".zone")[i]; }
+function tourTargetEl(t) {
+  if (t === "hero") return document.querySelector(".hero");
+  if (t.startsWith("zone:")) return zoneElById(t.slice(5));
+  if (t.startsWith("panel:")) return $(t.slice(6));
+  return null;
+}
+function clearTourGlow() { document.querySelectorAll(".tour-glow").forEach((x) => x.classList.remove("tour-glow")); }
+function showTourStep(i) {
+  const step = TOUR_STEPS[i]; if (!step) return endTour();
+  tourIdx = i;
+  clearTourGlow();
+  const el = tourTargetEl(step.t);
+  if (el) { el.classList.add("tour-glow"); el.scrollIntoView({ behavior: "smooth", block: "center" }); }
+  if (step.t.startsWith("zone:")) { const z = ZONES.find((x) => x.id === step.t.slice(5)); if (z) { you.tx = z.x + z.w / 2; you.ty = z.y + z.h / 2; } }
+  $("tourStep").textContent = "Step " + (i + 1) + " of " + TOUR_STEPS.length;
+  $("tourTitle").textContent = step.title;
+  $("tourText").textContent = step.text;
+  $("tourNext").textContent = step.last ? "Talk to a human" : "Next";
+  $("tourBack").disabled = i === 0;
+  if (tourTimer) clearTimeout(tourTimer);
+  if (!step.last) tourTimer = setTimeout(() => showTourStep(i + 1), 9500);
+}
+function startTour() { $("tourCard").hidden = false; showTourStep(0); }
+function endTour() {
+  if (tourTimer) clearTimeout(tourTimer);
+  clearTourGlow();
+  $("tourCard").hidden = true;
+  tourIdx = -1;
+}
+if ($("tourBtn")) $("tourBtn").addEventListener("click", startTour);
+if ($("tourNext")) $("tourNext").addEventListener("click", () => {
+  if (TOUR_STEPS[tourIdx] && TOUR_STEPS[tourIdx].last) { endTour(); $("humanModal").hidden = false; return; }
+  showTourStep(tourIdx + 1);
+});
+if ($("tourBack")) $("tourBack").addEventListener("click", () => showTourStep(Math.max(0, tourIdx - 1)));
+if ($("tourEnd")) $("tourEnd").addEventListener("click", endTour);
+
+/* ---------- Twin inbox: the human layer answers ---------- */
+let TWIN_INBOX_OFFICE = null;
+async function loadTwinInbox(o) {
+  TWIN_INBOX_OFFICE = o;
+  const box = $("twinInbox"); if (!box) return;
+  if (!sb || !currentSession) { box.innerHTML = '<p style="font-size:13.5px;color:var(--muted)">Sign in to see routed questions and their answers.</p>'; return; }
+  const { data } = await sb.from("twin_questions").select("*").eq("office_name", o.name).order("created_at", { ascending: false }).limit(12);
+  const rows = data || [];
+  if (!rows.length) { box.innerHTML = '<p style="font-size:13.5px;color:var(--muted)">Nothing routed yet. When the twin reaches the edge of its charter, a student can send the question here, to the human layer, and the answer appears in this office.</p>'; return; }
+  box.innerHTML = rows.map((r) => {
+    if (r.status === "answered") return `<div class="tq-item"><div class="tq-q">${r.question}</div><div class="tq-meta">Asked by ${r.asker_name}</div><div class="tq-a"><b>Answer:</b> ${r.answer}</div></div>`;
+    if (o.mine) return `<div class="tq-item"><div class="tq-q">${r.question}</div><div class="tq-meta">Asked by ${r.asker_name} · waiting on you</div><textarea id="tqAns-${r.id}" placeholder="Answer as the human. Your Muse can draft it with you in chat."></textarea><button class="btn small" data-tq-answer="${r.id}" type="button" style="margin-top:7px">Post answer</button></div>`;
+    return `<div class="tq-item"><div class="tq-q">${r.question}</div><div class="tq-meta">Asked by ${r.asker_name} · with the human layer</div></div>`;
+  }).join("");
+}
+document.addEventListener("click", async (e) => {
+  const chip = e.target.closest("[data-twin-chip]");
+  if (chip) {
+    const input = $("chatInput"), form = $("chatForm");
+    if (input && form) { input.value = chip.dataset.twinChip; form.requestSubmit(); }
+    return;
+  }
+  const route = e.target.closest("[data-route-q]");
+  if (route) {
+    if (!sb || !currentSession) return;
+    route.disabled = true; route.textContent = "Sending...";
+    const ins = await sb.from("twin_questions").insert({ office_owner: route.dataset.routeOwner || null, office_name: route.dataset.routeOffice, asker: currentSession.user.id, asker_name: you.name, question: route.dataset.routeQ });
+    if (ins.error) { route.textContent = "Could not send. Try again."; route.disabled = false; return; }
+    route.textContent = "Sent to the human layer. The answer will appear in this office.";
+    showToast("Question routed past the twin. It is with the human layer now.");
+    logEvent("You", "routed a question past the twin to the human layer");
+    return;
+  }
+  const ans = e.target.closest("[data-tq-answer]");
+  if (ans) {
+    const ta = $("tqAns-" + ans.dataset.tqAnswer);
+    const text = ta ? ta.value.trim() : "";
+    if (!text || !sb || !currentSession) return;
+    const upd = await sb.from("twin_questions").update({ answer: text, status: "answered" }).eq("id", ans.dataset.tqAnswer);
+    if (!upd.error) { showToast("Answer posted in your office."); if (TWIN_INBOX_OFFICE) renderOfficeDB(TWIN_INBOX_OFFICE, null); }
+  }
+});
