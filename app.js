@@ -35,23 +35,23 @@ const camSVG = (on) => `<svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="12.5
 
 /* ---------- Rooms / zones ---------- */
 const ZONES = [
-  { id: "studioA", name: "Studio A: Venture", x: 2,  y: 4,  w: 30, h: 42 },
+  { id: "studioA", name: "Venture Studio", x: 2,  y: 4,  w: 30, h: 42 },
   { id: "simlab",  name: "Simulation Lab",    x: 34, y: 4,  w: 32, h: 22 },
-  { id: "studioB", name: "Studio B: Games",   x: 68, y: 4,  w: 30, h: 42 },
+  { id: "studioB", name: "Game Dev Lab",   x: 68, y: 4,  w: 30, h: 42 },
   { id: "commons", name: "The Commons",       x: 34, y: 30, w: 32, h: 42 },
   { id: "critique",name: "Critique Wall",     x: 2,  y: 52, w: 30, h: 44 },
   { id: "defense", name: "Defense Room",      x: 68, y: 52, w: 30, h: 44 },
-  { id: "library", name: "Library",           x: 34, y: 76, w: 15, h: 20 },
+  { id: "library", name: "Learning Resource Center",           x: 34, y: 76, w: 15, h: 20 },
   { id: "gallery", name: "The Gallery",       x: 51, y: 76, w: 15, h: 20 },
 ];
 const ROOMS = {
   studioA: { sub: "Crew workspace", body: "ENT 595 venture crews build here. Desks are persistent: your board, your ledger, and your half-built product stay exactly where you left them, because the studio never closes.", pinned: ["LockerBite pilot board, Week 4 build", "Wholly safety-check prototype, in critique", "Quarter Moon Studio release wall"], next: "Build Night, tonight 6:30 PM PT", agent: "Studio Steward (keeps boards, files, and deadlines in order)" },
-  studioB: { sub: "Crew workspace", body: "Game and media crews work in Studio B. Playtests run in the open, and other crews wander in to test builds the way visitors wander into a real studio.", pinned: ["CTY recompiler, coming-soon page live", "Level blockout, playable in browser", "Audio crew mix board, v3"], next: "Open playtest, Thursday 5:00 PM PT", agent: "Playtest Runner (recruits testers, logs sessions)" },
+  studioB: { sub: "Crew workspace", body: "Modeled on the real campus game development labs. Playtests run in the open, and other crews wander in to test builds the way visitors wander into a real studio.", pinned: ["CTY recompiler, coming-soon page live", "Level blockout, playable in browser", "Audio crew mix board, v3"], next: "Open playtest, Thursday 5:00 PM PT", agent: "Playtest Runner (recruits testers, logs sessions)" },
   simlab: { sub: "Embodied practice", body: "Simulations no physical campus can afford: negotiate with an AI board that remembers last week, run a virtual company on live market data, rehearse the hard conversation where failure is cheap.", pinned: ["Term-sheet negotiation, round 3", "Dining-manager objection simulator", "Founder defense rehearsal room"], next: "Negotiation ladder, Wednesday 4:00 PM PT", agent: "Simulation Director (runs scenarios, keeps score honestly)" },
   commons: { sub: "The hallway, rebuilt", body: "The social center of the campus. Serendipity is designed in: you cross paths here, overhear a critique, get pulled into a playtest. Presence is ambient, so the place feels inhabited, not archived.", pinned: ["Demo Friday lineup forming", "New crew introductions wall", "City chapter meetups: San Jose, Phoenix, Austin"], next: "Founder standup, daily 9:00 AM PT", agent: "Commons Host (introduces people who should meet)" },
   critique: { sub: "Witness", body: "Work goes on the wall before it is finished, on purpose. Crews pin builds for structured critique from peers, journeymen, and faculty. Critique is the social fabric of the place.", pinned: ["14 builds pinned this week", "Critique rubric: claim, evidence, next step", "Journeyman office hours at the wall"], next: "Critique Hour, today 12:00 PM PT", agent: "Wall Keeper (schedules critique, archives the notes)" },
   defense: { sub: "Judgment", body: "Gates and defenses happen here, chaired by faculty, in front of practitioner juries. This is where mastery is proved by work and defense, and where the record gets sealed.", pinned: ["Pivot Gate defenses, Week 6", "Jury roster: founders, operators, alumni", "Defense recordings enter the Proof Ledger"], next: "Public defense, Friday 3:00 PM PT", agent: "Defense Clerk (schedules juries, seals the record)" },
-  library: { sub: "The personal shelf", body: "Not a database login. A reading room where each student's shelf is curated by their tutor and their faculty: sources, exemplars, and the crew's shared references, one click from the studio floor.", pinned: ["Market data terminals", "Exemplar defenses from prior cohorts", "Citation and evidence help desk"], next: "Research clinic, Tuesday 2:00 PM PT", agent: "Shelf Curator (builds each student's reading shelf)" },
+  library: { sub: "The personal shelf", body: "USV's Learning Resource Center, rebuilt as a place: not a database login, but a reading room where each student's shelf is curated by their tutor and their faculty, one click from the studio floor.", pinned: ["Market data terminals", "Exemplar defenses from prior cohorts", "Citation and evidence help desk"], next: "Research clinic, Tuesday 2:00 PM PT", agent: "Shelf Curator (builds each student's reading shelf)" },
   gallery: { sub: "The audience is in the room", body: "Finished and in-progress work, public by default. Employers, alumni, and other cohorts walk this floor. Quality stops needing to be policed when the audience is real.", pinned: ["This term's public outcome record", "Employer walk-throughs every Friday", "Alumni picks of the week"], next: "Employer gallery walk, Friday 11:00 AM PT", agent: "Gallery Guide (routes employer interest to crews)" },
 };
 
@@ -85,6 +85,34 @@ ZONES.forEach((z) => {
   d.addEventListener("click", () => selectRoom(z.id));
   space.appendChild(d); zoneEls[z.id] = d;
 });
+
+/* ---------- Room furniture (the campus, furnished) ---------- */
+const deskSVG = `<svg width="72" height="40" viewBox="0 0 72 40"><rect x="2" y="20" width="68" height="7" rx="2" fill="#8a6844"/><rect x="14" y="4" width="19" height="14" rx="2" fill="#33475c"/><rect x="16.5" y="6.5" width="14" height="9" fill="#9fd3e8"/><rect x="40" y="4" width="19" height="14" rx="2" fill="#33475c"/><rect x="42.5" y="6.5" width="14" height="9" fill="#ffd9a8"/><rect x="6" y="27" width="5" height="11" fill="#6d5133"/><rect x="61" y="27" width="5" height="11" fill="#6d5133"/></svg>`;
+const couchSVG = `<svg width="74" height="38" viewBox="0 0 74 38"><rect x="4" y="12" width="66" height="18" rx="7" fill="#1f8a8a"/><rect x="4" y="6" width="66" height="14" rx="7" fill="#26a3a3"/><rect x="0" y="16" width="10" height="14" rx="5" fill="#177373"/><rect x="64" y="16" width="10" height="14" rx="5" fill="#177373"/></svg>`;
+const palmSVG = `<svg width="40" height="52" viewBox="0 0 40 52"><path d="M20 50 Q17 30 21 16" stroke="#7a5c2e" stroke-width="3.4" fill="none" stroke-linecap="round"/><g stroke="#3e7d3a" stroke-width="3" fill="none" stroke-linecap="round"><path d="M21 16 Q10 6 3 10"/><path d="M21 16 Q21 4 29 2"/><path d="M21 16 Q31 6 37 11"/><path d="M21 16 Q13 12 8 17"/></g><rect x="11" y="48" width="18" height="5" rx="2" fill="#b5651d"/></svg>`;
+const cardsSVG = `<svg width="76" height="44" viewBox="0 0 76 44"><rect x="4" y="6" width="17" height="22" rx="2" fill="#fff" stroke="#d9b23a" stroke-width="1.6" transform="rotate(-4 12 17)"/><rect x="29" y="4" width="17" height="22" rx="2" fill="#fff" stroke="#F26522" stroke-width="1.6" transform="rotate(3 37 15)"/><rect x="54" y="7" width="17" height="22" rx="2" fill="#fff" stroke="#1f8a8a" stroke-width="1.6" transform="rotate(-2 62 18)"/><rect x="17" y="30" width="17" height="12" rx="2" fill="#fdf0e6" stroke="#c9cfd8"/><rect x="42" y="30" width="17" height="12" rx="2" fill="#eef6f6" stroke="#c9cfd8"/></svg>`;
+const tableSVG = `<svg width="86" height="42" viewBox="0 0 86 42"><rect x="10" y="14" width="66" height="14" rx="4" fill="#0F2040"/><g fill="#5b7fb4"><rect x="14" y="2" width="12" height="9" rx="3"/><rect x="37" y="2" width="12" height="9" rx="3"/><rect x="60" y="2" width="12" height="9" rx="3"/><rect x="14" y="31" width="12" height="9" rx="3"/><rect x="37" y="31" width="12" height="9" rx="3"/><rect x="60" y="31" width="12" height="9" rx="3"/></g></svg>`;
+const shelfSVG = `<svg width="70" height="44" viewBox="0 0 70 44"><rect x="3" y="3" width="64" height="38" rx="2" fill="#8a6844"/><g><rect x="8" y="8" width="5" height="12" fill="#c2432e"/><rect x="14" y="8" width="5" height="12" fill="#e3a008"/><rect x="20" y="8" width="5" height="12" fill="#1f8a8a"/><rect x="28" y="8" width="5" height="12" fill="#5b7fb4"/><rect x="36" y="8" width="5" height="12" fill="#F26522"/><rect x="44" y="8" width="5" height="12" fill="#7a4fa3"/><rect x="52" y="8" width="5" height="12" fill="#1d9e62"/><rect x="8" y="25" width="5" height="12" fill="#5b7fb4"/><rect x="16" y="25" width="5" height="12" fill="#c2432e"/><rect x="24" y="25" width="5" height="12" fill="#1f8a8a"/><rect x="34" y="25" width="5" height="12" fill="#e3a008"/><rect x="44" y="25" width="5" height="12" fill="#F26522"/><rect x="52" y="25" width="5" height="12" fill="#33475c"/></g></svg>`;
+const framesSVG = `<svg width="78" height="42" viewBox="0 0 78 42"><rect x="3" y="5" width="24" height="30" fill="#fff" stroke="#e3a008" stroke-width="2.4"/><rect x="8" y="10" width="14" height="12" fill="#9fd3e8"/><rect x="30" y="9" width="19" height="24" fill="#fff" stroke="#0F2040" stroke-width="2.4"/><rect x="34" y="13" width="11" height="10" fill="#ffd9a8"/><rect x="53" y="5" width="22" height="30" fill="#fff" stroke="#c2432e" stroke-width="2.4"/><rect x="57" y="10" width="14" height="12" fill="#bfe3cf"/></svg>`;
+const consoleSVG = `<svg width="76" height="40" viewBox="0 0 76 40"><rect x="3" y="12" width="70" height="22" rx="4" fill="#33475c"/><g fill="#9fd3e8"><circle cx="14" cy="23" r="3.4"/><circle cx="27" cy="23" r="3.4" fill="#ffd9a8"/><circle cx="40" cy="23" r="3.4" fill="#F26522"/><circle cx="53" cy="23" r="3.4" fill="#1d9e62"/><circle cx="66" cy="23" r="3.4"/></g><rect x="10" y="4" width="24" height="7" rx="2" fill="#0F2040"/><rect x="42" y="4" width="24" height="7" rx="2" fill="#0F2040"/></svg>`;
+const FURN = {
+  studioA: [[deskSVG, 6, 56], [deskSVG, 58, 62], [palmSVG, 84, 8]],
+  studioB: [[deskSVG, 10, 58], [consoleSVG, 56, 14], [palmSVG, 86, 60]],
+  simlab: [[consoleSVG, 12, 40], [consoleSVG, 58, 40]],
+  commons: [[couchSVG, 8, 60], [couchSVG, 62, 62], [palmSVG, 44, 6]],
+  critique: [[cardsSVG, 10, 16], [cardsSVG, 56, 60], [palmSVG, 86, 10]],
+  defense: [[tableSVG, 16, 36], [palmSVG, 88, 8]],
+  library: [[shelfSVG, 8, 34], [shelfSVG, 54, 34]],
+  gallery: [[framesSVG, 10, 30], [framesSVG, 52, 56]],
+};
+ZONES.forEach((z) => {
+  (FURN[z.id] || []).forEach(([svg, fx, fy]) => {
+    const f = document.createElement("div");
+    f.className = "furn"; f.style.left = fx + "%"; f.style.top = fy + "%";
+    f.innerHTML = svg; zoneEls[z.id].appendChild(f);
+  });
+});
+
 function zoneOf(x, y) {
   for (const z of ZONES) if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) return z.id;
   return "commons";
@@ -140,6 +168,7 @@ function tick(now) {
       p.y += (dy / dist) * Math.min(sp, dist);
     }
     p.el.style.left = p.x + "%"; p.el.style.top = p.y + "%";
+    p.el.classList.toggle("walking", dist >= 0.4);
     if (p.mic && Math.random() < 0.02) p.el.querySelector(".mic").classList.toggle("speaking");
   });
   requestAnimationFrame(tick);

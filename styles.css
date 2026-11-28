@@ -171,3 +171,33 @@ footer{max-width:1180px;margin:0 auto;padding:6px 22px 34px;color:var(--muted);f
 .modal p{color:var(--muted);line-height:1.6;font-size:14.5px}
 .modal-line{color:var(--navy);font-weight:600}
 @media (prefers-reduced-motion: reduce){.dot{animation:none}}
+
+/* ---- California campus graphics pass ---- */
+.campus-banner{margin-top:16px;border-radius:16px;overflow:hidden;border:1.5px solid var(--line);box-shadow:0 6px 22px rgba(15,32,64,.10)}
+.campus-banner svg{display:block;width:100%;height:auto}
+.space2d{
+  background:
+    repeating-linear-gradient(0deg, rgba(15,32,64,.045) 0 1px, transparent 1px 52px),
+    repeating-linear-gradient(90deg, rgba(15,32,64,.045) 0 1px, transparent 1px 52px),
+    linear-gradient(160deg,#f8ecd9 0%,#f1efe4 42%,#e6efe8 78%,#e2eee9 100%);
+  border:2px solid #c9cfd8;
+  box-shadow:inset 0 0 0 6px rgba(255,255,255,.45), inset 0 14px 34px rgba(194,160,94,.14);
+}
+.zone{border:1.5px solid rgba(15,32,64,.22);border-radius:14px;box-shadow:inset 0 2px 10px rgba(255,255,255,.5)}
+.zone[data-zone="studioA"]{background:rgba(242,101,34,.10)}
+.zone[data-zone="studioB"]{background:rgba(91,127,180,.12)}
+.zone[data-zone="simlab"]{background:rgba(122,79,163,.10)}
+.zone[data-zone="commons"]{background:rgba(29,158,98,.10)}
+.zone[data-zone="critique"]{background:rgba(227,160,8,.13)}
+.zone[data-zone="defense"]{background:rgba(15,32,64,.10)}
+.zone[data-zone="library"]{background:rgba(31,138,138,.12)}
+.zone[data-zone="gallery"]{background:rgba(194,67,46,.09)}
+.zone:hover{filter:brightness(1.04)}
+.zone.selected{border-color:var(--orange);box-shadow:0 0 0 3px rgba(242,101,34,.25), inset 0 2px 10px rgba(255,255,255,.5)}
+.zone-label{background:var(--navy);color:#fff;padding:3px 8px;border-radius:6px;opacity:.92;font-size:10px;box-shadow:0 2px 6px rgba(15,32,64,.25)}
+.furn{position:absolute;pointer-events:none;opacity:.95;z-index:1}
+.person{isolation:isolate}
+.person::after{content:"";position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:36px;height:8px;border-radius:50%;background:rgba(15,32,64,.20);z-index:-1}
+.person.walking .avatar-body{animation:bob .44s ease-in-out infinite alternate}
+@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-2.6px)}}
+@media (prefers-reduced-motion: reduce){.person.walking .avatar-body{animation:none}}
