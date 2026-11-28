@@ -380,6 +380,38 @@
   </div>
 </div>
 
+<div id="toasts" aria-live="polite"></div>
+<div id="tourCard" hidden>
+  <div class="tour-step" id="tourStep">Step 1 of 10</div>
+  <div class="tour-title" id="tourTitle"></div>
+  <p class="tour-text" id="tourText"></p>
+  <div class="tour-btns"><button class="btn small" id="tourBack" type="button">Back</button><button class="btn small primary" id="tourNext" type="button">Next</button><button class="btn small ghost" id="tourEnd" type="button">End tour</button></div>
+</div>
+<div id="immersive" hidden>
+  <div id="immWorldWrap"><div id="immWorld"></div></div>
+  <div id="imm3d" hidden></div>
+  <div id="immHud">
+    <div class="imm-hud-left"><b>The Studio World</b><span id="immRoomLabel">The Commons</span></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn small" id="immViewBtn" type="button">Overview camera</button>
+      <button class="btn small" id="immModeBtn" type="button">2D map</button>
+      <button class="btn small primary" id="immExit" type="button">Exit campus</button>
+    </div>
+  </div>
+  <div id="immCard" hidden>
+    <div class="imm-card-title" id="immCardTitle"></div>
+    <p class="imm-card-body" id="immCardBody"></p>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn small primary" id="immCardEnter" type="button" style="display:none">Step inside</button>
+      <button class="btn small" id="immCardClose" type="button">Keep walking</button>
+    </div>
+  </div>
+  <div id="immSheet" hidden>
+    <div class="imm-sheet-head"><b id="immSheetTitle"></b><button class="btn small" id="immSheetBack" type="button">Back to the floor</button></div>
+    <div id="immSheetBody"></div>
+  </div>
+  <div id="immHint">Click to walk &nbsp;·&nbsp; Drag to look around &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Arrow keys work too &nbsp;·&nbsp; Glowing doors lead inside</div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
@@ -424,37 +456,5 @@ window.addEventListener("load", function () {
   }, 900);
 });
 </script>
-<div id="toasts" aria-live="polite"></div>
-<div id="tourCard" hidden>
-  <div class="tour-step" id="tourStep">Step 1 of 10</div>
-  <div class="tour-title" id="tourTitle"></div>
-  <p class="tour-text" id="tourText"></p>
-  <div class="tour-btns"><button class="btn small" id="tourBack" type="button">Back</button><button class="btn small primary" id="tourNext" type="button">Next</button><button class="btn small ghost" id="tourEnd" type="button">End tour</button></div>
-</div>
-<div id="immersive" hidden>
-  <div id="immWorldWrap"><div id="immWorld"></div></div>
-  <div id="imm3d" hidden></div>
-  <div id="immHud">
-    <div class="imm-hud-left"><b>The Studio World</b><span id="immRoomLabel">The Commons</span></div>
-    <div style="display:flex;gap:8px">
-      <button class="btn small" id="immViewBtn" type="button">Overview camera</button>
-      <button class="btn small" id="immModeBtn" type="button">2D map</button>
-      <button class="btn small primary" id="immExit" type="button">Exit campus</button>
-    </div>
-  </div>
-  <div id="immCard" hidden>
-    <div class="imm-card-title" id="immCardTitle"></div>
-    <p class="imm-card-body" id="immCardBody"></p>
-    <div style="display:flex;gap:8px;margin-top:10px">
-      <button class="btn small primary" id="immCardEnter" type="button" style="display:none">Step inside</button>
-      <button class="btn small" id="immCardClose" type="button">Keep walking</button>
-    </div>
-  </div>
-  <div id="immSheet" hidden>
-    <div class="imm-sheet-head"><b id="immSheetTitle"></b><button class="btn small" id="immSheetBack" type="button">Back to the floor</button></div>
-    <div id="immSheetBody"></div>
-  </div>
-  <div id="immHint">Click to walk &nbsp;·&nbsp; Drag to look around &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Arrow keys work too &nbsp;·&nbsp; Glowing doors lead inside</div>
-</div>
 </body>
 </html>
