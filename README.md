@@ -14,7 +14,11 @@ Not a message board and not an LMS. A persistent 2D campus where:
 
 ## Run it
 
-Open `index.html` in any browser. No build step, no dependencies: three files (`index.html`, `styles.css`, `app.js`). All activity is simulated in the browser except your own camera. No real student data.
+Open `index.html` in any browser, or visit the live deployment. No build step: three files (`index.html`, `styles.css`, `app.js`) plus the Supabase JS client from CDN.
+
+## Accounts
+
+Registration and login are real, backed by a Supabase project (`usv-studio-world`, West US). Users register with a name, email, and password; the name rides above their avatar, sessions persist on the device, and password reset works by email. Email confirmation is currently OFF in the prototype so registering logs you straight in. Simulated classmates populate the floor; real users may be the only real people present, which is expected at this stage. All other activity is simulated in the browser except your own camera. No real student data.
 
 ## Context
 

@@ -390,3 +390,115 @@ $("principles").innerHTML = [
 $("humanBtn").addEventListener("click", () => { $("humanModal").hidden = false; });
 $("humanClose").addEventListener("click", () => { $("humanModal").hidden = true; });
 $("humanModal").addEventListener("click", (e) => { if (e.target === $("humanModal")) $("humanModal").hidden = true; });
+
+/* ---------- Dragons + light cycle (design level-up) ---------- */
+const crestSVG = (w) => `<svg width="${w}" viewBox="0 0 96 104"><path d="M48 4 L88 16 V52 C88 78 70 94 48 100 C26 94 8 78 8 52 V16 Z" fill="#0F2040" stroke="#F26522" stroke-width="3"/><path d="M30 68 Q25 45 43 34 L39 23 L52 30 Q67 25 71 38 L62 40 Q71 52 60 63 Q47 75 34 71 Z" fill="#F26522"/><circle cx="57" cy="38" r="2.4" fill="#fff"/><path d="M63 57 q9 6 3 15 q-9 -2 -9 -11 Z" fill="#ffb347"/><text x="48" y="90" text-anchor="middle" font-family="Avenir Next, Segoe UI, sans-serif" font-size="11" font-weight="800" letter-spacing="2" fill="#ffffff">USV</text></svg>`;
+const pennantSVG = `<svg width="128" height="26" viewBox="0 0 128 26"><path d="M2 3 Q64 13 126 3" stroke="#0F2040" stroke-width="1.8" fill="none"/><path d="M10 5 L28 8 L19 23 Z" fill="#F26522"/><path d="M36 8 L54 10 L45 24 Z" fill="#0F2040"/><path d="M62 10 L80 10 L71 24 Z" fill="#e3a008"/><path d="M88 9 L106 7 L97 22 Z" fill="#1f8a8a"/><path d="M112 6 L124 4 L118 17 Z" fill="#F26522"/></svg>`;
+const EXTRA_FURN = {
+  commons: [[crestSVG(150), 34, 30, "medallion"], [pennantSVG, 30, 1, ""]],
+  gallery: [[crestSVG(52), 76, 5, "plaque"]],
+  studioA: [[pennantSVG, 30, 1, ""]],
+  studioB: [[pennantSVG, 30, 1, ""]],
+};
+Object.entries(EXTRA_FURN).forEach(([zid, items]) => {
+  items.forEach(([svg, fx, fy, cls]) => {
+    const f = document.createElement("div");
+    f.className = "furn " + cls; f.style.left = fx + "%"; f.style.top = fy + "%";
+    f.innerHTML = svg; zoneEls[zid].appendChild(f);
+  });
+});
+const PHASES = ["morning", "midday", "golden", "evening"];
+const PHASE_LABEL = { morning: "Morning", midday: "Midday", golden: "Golden Hour", evening: "Evening" };
+let lightMode = "auto", lightIdx = 1;
+function applyLight(p) {
+  $("campusPanel").dataset.light = p;
+  document.querySelectorAll("#lightControls button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.phase === p || (lightMode === "auto" && b.dataset.phase === "auto"));
+  });
+}
+document.querySelectorAll("#lightControls button").forEach((b) => b.addEventListener("click", () => {
+  if (b.dataset.phase === "auto") {
+    lightMode = "auto"; applyLight(PHASES[lightIdx]);
+    $("lightNote").textContent = "Auto runs a full California day on a demo cycle. The campus works at every hour, so the light does too.";
+  } else {
+    lightMode = "manual"; applyLight(b.dataset.phase);
+    $("lightNote").textContent = "Holding on " + PHASE_LABEL[b.dataset.phase] + ". Tap Auto to let the day run again.";
+  }
+}));
+applyLight("midday");
+setInterval(() => { if (lightMode === "auto") { lightIdx = (lightIdx + 1) % PHASES.length; applyLight(PHASES[lightIdx]); } }, 45000);
+
+/* ---------- Accounts (Supabase Auth) ---------- */
+const SUPABASE_URL = "https://ftlcfpxdfiiiivmhbdth.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ0bGNmcHhkZmlpaWl2bWhiZHRoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4ODU5MjUsImV4cCI6MjExMTQ2MTkyNX0.E9CCI296OZdFc3Xld8QhCOoUS4prTrQYKSx5OjgOsv8";
+let sb = null;
+try { if (window.supabase && SUPABASE_URL.indexOf("__") !== 0) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) { sb = null; }
+const gate = $("authGate");
+let authMode = "register";
+function setAuthMode(m) {
+  authMode = m;
+  $("tabRegister").classList.toggle("selected", m === "register");
+  $("tabLogin").classList.toggle("selected", m === "login");
+  $("nameField").style.display = m === "register" ? "block" : "none";
+  $("authSubmit").textContent = m === "register" ? "Create my account" : "Log in and walk in";
+  $("authError").textContent = "";
+  $("authPassword").setAttribute("autocomplete", m === "register" ? "new-password" : "current-password");
+}
+$("tabRegister").addEventListener("click", () => setAuthMode("register"));
+$("tabLogin").addEventListener("click", () => setAuthMode("login"));
+function applySession(session) {
+  if (!session) { gate.hidden = false; $("sessionBox").hidden = true; return; }
+  const u = session.user;
+  const name = (u.user_metadata && u.user_metadata.display_name) || (u.email || "Student").split("@")[0];
+  you.name = name;
+  you.el.querySelector(".pname").textContent = name;
+  $("sessionName").textContent = name;
+  $("sessionBox").hidden = false;
+  gate.hidden = true;
+  logEvent(name, "walked into the campus");
+}
+if (sb) {
+  sb.auth.getSession().then(({ data }) => applySession(data.session));
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === "PASSWORD_RECOVERY") {
+      gate.hidden = false; $("authForm").style.display = "none"; $("recoveryForm").style.display = "block";
+    } else applySession(session);
+  });
+} else {
+  $("authError").textContent = "Accounts are being set up right now. Please check back in a few minutes.";
+}
+$("authForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!sb) return;
+  const email = $("authEmail").value.trim(), password = $("authPassword").value;
+  $("authError").textContent = "";
+  $("authSubmit").disabled = true;
+  try {
+    if (authMode === "register") {
+      const name = $("authName").value.trim();
+      if (!name) throw new Error("Add your name so classmates can see who you are.");
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name: name } } });
+      if (error) throw error;
+      if (!data.session) { $("authError").textContent = "Account created. Check your email to confirm it, then log in."; setAuthMode("login"); }
+    } else {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    }
+  } catch (err) { $("authError").textContent = err.message || "Something went wrong. Try again."; }
+  $("authSubmit").disabled = false;
+});
+$("forgotBtn").addEventListener("click", async () => {
+  if (!sb) return;
+  const email = $("authEmail").value.trim();
+  if (!email) { $("authError").textContent = "Type your email above first, then tap Forgot password."; return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+  $("authError").textContent = error ? error.message : "Password reset email sent. Follow its link to set a new password.";
+});
+$("recoveryForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { error } = await sb.auth.updateUser({ password: $("newPassword").value });
+  if (error) { $("authError").textContent = error.message; return; }
+  $("recoveryForm").style.display = "none"; $("authForm").style.display = "block";
+  const { data } = await sb.auth.getSession(); applySession(data.session);
+});
+$("signOutBtn").addEventListener("click", async () => { if (sb) await sb.auth.signOut(); applySession(null); });
