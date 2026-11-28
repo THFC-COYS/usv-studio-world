@@ -1872,3 +1872,11 @@ document.addEventListener("click", async (e) => {
     if (!upd.error) { showToast("Answer posted in your office."); if (TWIN_INBOX_OFFICE) renderOfficeDB(TWIN_INBOX_OFFICE, null); }
   }
 });
+
+/* ---------- Modal close hardening ---------- */
+document.addEventListener("click", (e) => {
+  if (e.target && (e.target.id === "humanClose" || e.target.id === "humanX")) { const m = $("humanModal"); if (m) m.hidden = true; }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { const m = $("humanModal"); if (m) m.hidden = true; if (typeof endTour === "function" && tourIdx >= 0) endTour(); }
+});

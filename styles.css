@@ -485,3 +485,9 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .seat.taken{background:#eef3fa}
 .screen-form{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .screen-form input{flex:1;min-width:180px;border:1.5px solid #2b3f5f;background:#101f38;color:#e8eef7;border-radius:10px;padding:9px 11px;font:inherit;font-size:13.5px}
+
+/* ---- Hidden must always win (modal could not close) ---- */
+[hidden]{display:none!important}
+.modal{position:relative}
+.modal-x{position:absolute;top:10px;right:12px;width:32px;height:32px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:800;color:var(--navy);cursor:pointer;line-height:1}
+.modal-x:hover{border-color:var(--orange);color:#b34a12}
