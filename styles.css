@@ -517,3 +517,8 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .imm-sheet-head b{color:var(--navy);font-size:17px}
 #immSheetBody .panel{box-shadow:none;margin:0}
 #immHint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);color:#d7e5f5;font-size:12.5px;background:rgba(11,21,38,.72);padding:7px 15px;border-radius:999px;z-index:5;white-space:nowrap}
+
+/* ---- 3D campus ---- */
+#imm3d{position:absolute;inset:0;z-index:1}
+#imm3d canvas{display:block}
+#immWorldWrap{z-index:1}

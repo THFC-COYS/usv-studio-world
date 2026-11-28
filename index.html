@@ -381,6 +381,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="app.js"></script>
 <div id="toasts" aria-live="polite"></div>
 <div id="tourCard" hidden>
@@ -391,9 +392,14 @@
 </div>
 <div id="immersive" hidden>
   <div id="immWorldWrap"><div id="immWorld"></div></div>
+  <div id="imm3d" hidden></div>
   <div id="immHud">
     <div class="imm-hud-left"><b>The Studio World</b><span id="immRoomLabel">The Commons</span></div>
-    <button class="btn small primary" id="immExit" type="button">Exit campus</button>
+    <div style="display:flex;gap:8px">
+      <button class="btn small" id="immViewBtn" type="button">Overview camera</button>
+      <button class="btn small" id="immModeBtn" type="button">2D map</button>
+      <button class="btn small primary" id="immExit" type="button">Exit campus</button>
+    </div>
   </div>
   <div id="immCard" hidden>
     <div class="imm-card-title" id="immCardTitle"></div>
