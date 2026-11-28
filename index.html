@@ -29,6 +29,7 @@
       </label>
       <label>Email<input type="email" id="authEmail" required autocomplete="email" placeholder="you@example.edu"></label>
       <label>Password<input type="password" id="authPassword" required autocomplete="new-password" placeholder="At least 6 characters"></label>
+      <button class="auth-link" id="pwToggle" type="button" style="margin:0 0 4px">Show password</button>
       <div class="auth-error" id="authError"></div>
       <button class="btn auth-submit" id="authSubmit" type="submit">Create my account</button>
     </form>
@@ -291,6 +292,7 @@
 </main>
 
 <footer>
+  <p><span class="sys-status"><span class="sys-dot" id="sysDot"></span><span id="sysText">Campus systems: connecting...</span></span></p>
   <p>The Studio World is a coded design prototype for the University of Silicon Valley, the Phase 3 learning layer of Operation Dragonfire. Activity is simulated in the browser. No real student data. Faculty remain instructors of record; presence and live interaction satisfy the federal regular and substantive interaction standard by design.</p>
 </footer>
 
@@ -305,5 +307,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="app.js"></script>
+<div id="toasts" aria-live="polite"></div>
 </body>
 </html>

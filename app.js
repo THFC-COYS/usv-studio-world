@@ -228,32 +228,42 @@ $("micBtn").addEventListener("click", () => {
   logEvent("You", you.mic ? "turned your mic on" : "muted your mic");
 });
 $("camBtn").addEventListener("click", async () => {
-  you.cam = !you.cam;
-  $("camBtn").textContent = "Camera: " + (you.cam ? "On" : "Off");
-  $("camBtn").classList.toggle("on", you.cam);
-  $("camBtn").setAttribute("aria-pressed", String(you.cam));
-  const old = you.el.querySelector(".video-bubble"); if (old) old.remove();
-  if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
-  if (you.cam) {
-    const bubble = document.createElement("div");
-    bubble.className = "video-bubble";
-    try {
-      camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      const v = document.createElement("video");
-      v.autoplay = true; v.muted = true; v.playsInline = true; v.srcObject = camStream;
-      bubble.appendChild(v);
-      $("controlNote").textContent = "That is your real webcam, shown above your avatar exactly as classmates would see it.";
-    } catch (e) {
-      bubble.innerHTML = `<div class="cam-sim">YOU</div>`;
-      $("controlNote").textContent = "Camera permission was not available in this window, so your avatar carries a simulated camera tile. On your own signed-in device, this bubble is your live webcam feed.";
-    }
-    you.el.appendChild(bubble);
-    logEvent("You", "turned your camera on");
-  } else {
-    $("controlNote").textContent = "Your mic and camera state show above your avatar, like everyone else's.";
+  const btn = $("camBtn");
+  const setBtn = (on) => { btn.textContent = "Camera: " + (on ? "On" : "Off"); btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", String(on)); };
+  if (camStream) {
+    camStream.getTracks().forEach((t) => t.stop()); camStream = null;
+    const old = you.el.querySelector(".video-bubble"); if (old) old.remove();
+    you.cam = false; setBtn(false); refreshBadges(you);
+    $("controlNote").textContent = "Camera off. Your mic and camera state show above your avatar, like everyone else's.";
     logEvent("You", "turned your camera off");
+    return;
   }
-  refreshBadges(you);
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $("controlNote").textContent = "This browser window cannot share a camera (in-app browsers often block it). Open this site in Safari or Chrome on your device, sign in, and tap Camera again.";
+    showToast("Camera is blocked in this browser window. Open the site in Safari or Chrome to use it.");
+    return;
+  }
+  btn.textContent = "Camera: starting"; btn.disabled = true;
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+    const old = you.el.querySelector(".video-bubble"); if (old) old.remove();
+    const bubble = document.createElement("div"); bubble.className = "video-bubble";
+    const v = document.createElement("video");
+    v.autoplay = true; v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.srcObject = camStream;
+    bubble.appendChild(v); you.el.appendChild(bubble);
+    try { await v.play(); } catch (e) {}
+    you.cam = true; setBtn(true); refreshBadges(you);
+    $("controlNote").textContent = "That is your live camera above your avatar, mirrored the way you are used to seeing yourself. Classmates see your camera-on badge now; shared video feeds arrive with the streaming layer.";
+    logEvent("You", "turned your camera on");
+    showToast("Camera on. Your face is above your avatar.");
+  } catch (e) {
+    if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
+    you.cam = false; setBtn(false); refreshBadges(you);
+    const denied = e && (e.name === "NotAllowedError" || e.name === "SecurityError");
+    $("controlNote").textContent = denied ? "Camera permission was denied. Allow camera access for this site in your browser settings, then tap Camera again." : "The camera could not start in this window. Try Safari or Chrome on your device, and make sure no other app is using the camera.";
+    showToast(denied ? "Camera permission was denied. Allow it in your browser settings, then tap Camera again." : "The camera could not start here. Try Safari or Chrome on your device.");
+  }
+  btn.disabled = false;
 });
 
 /* ---------- Activity feed + presence ---------- */
@@ -921,11 +931,18 @@ function startPresence() {
   presenceChannel = sb.channel("campus-floor-v1", { config: { presence: { key: currentSession.user.id } } });
   presenceChannel.on("presence", { event: "sync" }, renderRemote);
   presenceChannel.subscribe(async (status) => {
-    if (status === "SUBSCRIBED") await presenceChannel.track(myPresenceState());
+    if (status === "SUBSCRIBED") {
+      await presenceChannel.track(myPresenceState());
+      const d = $("sysDot"), t = $("sysText");
+      if (d) d.classList.add("live"); if (t) t.textContent = "Campus systems: live (accounts, presence, database connected)";
+    }
   });
   presenceTimer = setInterval(() => { if (presenceChannel && currentSession) presenceChannel.track(myPresenceState()); }, 2500);
 }
 function stopPresence() {
+  const d = $("sysDot"), t = $("sysText");
+  if (d) d.classList.remove("live"); if (t) t.textContent = "Campus systems: signed out";
+  if (typeof camStream !== "undefined" && camStream) { camStream.getTracks().forEach((tr) => tr.stop()); camStream = null; const ob = you.el.querySelector(".video-bubble"); if (ob) ob.remove(); you.cam = false; }
   if (presenceTimer) clearInterval(presenceTimer);
   if (presenceChannel && sb) sb.removeChannel(presenceChannel);
   presenceChannel = null;
@@ -970,6 +987,12 @@ async function renderOfficeDB(o, el) {
     <div class="shelf">${shelf.length ? shelf.map((r, i) => `<button class="shelf-item" data-shelf="${i}"><div class="si-type">${r.type}</div><div class="si-title">${r.title}</div></button>`).join("") : `<p style="font-size:13.5px;color:var(--muted)">The shelf is empty for now. In this room that is where the lecture notes, decks, and videos live, not buried in a module list.</p>`}</div>
     <div class="shelf-view" id="shelfView"></div>
     ${o.mine ? `<div class="add-resource"><input id="resTitle" placeholder="Add a resource: title"><select id="resType"><option>Notes</option><option>Slides</option><option>Video</option><option>Reading</option><option>Link</option></select><input type="file" id="resFile" style="flex:1;min-width:170px"><button class="btn" id="resAdd">Put it on my shelf</button></div><p style="font-size:12px;color:var(--muted);margin-top:6px">Files upload to your office storage and the shelf saves to the database, so every student who walks in sees the same shelf.</p>` : ""}
+    <div class="rd-label">Office board (your Trello, inside the office)</div>
+    <div class="board-cols" id="boardCols"><p style="font-size:13px;color:var(--muted)">Loading the board...</p></div>
+    ${o.mine ? `<form class="board-form" id="cardForm"><input id="cardTitle" placeholder="New card: title"><input id="cardBody" placeholder="Details (optional)"><select id="cardCol"><option value="plan">Plan</option><option value="doing">In progress</option><option value="shared">Shared with class</option></select><input type="file" id="cardFile"><button class="btn" type="submit">Add card</button></form>` : ""}
+    <div class="rd-label">Office notebook (your OneNote, inside the office)</div>
+    <div class="nb-wrap"><div class="nb-list" id="nbList"><p style="font-size:13px;color:var(--muted)">Loading the notebook...</p></div><div class="nb-view" id="nbView">Pick a page. Lecture notes, course thinking, and the things a syllabus cannot hold live here, in sections and pages, one door down from the hallway.</div></div>
+    ${o.mine ? `<form class="nb-form" id="nbForm"><input id="nbSection" placeholder="Section (e.g. Lecture Notes)"><input id="nbTitle" placeholder="Page title"><textarea id="nbBody" placeholder="Write the page..."></textarea><button class="btn" type="submit" id="nbSave">Save page</button><button class="btn ghost" type="button" id="nbDelete" style="display:none">Delete page</button></form>` : ""}
     <div class="rd-label">The digital twin</div>
     <div class="twin-box">
       <div class="twin-head"><div class="twin-face">${o.name.replace("Prof. ", "").replace("Dr. ", "").split(" ").map((w) => w[0]).join("").slice(0, 2)}</div>
@@ -1045,6 +1068,7 @@ async function renderOfficeDB(o, el) {
     logEvent("You", "requested a meeting with " + o.name);
     renderOfficeDB(o, el);
   });
+  wireOfficeBoardNotebook(o, el);
 }
 function renderOffice(o, el) { renderOfficeDB(o, el); }
 /* ---------- Crew Studios: database notes and faculty-gated assignment ---------- */
@@ -1111,3 +1135,145 @@ async function renderStudioRoomDB(r, el) {
 }
 function renderStudioRoom(r, el) { renderStudioRoomDB(r, el); }
 dbLoadStudios();
+
+/* ---------- Office board + notebook ---------- */
+const BOARD_COLS = [["plan", "Plan"], ["doing", "In progress"], ["shared", "Shared with class"]];
+const DEMO_BOARDS = {
+  "Prof. Greg Lucas": [
+    { column_key: "plan", title: "Demo Day jury invites, round two", body: "Practitioners first, academics second. The jury is the audience that makes the work real." },
+    { column_key: "doing", title: "Week 5 Operating Report feedback", body: "Celebrations first, one push per report. Board chairs read the evidence, not the adjectives." },
+    { column_key: "shared", title: "Week 4 sample Operating Report", body: "The deliberately basic one-pager. Also on the shelf.", file_name: "week4-sample.pdf" },
+  ],
+};
+const DEMO_NOTEBOOKS = {
+  "Prof. Greg Lucas": [
+    { section: "Lecture Notes", title: "Board Meeting, Week 4: the shipped thing", body: "Open with the link, not the story. If a stranger cannot touch it, it is not shipped yet. Then the honest map, then one decision. Twelve minutes of board time beats an hour of updates." },
+    { section: "Course Notes", title: "Late policy, in plain English", body: "Reports: 3 days at 10 percent per day, then closed. Sprints live in session. The final package does not move. Week 4 carried a one-time holiday exception, announced in class and in writing." },
+  ],
+};
+const boardCache = {}, nbCache = {};
+async function loadBoard(o) {
+  const key = o.ownerId || o.name;
+  if (boardCache[key]) return boardCache[key];
+  let cards = [];
+  if (sb && currentSession && o.ownerId) {
+    const { data } = await sb.from("board_cards").select("*").eq("office_owner", o.ownerId).order("created_at");
+    if (data) cards = data;
+  }
+  if (!cards.length && DEMO_BOARDS[o.name]) cards = DEMO_BOARDS[o.name].slice();
+  boardCache[key] = cards;
+  return cards;
+}
+async function loadNotebook(o) {
+  const key = o.ownerId || o.name;
+  if (nbCache[key]) return nbCache[key];
+  let pages = [];
+  if (sb && currentSession && o.ownerId) {
+    const { data } = await sb.from("notebook_pages").select("*").eq("office_owner", o.ownerId).order("created_at");
+    if (data) pages = data;
+  }
+  if (!pages.length && DEMO_NOTEBOOKS[o.name]) pages = DEMO_NOTEBOOKS[o.name].slice();
+  nbCache[key] = pages;
+  return pages;
+}
+async function wireOfficeBoardNotebook(o, el) {
+  const colsEl = $("boardCols"); if (!colsEl) return;
+  const cards = await loadBoard(o);
+  colsEl.innerHTML = BOARD_COLS.map(([key, label]) => `<div class="bcol"><h5>${label}</h5>${cards.filter((c) => c.column_key === key).map((c) => `<div class="bcard"><div class="bc-title">${c.title}</div>${c.body ? `<div class="bc-body">${c.body}</div>` : ""}${c.file_url ? `<a class="bc-file" href="${c.file_url}" target="_blank" rel="noopener">Open attachment</a>` : (c.file_name ? `<span class="bc-file">${c.file_name}</span>` : "")}${o.mine && c.id ? `<div class="bc-actions"><button class="mini-btn" data-move="-1" data-card="${c.id}">Move back</button><button class="mini-btn" data-move="1" data-card="${c.id}">Move up</button><button class="mini-btn" data-delcard="${c.id}">Delete</button></div>` : ""}</div>`).join("") || `<p style="font-size:12.5px;color:var(--muted);margin-top:6px">No cards here yet.</p>`}</div>`).join("");
+  colsEl.querySelectorAll("[data-move]").forEach((b) => b.addEventListener("click", async () => {
+    const card = cards.find((c) => c.id === b.dataset.card); if (!card) return;
+    const idx = BOARD_COLS.findIndex(([k]) => k === card.column_key);
+    const next = BOARD_COLS[Math.min(2, Math.max(0, idx + (+b.dataset.move)))][0];
+    if (next === card.column_key) return;
+    await sb.from("board_cards").update({ column_key: next }).eq("id", card.id);
+    delete boardCache[o.ownerId || o.name];
+    renderOfficeDB(o, el);
+  }));
+  colsEl.querySelectorAll("[data-delcard]").forEach((b) => b.addEventListener("click", async () => {
+    await sb.from("board_cards").delete().eq("id", b.dataset.delcard);
+    delete boardCache[o.ownerId || o.name];
+    renderOfficeDB(o, el);
+  }));
+  const cardForm = $("cardForm");
+  if (cardForm) cardForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const title = $("cardTitle").value.trim(); if (!title || !sb || !currentSession) return;
+    let fileUrl = null, fileName = null;
+    const file = $("cardFile").files[0];
+    if (file) {
+      fileName = file.name;
+      const path = currentSession.user.id + "/board/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const up = await sb.storage.from("shelf-files").upload(path, file);
+      if (!up.error) fileUrl = sb.storage.from("shelf-files").getPublicUrl(path).data.publicUrl;
+    }
+    await sb.from("board_cards").insert({ office_owner: currentSession.user.id, column_key: $("cardCol").value, title, body: $("cardBody").value.trim(), file_url: fileUrl, file_name: fileName });
+    delete boardCache[o.ownerId || o.name];
+    logEvent("You", "added a card to your office board");
+    renderOfficeDB(o, el);
+  });
+  const pages = await loadNotebook(o);
+  const nbList = $("nbList"), nbView = $("nbView");
+  const sections = [...new Set(pages.map((p) => p.section))];
+  nbList.innerHTML = pages.length ? sections.map((s) => `<div class="nb-sec">${s}</div>${pages.filter((p) => p.section === s).map((p) => `<button class="nb-page" data-page="${pages.indexOf(p)}">${p.title}</button>`).join("")}`).join("") : `<p style="font-size:13px;color:var(--muted)">No pages yet.${o.mine ? " Write the first one below." : ""}</p>`;
+  let editingId = null;
+  nbList.querySelectorAll("[data-page]").forEach((b) => b.addEventListener("click", () => {
+    nbList.querySelectorAll(".nb-page").forEach((x) => x.classList.remove("selected"));
+    b.classList.add("selected");
+    const p = pages[+b.dataset.page];
+    nbView.innerHTML = `<h4>${p.title}</h4>${p.body || ""}`;
+    if (o.mine && p.id && $("nbForm")) {
+      editingId = p.id;
+      $("nbSection").value = p.section; $("nbTitle").value = p.title; $("nbBody").value = p.body || "";
+      $("nbSave").textContent = "Update page"; $("nbDelete").style.display = "inline-block";
+    }
+  }));
+  const nbForm = $("nbForm");
+  if (nbForm) {
+    nbForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!sb || !currentSession) return;
+      const row = { office_owner: currentSession.user.id, section: $("nbSection").value.trim() || "Notes", title: $("nbTitle").value.trim() || "Untitled page", body: $("nbBody").value };
+      if (editingId) await sb.from("notebook_pages").update(row).eq("id", editingId);
+      else await sb.from("notebook_pages").insert(row);
+      delete nbCache[o.ownerId || o.name];
+      logEvent("You", "wrote in your office notebook");
+      renderOfficeDB(o, el);
+    });
+    $("nbDelete").addEventListener("click", async () => {
+      if (!editingId) return;
+      await sb.from("notebook_pages").delete().eq("id", editingId);
+      delete nbCache[o.ownerId || o.name];
+      renderOfficeDB(o, el);
+    });
+  }
+}
+
+/* ---------- Toasts + event hooks (UX layer) ---------- */
+function showToast(msg) {
+  const wrap = $("toasts"); if (!wrap) return;
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  wrap.appendChild(t);
+  setTimeout(() => { t.style.opacity = "0"; t.style.transition = "opacity .4s ease"; setTimeout(() => t.remove(), 420); }, 4400);
+  while (wrap.children.length > 3) wrap.firstChild.remove();
+}
+function logEvent(who, what) {
+  const li = document.createElement("li");
+  const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  li.innerHTML = `<span class="t">${t}</span><b>${who}</b> ${what}`;
+  feed.prepend(li);
+  while (feed.children.length > 6) feed.lastChild.remove();
+  if (what === "walked into the campus" && who === you.name && !sessionStorage.getItem("sw-welcomed")) {
+    sessionStorage.setItem("sw-welcomed", "1");
+    showToast("Welcome in, " + who + ". You are on the floor. Tap Camera in the You bar to put your face above your avatar.");
+  }
+  if (/walked in \(real/.test(what)) showToast(who + " just walked in. Real people show a REAL badge.");
+  if (who === "You" && /requested a meeting/.test(what)) showToast("Meeting request saved to the office inbox.");
+  if (who === "You" && /started a work session/.test(what)) showToast("Session started. Your crew sees this room as in session.");
+}
+const pwToggle = $("pwToggle");
+if (pwToggle) pwToggle.addEventListener("click", () => {
+  const f = $("authPassword");
+  const show = f.type === "password";
+  f.type = show ? "text" : "password";
+  pwToggle.textContent = show ? "Hide password" : "Show password";
+});

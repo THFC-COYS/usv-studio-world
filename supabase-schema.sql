@@ -90,3 +90,25 @@ create policy shelf_own_delete on storage.objects for delete to authenticated us
 alter publication supabase_realtime add table public.notes;
 alter publication supabase_realtime add table public.studios;
 alter publication supabase_realtime add table public.meeting_requests;
+
+-- Part 2 (2026-11-28): office boards (Trello-style) and notebooks (OneNote-style)
+create table if not exists public.board_cards (
+  id uuid primary key default gen_random_uuid(),
+  office_owner uuid references public.profiles(id) on delete cascade,
+  column_key text not null default 'plan', title text not null, body text default '',
+  file_url text, file_name text, position int default 0, created_at timestamptz default now());
+create table if not exists public.notebook_pages (
+  id uuid primary key default gen_random_uuid(),
+  office_owner uuid references public.profiles(id) on delete cascade,
+  section text not null default 'Notes', title text not null, body text default '',
+  created_at timestamptz default now(), updated_at timestamptz default now());
+alter table public.board_cards enable row level security;
+alter table public.notebook_pages enable row level security;
+drop policy if exists board_read on public.board_cards;
+create policy board_read on public.board_cards for select to authenticated using (true);
+drop policy if exists board_write on public.board_cards;
+create policy board_write on public.board_cards for all to authenticated using (office_owner = auth.uid()) with check (office_owner = auth.uid());
+drop policy if exists nb_read on public.notebook_pages;
+create policy nb_read on public.notebook_pages for select to authenticated using (true);
+drop policy if exists nb_write on public.notebook_pages;
+create policy nb_write on public.notebook_pages for all to authenticated using (office_owner = auth.uid()) with check (office_owner = auth.uid());

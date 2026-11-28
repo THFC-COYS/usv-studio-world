@@ -12,6 +12,14 @@ Not a message board and not an LMS. A persistent 2D campus where:
 - Student work lives in a public Gallery with jury notes instead of a private gradebook
 - Agents carry the processing; humans keep judgment, critique, gates, and defenses. Faculty are instructors of record
 
+## Office boards and notebooks
+
+Every faculty/staff office also carries a **board** (Trello-style: Plan, In progress, Shared with class) whose cards can carry file attachments, and a **notebook** (OneNote-style: sections and pages the owner writes and edits). Both live in the database (`board_cards`, `notebook_pages`) with owner-only write access enforced by row-level security; students read. Files on cards and shelves upload to the `shelf-files` storage bucket.
+
+## Camera
+
+The Camera toggle uses the real webcam (`getUserMedia`, front camera, mirrored self-view) and pins the live feed above the user's avatar. The camera state turns on only when the stream actually starts; failures explain themselves (in-app browsers block camera access, so the note directs the user to Safari or Chrome). Classmates see the camera-on badge through presence today; shared video feeds are the WebRTC provider step noted below.
+
 ## Production architecture
 
 - **Auth:** Supabase Auth (project `usv-studio-world`, West US). Email confirmation is ON: new accounts confirm by email before first login. A database trigger creates a profile for every signup, and an office for every faculty signup.
