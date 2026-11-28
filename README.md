@@ -20,6 +20,10 @@ Every faculty/staff office also carries a **board** (Trello-style: Plan, In prog
 
 The Camera toggle uses the real webcam (`getUserMedia`, front camera, mirrored self-view) and pins the live feed above the user's avatar. The camera state turns on only when the stream actually starts; failures explain themselves (in-app browsers block camera access, so the note directs the user to Safari or Chrome). Classmates see the camera-on badge through presence today; shared video feeds are the WebRTC provider step noted below.
 
+## Gamification: streaks, Sparks, badges
+
+Presence and real work earn **Sparks**: daily check-in 10 (a partial unique index in the database makes a second same-day check-in impossible), crew notes and shared work 5 (cap 3/day), work sessions 10 (cap 1/day), camera on, office visits, and meeting requests 5 each (cap 1/day). Login **streaks** are computed from `user_activity` days; badges unlock at streak milestones (3/7/14/30) and for first-time actions; ranks climb Newcomer, Apprentice (100), Journeyman (300), Master Builder (700), Studio Fellow (1500). A weekly leaderboard lists real accounts only. Tables: `user_activity`, `points_events`, `achievements`, all RLS-scoped.
+
 ## Production architecture
 
 - **Auth:** Supabase Auth (project `usv-studio-world`, West US). Email confirmation is ON: new accounts confirm by email before first login. A database trigger creates a profile for every signup, and an office for every faculty signup.

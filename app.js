@@ -255,6 +255,7 @@ $("camBtn").addEventListener("click", async () => {
     you.cam = true; setBtn(true); refreshBadges(you);
     $("controlNote").textContent = "That is your live camera above your avatar, mirrored the way you are used to seeing yourself. Classmates see your camera-on badge now; shared video feeds arrive with the streaming layer.";
     logEvent("You", "turned your camera on");
+    award("camera", 5, 1);
     showToast("Camera on. Your face is above your avatar.");
   } catch (e) {
     if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
@@ -891,6 +892,7 @@ function applySession(session) {
     }
     dbLoadStudios();
     startPresence();
+    loadGame();
   })();
 }
 /* ---------- Real presence: signed-in users see each other ---------- */
@@ -1026,6 +1028,7 @@ async function renderOfficeDB(o, el) {
     }
     await sb.from("resources").insert({ owner: currentSession.user.id, office_name: o.name, type: $("resType").value, title, file_url: fileUrl });
     delete RES_CACHE[o.name];
+    award("share", 5, 3); unlock("resourceful");
     logEvent("You", "put a resource on your office shelf");
     renderOfficeDB(o, el);
   });
@@ -1054,6 +1057,7 @@ async function renderOfficeDB(o, el) {
   const enterBtn = $("enterBtn");
   if (enterBtn) enterBtn.addEventListener("click", () => {
     visitingOffice = visitingOffice === o ? null : o;
+    if (visitingOffice === o) { award("office_visit", 5, 1); unlock("neighbor"); }
     logEvent("You", visitingOffice ? "stepped into " + o.name + "'s office" : "left " + o.name + "'s office");
     renderOfficeDB(o, el);
   });
@@ -1065,6 +1069,7 @@ async function renderOfficeDB(o, el) {
     if (sb && currentSession) {
       await sb.from("meeting_requests").insert({ office_owner: o.ownerId || null, office_name: o.name, requester: currentSession.user.id, requester_name: you.name, topic, slot: $("meetSlot").value });
     }
+    award("meeting", 5, 1); unlock("booked");
     logEvent("You", "requested a meeting with " + o.name);
     renderOfficeDB(o, el);
   });
@@ -1118,6 +1123,7 @@ async function renderStudioRoomDB(r, el) {
   if (sessionBtn) sessionBtn.addEventListener("click", () => {
     roomSessions[r.id] = !roomSessions[r.id];
     logEvent("You", roomSessions[r.id] ? "started a work session in " + r.name : "ended the session in " + r.name);
+    if (roomSessions[r.id]) award("session", 10, 1);
     renderRooms(); renderStudioRoomDB(r, el);
   });
   const noteForm = $("noteForm");
@@ -1127,6 +1133,7 @@ async function renderStudioRoomDB(r, el) {
     if (sb && currentSession) {
       await sb.from("notes").insert({ studio_id: r.id, author: currentSession.user.id, author_name: you.name, text });
       delete NOTES_CACHE[r.id];
+      award("note", 5, 3);
     } else {
       const list = roomNotes(r.id); list.push({ text, meta: "You, just now" }); saveNotes(r.id, list); delete NOTES_CACHE[r.id];
     }
@@ -1208,6 +1215,7 @@ async function wireOfficeBoardNotebook(o, el) {
     }
     await sb.from("board_cards").insert({ office_owner: currentSession.user.id, column_key: $("cardCol").value, title, body: $("cardBody").value.trim(), file_url: fileUrl, file_name: fileName });
     delete boardCache[o.ownerId || o.name];
+    award("share", 5, 3); unlock("resourceful");
     logEvent("You", "added a card to your office board");
     renderOfficeDB(o, el);
   });
@@ -1236,6 +1244,7 @@ async function wireOfficeBoardNotebook(o, el) {
       if (editingId) await sb.from("notebook_pages").update(row).eq("id", editingId);
       else await sb.from("notebook_pages").insert(row);
       delete nbCache[o.ownerId || o.name];
+      award("share", 5, 3); unlock("resourceful");
       logEvent("You", "wrote in your office notebook");
       renderOfficeDB(o, el);
     });
@@ -1277,3 +1286,129 @@ if (pwToggle) pwToggle.addEventListener("click", () => {
   f.type = show ? "text" : "password";
   pwToggle.textContent = show ? "Hide password" : "Show password";
 });
+
+/* ---------- Gamification: streaks, Sparks, badges, leaderboard ---------- */
+const RANKS = [[0, "Newcomer"], [100, "Apprentice"], [300, "Journeyman"], [700, "Master Builder"], [1500, "Studio Fellow"]];
+const BADGES = {
+  first_steps: { name: "First Steps", desc: "Walked into the campus for the first time" },
+  roll3: { name: "On a Roll", desc: "3-day login streak" },
+  week7: { name: "Week Strong", desc: "7-day login streak" },
+  fort14: { name: "Fortnight Focus", desc: "14-day login streak" },
+  month30: { name: "Monthly Regular", desc: "30-day login streak" },
+  neighbor: { name: "Good Neighbor", desc: "Stepped into a faculty office" },
+  booked: { name: "Face Time", desc: "Requested a meeting with a human" },
+  loyal: { name: "Crew Loyal", desc: "Pinned 3 notes in crew studios" },
+  starter: { name: "Session Starter", desc: "Started a crew work session" },
+  resourceful: { name: "Resourceful", desc: "Stocked a shelf, board, or notebook" },
+  camera: { name: "On Camera", desc: "Showed up face first" },
+};
+const AWARD_LABELS = { checkin: "Checked in", note: "Crew note pinned", session: "Work session started", meeting: "Meeting requested", office_visit: "Office visit", share: "Real work shared", camera: "Camera on" };
+let game = { streak: 0, best: 0, total: 0, week: 0, badges: new Set(), loaded: false };
+function localDay(d) {
+  d = d || new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function rankFor(total) {
+  let cur = RANKS[0], next = null;
+  for (let i = 0; i < RANKS.length; i++) { if (total >= RANKS[i][0]) { cur = RANKS[i]; next = RANKS[i + 1] || null; } }
+  return { title: cur[1], floor: cur[0], next };
+}
+async function award(action, points, cap) {
+  if (!sb || !currentSession || !game.loaded) return;
+  const uid = currentSession.user.id, day = localDay();
+  const { data } = await sb.from("points_events").select("id").eq("user_id", uid).eq("action", action).eq("day", day);
+  if (data && data.length >= cap) return;
+  const ins = await sb.from("points_events").insert({ user_id: uid, action, points, day });
+  if (ins.error) return;
+  game.total += points; game.week += points;
+  showToast("+" + points + " Sparks: " + (AWARD_LABELS[action] || action) + ". Streak: " + game.streak + (game.streak === 1 ? " day" : " days") + ".");
+  if (action === "session") unlock("starter");
+  if (action === "camera") unlock("camera");
+  if (action === "note") {
+    const all = await sb.from("points_events").select("id").eq("user_id", uid).eq("action", "note");
+    if (all.data && all.data.length >= 3) unlock("loyal");
+  }
+  renderGame();
+}
+async function unlock(key) {
+  if (!sb || !currentSession || game.badges.has(key) || !BADGES[key]) return;
+  const ins = await sb.from("achievements").insert({ user_id: currentSession.user.id, key });
+  if (ins.error) return;
+  game.badges.add(key);
+  showToast("Badge earned: " + BADGES[key].name + ". " + BADGES[key].desc + ".");
+  renderGame();
+}
+function computeStreaks(days) {
+  const set = new Set(days);
+  const today = localDay();
+  const yest = localDay(new Date(Date.now() - 864e5));
+  let streak = 0;
+  let cursor = set.has(today) ? today : (set.has(yest) ? yest : null);
+  while (cursor && set.has(cursor)) { streak++; cursor = localDay(new Date(new Date(cursor + "T12:00:00").getTime() - 864e5)); }
+  let best = 0, run = 0, prev = null;
+  [...set].sort().forEach((d) => {
+    if (prev && (new Date(d + "T12:00:00") - new Date(prev + "T12:00:00")) === 864e5) run++; else run = 1;
+    best = Math.max(best, run); prev = d;
+  });
+  return { streak, best };
+}
+async function loadGame() {
+  if (!sb || !currentSession) return;
+  const uid = currentSession.user.id, today = localDay();
+  await sb.from("user_activity").upsert({ user_id: uid, day: today }, { onConflict: "user_id,day", ignoreDuplicates: true });
+  const act = await sb.from("user_activity").select("day").eq("user_id", uid).order("day", { ascending: false }).limit(400);
+  const s = computeStreaks((act.data || []).map((r) => r.day));
+  game.streak = s.streak; game.best = s.best;
+  const pts = await sb.from("points_events").select("points,day").eq("user_id", uid);
+  const weekStart = localDay(new Date(Date.now() - 6 * 864e5));
+  game.total = (pts.data || []).reduce((a, r) => a + r.points, 0);
+  game.week = (pts.data || []).filter((r) => r.day >= weekStart).reduce((a, r) => a + r.points, 0);
+  const ach = await sb.from("achievements").select("key").eq("user_id", uid);
+  game.badges = new Set((ach.data || []).map((r) => r.key));
+  game.loaded = true;
+  renderGame();
+  await award("checkin", 10, 1);
+  unlock("first_steps");
+  if (game.streak >= 3) unlock("roll3");
+  if (game.streak >= 7) unlock("week7");
+  if (game.streak >= 14) unlock("fort14");
+  if (game.streak >= 30) unlock("month30");
+  renderLeaderboard();
+}
+function renderGame() {
+  const bar = $("gameBar"); if (!bar) return;
+  bar.hidden = false;
+  $("gbStreak").textContent = game.streak;
+  $("gbSparks").textContent = game.total;
+  const r = rankFor(game.total);
+  $("gbRank").textContent = r.title;
+  $("mStreak").textContent = game.streak;
+  $("mBest").textContent = game.best;
+  $("mSparks").textContent = game.total;
+  $("mRank").textContent = r.title;
+  if (r.next) {
+    $("mRankFill").style.width = Math.round(100 * (game.total - r.floor) / (r.next[0] - r.floor)) + "%";
+    $("mRankNext").textContent = (r.next[0] - game.total) + " Sparks to " + r.next[1] + ".";
+  } else {
+    $("mRankFill").style.width = "100%";
+    $("mRankNext").textContent = "Top rank. The studio is yours.";
+  }
+  $("badgeGrid").innerHTML = Object.entries(BADGES).map(([key, b]) => {
+    const earned = game.badges.has(key);
+    return `<div class="badge-card${earned ? "" : " locked"}"><div class="b-name">${b.name}</div><div class="b-desc">${b.desc}</div><div class="b-state">${earned ? "Earned" : "Locked"}</div></div>`;
+  }).join("");
+}
+async function renderLeaderboard() {
+  if (!sb || !currentSession) return;
+  const weekStart = localDay(new Date(Date.now() - 6 * 864e5));
+  const { data } = await sb.from("points_events").select("user_id,points").gte("day", weekStart);
+  if (!data || !data.length) return;
+  const totals = {};
+  data.forEach((r) => { totals[r.user_id] = (totals[r.user_id] || 0) + r.points; });
+  const ids = Object.keys(totals);
+  const profs = await sb.from("profiles").select("id,display_name").in("id", ids);
+  const names = {};
+  (profs.data || []).forEach((p) => { names[p.id] = p.display_name; });
+  const rows = ids.map((id) => ({ id, name: names[id] || "A Dragon", pts: totals[id] })).sort((a, b) => b.pts - a.pts).slice(0, 8);
+  $("lbList").innerHTML = rows.map((r, i) => `<div class="lb-row${r.id === currentSession.user.id ? " me" : ""}"><span>${i + 1}. ${r.name}${r.id === currentSession.user.id ? " (you)" : ""}</span><span class="lb-pts">${r.pts} Sparks</span></div>`).join("");
+}

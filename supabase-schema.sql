@@ -112,3 +112,32 @@ drop policy if exists nb_read on public.notebook_pages;
 create policy nb_read on public.notebook_pages for select to authenticated using (true);
 drop policy if exists nb_write on public.notebook_pages;
 create policy nb_write on public.notebook_pages for all to authenticated using (office_owner = auth.uid()) with check (office_owner = auth.uid());
+
+-- Part 3 (2026-11-28): gamification (activity streaks, Sparks points, badges)
+create table if not exists public.user_activity (
+  user_id uuid references public.profiles(id) on delete cascade,
+  day date not null, primary key (user_id, day));
+create table if not exists public.points_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles(id) on delete cascade,
+  action text not null, points int not null, day date not null,
+  created_at timestamptz default now());
+create unique index if not exists points_checkin_once on public.points_events (user_id, day) where action = 'checkin';
+create table if not exists public.achievements (
+  user_id uuid references public.profiles(id) on delete cascade,
+  key text not null, earned_at timestamptz default now(), primary key (user_id, key));
+alter table public.user_activity enable row level security;
+alter table public.points_events enable row level security;
+alter table public.achievements enable row level security;
+drop policy if exists activity_read on public.user_activity;
+create policy activity_read on public.user_activity for select to authenticated using (true);
+drop policy if exists activity_write on public.user_activity;
+create policy activity_write on public.user_activity for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists points_read on public.points_events;
+create policy points_read on public.points_events for select to authenticated using (true);
+drop policy if exists points_insert on public.points_events;
+create policy points_insert on public.points_events for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists ach_read on public.achievements;
+create policy ach_read on public.achievements for select to authenticated using (true);
+drop policy if exists ach_insert on public.achievements;
+create policy ach_insert on public.achievements for insert to authenticated with check (user_id = auth.uid());

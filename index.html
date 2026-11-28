@@ -52,6 +52,7 @@
   </div>
   <div class="topbar-right">
     <div class="presence-pill"><span class="dot live"></span><span id="presenceCount">47</span> people in the campus now</div>
+    <div id="gameBar" hidden><span class="gb-item" title="Your day streak"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2s1.2 3.6-1.4 6.2C8.2 10.6 7 12.8 7 15.2A5.2 5.2 0 0 0 17.4 15c0-1.9-.8-3.4-1.8-4.8-.5 1-1.2 1.8-2.1 2.1.3-2 .1-6.4-1.5-10.3z" fill="#F26522"/></svg><b id="gbStreak">0</b>&nbsp;day streak</span><span class="gb-item"><b id="gbSparks">0</b>&nbsp;Sparks</span><span class="gb-rank" id="gbRank">Newcomer</span></div>
     <div id="sessionBox" hidden><span>Signed in as <b id="sessionName"></b></span><button class="btn ghost" id="signOutBtn">Sign out</button></div>
     <button class="btn ghost" id="humanBtn">Talk to a human now</button>
   </div>
@@ -181,6 +182,32 @@
       <div class="activity-head">Live in the campus <span class="sim-note">simulated activity, real design</span></div>
       <ul id="activityFeed"></ul>
     </div>
+  </section>
+
+  <section class="panel" id="momentumPanel">
+    <div class="panel-head">
+      <h2>Momentum: streaks, Sparks, and standing</h2>
+      <p>Gamification with a point. This campus runs on presence and real work, so that is what earns: showing up day after day, pinning real work, starting sessions, walking into offices, and asking humans for time. No points for clicking around. The currency is called Sparks, because everything here is trying to catch fire.</p>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-num" id="mStreak">0</div><div class="stat-label">Day streak</div></div>
+      <div class="stat-card"><div class="stat-num" id="mBest">0</div><div class="stat-label">Best streak</div></div>
+      <div class="stat-card"><div class="stat-num" id="mSparks">0</div><div class="stat-label">Lifetime Sparks</div></div>
+      <div class="stat-card"><div class="stat-num" id="mRank">Newcomer</div><div class="stat-label">Studio rank</div></div>
+    </div>
+    <div class="rank-progress"><div class="rank-bar"><div class="rank-fill" id="mRankFill"></div></div><div class="rank-next" id="mRankNext">Sign in and walk in: your first check-in starts the streak.</div></div>
+    <div class="sec-label">Badges</div>
+    <div class="badge-grid" id="badgeGrid"></div>
+    <div class="sec-label">This week's leaderboard (real accounts only)</div>
+    <div id="lbList"><p style="font-size:13.5px;color:var(--muted);margin-top:8px">The board wakes up when the first real Sparks land.</p></div>
+    <div class="sec-label">How Sparks are earned</div>
+    <ul class="earn-list">
+      <li><b>Walk in:</b> 10 Sparks a day for showing up. Streaks unlock badges at 3, 7, 14, and 30 days.</li>
+      <li><b>Do real work:</b> 5 Sparks for pinning a crew note, stocking a shelf, adding a board card, or writing a notebook page (up to 3 a day).</li>
+      <li><b>Gather:</b> 10 Sparks for starting a crew work session (1 a day).</li>
+      <li><b>Be present:</b> 5 Sparks for turning your camera on, stepping into a faculty office, or requesting a meeting with a human (each 1 a day).</li>
+      <li><b>Ranks:</b> Newcomer, Apprentice at 100, Journeyman at 300, Master Builder at 700, Studio Fellow at 1500.</li>
+    </ul>
   </section>
 
   <section class="panel" id="facultyRowPanel">
