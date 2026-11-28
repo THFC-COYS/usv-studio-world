@@ -21,6 +21,12 @@
     </div>
     <form id="authForm">
       <label id="nameField">Your name<input type="text" id="authName" autocomplete="name" placeholder="How classmates will see you"></label>
+      <label id="roleField">I am a
+        <select id="authRole">
+          <option value="Student">Student</option>
+          <option value="Faculty">Faculty or staff (you get an office on Faculty Row)</option>
+        </select>
+      </label>
       <label>Email<input type="email" id="authEmail" required autocomplete="email" placeholder="you@example.edu"></label>
       <label>Password<input type="password" id="authPassword" required autocomplete="new-password" placeholder="At least 6 characters"></label>
       <div class="auth-error" id="authError"></div>
@@ -174,6 +180,15 @@
       <div class="activity-head">Live in the campus <span class="sim-note">simulated activity, real design</span></div>
       <ul id="activityFeed"></ul>
     </div>
+  </section>
+
+  <section class="panel" id="facultyRowPanel">
+    <div class="panel-head">
+      <h2>Faculty Row</h2>
+      <p>A hallway of faculty and staff offices, just off the Commons. Every faculty member who registers gets an office here, with their name on the door. Students walk the row, read the nameplate, and step in when the door is open. Sample offices for the founding faculty are shown; yours is added the moment you register as faculty or staff.</p>
+    </div>
+    <div class="hallway" id="hallway" aria-label="Faculty office hallway"></div>
+    <div class="office-detail" id="officeDetail" aria-live="polite"></div>
   </section>
 
   <section class="panel">

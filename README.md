@@ -18,7 +18,11 @@ Open `index.html` in any browser, or visit the live deployment. No build step: t
 
 ## Accounts
 
-Registration and login are real, backed by a Supabase project (`usv-studio-world`, West US). Users register with a name, email, and password; the name rides above their avatar, sessions persist on the device, and password reset works by email. Email confirmation is currently OFF in the prototype so registering logs you straight in. Simulated classmates populate the floor; real users may be the only real people present, which is expected at this stage. All other activity is simulated in the browser except your own camera. No real student data.
+Registration and login are real, backed by a Supabase project (`usv-studio-world`, West US). Users register with a name, email, and password; the name rides above their avatar, sessions persist on the device, and password reset works by email. Email confirmation is currently OFF in the prototype so registering logs you straight in. Simulated classmates populate the floor; real users may be the only real people present, which is expected at this stage.
+
+## Faculty Row
+
+Registration asks one extra question: student, or faculty/staff. Faculty and staff accounts get an office on Faculty Row, a hallway of offices off the Commons with their name on the door. Students walk the row, read nameplates, step into open offices for office hours, or knock and leave a note at a closed door. Sample offices for the founding faculty are seeded; a real office is added the moment a faculty member registers. All other activity is simulated in the browser except your own camera. No real student data.
 
 ## Context
 

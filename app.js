@@ -440,6 +440,7 @@ function setAuthMode(m) {
   $("tabRegister").classList.toggle("selected", m === "register");
   $("tabLogin").classList.toggle("selected", m === "login");
   $("nameField").style.display = m === "register" ? "block" : "none";
+  $("roleField").style.display = m === "register" ? "block" : "none";
   $("authSubmit").textContent = m === "register" ? "Create my account" : "Log in and walk in";
   $("authError").textContent = "";
   $("authPassword").setAttribute("autocomplete", m === "register" ? "new-password" : "current-password");
@@ -450,7 +451,18 @@ function applySession(session) {
   if (!session) { gate.hidden = false; $("sessionBox").hidden = true; return; }
   const u = session.user;
   const name = (u.user_metadata && u.user_metadata.display_name) || (u.email || "Student").split("@")[0];
+  const role = (u.user_metadata && u.user_metadata.role) || "Student";
   you.name = name;
+  if (role === "Faculty" && !you.isFaculty) {
+    you.isFaculty = true; you.role = "Faculty";
+    you.el.classList.add("faculty");
+    if (!you.el.querySelector(".prole")) {
+      const tag = document.createElement("span"); tag.className = "prole"; tag.textContent = "Faculty";
+      you.el.querySelector(".avatar-body").before(tag);
+    }
+    refreshBadges(you);
+    addMyOffice(name);
+  }
   you.el.querySelector(".pname").textContent = name;
   $("sessionName").textContent = name;
   $("sessionBox").hidden = false;
@@ -477,7 +489,8 @@ $("authForm").addEventListener("submit", async (e) => {
     if (authMode === "register") {
       const name = $("authName").value.trim();
       if (!name) throw new Error("Add your name so classmates can see who you are.");
-      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name: name } } });
+      const role = $("authRole").value;
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name: name, role: role } } });
       if (error) throw error;
       if (!data.session) { $("authError").textContent = "Account created. Check your email to confirm it, then log in."; setAuthMode("login"); }
     } else {
@@ -502,3 +515,82 @@ $("recoveryForm").addEventListener("submit", async (e) => {
   const { data } = await sb.auth.getSession(); applySession(data.session);
 });
 $("signOutBtn").addEventListener("click", async () => { if (sb) await sb.auth.signOut(); applySession(null); });
+
+/* ---------- Faculty Row: offices down the hallway ---------- */
+const OFFICES = [
+  { name: "Prof. Greg Lucas", title: "Faculty, Entrepreneurship", course: "ENT 595: The Founder Residency", hours: "Mondays and Fridays, 11:00 AM to 12:00 PM Pacific", open: true, demo: true,
+    pinned: ["Week 4 Operating Report rubric, on the desk", "Demo Day jury invitations, going out this week", "Office door rule: if it is open, walk in"],
+    blurb: "The founding faculty office on the row, shown as a sample. Board reviews, venture questions, and the occasional hard truth about your evidence, delivered kindly." },
+  { name: "Dean P.", title: "Faculty, Juries and Defenses", course: "Founder Defense panels", hours: "By appointment, booked through the Defense Clerk", open: false, demo: true,
+    pinned: ["Friday defense roster", "Jury scoring sheets, sealed until the defense"],
+    blurb: "The defense office. Knock and leave a note; jury business runs on a schedule, not on drop-ins." },
+  { name: "Ruth D.", title: "Faculty, Academics", course: "Curriculum and the studio catalog", hours: "Tuesdays and Thursdays, 2:00 to 3:30 PM Pacific", open: true, demo: true,
+    pinned: ["Studio catalog, next term draft", "Faculty twin charter template"],
+    blurb: "Where courses get designed. Faculty and students both welcome when the door is open." },
+];
+let myOffice = null, visitingOffice = null;
+function officeEl(o, idx) {
+  const b = document.createElement("button");
+  b.className = "office" + (o.open ? " open" : "") + (o.mine ? " mine" : "");
+  b.innerHTML = `<div class="door-frame"><div class="door"></div></div>
+    <div class="nameplate">${o.name}</div>
+    <div class="door-state">${o.open ? "Door open" : "Away"}</div>
+    <div class="visitors" data-visitors></div>`;
+  b.addEventListener("click", () => renderOffice(o, b));
+  return b;
+}
+function renderHallway() {
+  const hw = $("hallway"); hw.innerHTML = "";
+  OFFICES.forEach((o, i) => hw.appendChild(officeEl(o, i)));
+  if (myOffice) hw.appendChild(officeEl(myOffice, OFFICES.length));
+  const v = document.createElement("div");
+  v.className = "office vacant";
+  v.innerHTML = `<div class="door-frame"><div class="door"></div></div><div class="nameplate">Reserved</div><div class="door-state">Next faculty office</div><div class="visitors"></div>`;
+  hw.appendChild(v);
+}
+function renderOffice(o, el) {
+  document.querySelectorAll(".office").forEach((x) => x.classList.remove("selected"));
+  if (el) el.classList.add("selected");
+  const isVisiting = visitingOffice === o;
+  $("officeDetail").innerHTML = `<div class="od-sub">${o.title}${o.mine ? " · Your office" : ""}${o.demo ? " · Sample office" : ""}</div>
+    <h3>${o.name}</h3>
+    <p>${o.blurb}</p>
+    <div class="rd-label">Course and work</div><p>${o.course}</p>
+    <div class="rd-label">Office hours</div><p>${o.hours}</p>
+    <div class="rd-label">On the desk</div><ul>${o.pinned.map((x) => `<li>${x}</li>`).join("")}</ul>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+      ${o.open ? `<button class="btn" id="officeAction">${isVisiting ? "Leave office" : "Step inside"}</button>` : `<button class="btn" id="officeAction">Knock and leave a note</button>`}
+    </div>
+    <p id="officeMsg" style="margin-top:10px"></p>`;
+  $("officeAction").addEventListener("click", () => {
+    if (!o.open) {
+      $("officeMsg").textContent = "Knock noted. " + o.name.split(" ").slice(-1)[0] + "'s office agent has your note and your name; expect a reply inside a school day. Some doors are appointment doors, and that is by design.";
+      logEvent("You", "knocked on " + o.name + "'s office door");
+      return;
+    }
+    if (visitingOffice === o) {
+      visitingOffice = null;
+      document.querySelectorAll("[data-visitors]").forEach((v) => { if (v.textContent.includes("You are")) v.textContent = ""; });
+      $("officeMsg").textContent = "You step back into the hallway.";
+      logEvent("You", "left " + o.name + "'s office");
+    } else {
+      visitingOffice = o;
+      document.querySelectorAll(".office").forEach((x) => { const v = x.querySelector("[data-visitors]"); if (v) v.textContent = ""; });
+      if (el) el.querySelector("[data-visitors]").textContent = "You are inside";
+      $("officeMsg").textContent = o.mine ? "Your office, your rules. Students see your door open and know they can walk in." : "You are in " + o.name + "'s office. This is what office hours become when the campus is a place: a room, a desk, a conversation, not a thread.";
+      logEvent("You", "stepped into " + o.name + "'s office");
+    }
+    renderOffice(o, el);
+    if (visitingOffice === o && el) el.querySelector("[data-visitors]").textContent = "You are inside";
+  });
+}
+function addMyOffice(name) {
+  if (myOffice) return;
+  myOffice = { name: name, title: "Faculty, University of Silicon Valley", course: "Your courses and committee work live here", hours: "Set in your profile; students see them on your door", open: true, mine: true,
+    pinned: ["Your nameplate, newly hung", "Office hours card, ready to fill in"],
+    blurb: "This office appeared on Faculty Row the moment you registered as faculty. It is yours: your door, your hours, your room for the conversations that should never happen in a message thread." };
+  renderHallway();
+  logEvent(name, "got the keys to an office on Faculty Row");
+}
+renderHallway();
+$("officeDetail").innerHTML = `<div class="od-sub">The hallway</div><h3>Walk the row</h3><p>Pick a door. Open doors mean the faculty member is in and receiving students; a closed door takes a knock and a note instead. When you register as faculty or staff, your own office is hung at the end of the row with your name on it.</p>`;

@@ -257,3 +257,27 @@ footer{max-width:1180px;margin:0 auto;padding:6px 22px 34px;color:var(--muted);f
 .auth-note{font-size:12.5px;color:var(--muted);line-height:1.55;margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
 #sessionBox{color:#dbe4f2;font-size:13px;display:flex;gap:9px;align-items:center}
 #sessionBox[hidden]{display:none}
+
+/* ---- Faculty Row ---- */
+.auth-card select{display:block;width:100%;margin-top:5px;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;font-size:15px;font-family:inherit;background:#fff;color:var(--ink)}
+.hallway{margin-top:16px;border-radius:16px;border:2px solid #c9cfd8;overflow:hidden;background:linear-gradient(180deg,#e8ddc8 0%,#e8ddc8 58%,#b09a72 58.2%,#a0875c 100%);padding:26px 18px 34px;display:flex;gap:14px;flex-wrap:wrap;justify-content:center;position:relative}
+.hallway::after{content:"FACULTY ROW";position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:11px;font-weight:800;letter-spacing:3px;color:rgba(255,255,255,.75)}
+.office{width:128px;text-align:center;cursor:pointer;background:none;border:none;padding:0;font-family:inherit}
+.office .door-frame{background:#6d5133;border-radius:10px 10px 0 0;padding:7px 7px 0;box-shadow:0 6px 14px rgba(15,32,64,.25)}
+.office .door{height:128px;border-radius:6px 6px 0 0;background:linear-gradient(160deg,#8a6844,#75562f);position:relative;border:2px solid #5d4525;overflow:hidden}
+.office.open .door{background:linear-gradient(160deg,#ffd98a,#f7b955)}
+.office.open .door::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,.35),transparent 55%)}
+.office .door::after{content:"";position:absolute;right:9px;top:58px;width:8px;height:8px;border-radius:50%;background:#e3a008;box-shadow:0 0 0 2px rgba(0,0,0,.18)}
+.office .nameplate{margin:9px 5px 0;background:#0F2040;color:#fff;font-size:11px;font-weight:700;border-radius:5px;padding:4px 5px;line-height:1.3;min-height:30px;display:flex;align-items:center;justify-content:center}
+.office .door-state{font-size:10px;font-weight:800;letter-spacing:.6px;margin-top:5px;color:#0F2040;text-transform:uppercase}
+.office.open .door-state{color:#177373}
+.office.mine .door-frame{background:var(--orange)}
+.office.selected .door-frame{box-shadow:0 0 0 3px rgba(242,101,34,.55),0 6px 14px rgba(15,32,64,.25)}
+.office .visitors{min-height:16px;font-size:10.5px;color:#5d4525;font-weight:700;margin-top:2px}
+.office.vacant{opacity:.55;cursor:default}
+.office-detail{margin-top:14px;background:#fbfcfe;border:1px solid var(--line);border-radius:14px;padding:16px}
+.office-detail h3{font-size:18px;margin-bottom:2px}
+.office-detail .od-sub{color:var(--orange);font-weight:700;font-size:12.5px;text-transform:uppercase;letter-spacing:.6px}
+.office-detail p{color:var(--muted);line-height:1.55;font-size:14px}
+.office-detail .rd-label{font-size:11px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);margin-top:12px}
+.office-detail ul{margin:8px 0;padding-left:18px;font-size:14px;line-height:1.6}
