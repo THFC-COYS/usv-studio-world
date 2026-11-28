@@ -536,6 +536,14 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .rc-form{display:flex;gap:7px;padding:0 12px 8px}
 .rc-form input{flex:1;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;font-size:13.5px;min-width:0}
 .rc-note{font-size:11px;color:var(--muted);padding:0 12px 10px}
+#immPad{position:absolute;left:14px;bottom:56px;z-index:75;display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px);gap:4px}
+.pad-btn{border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(15,32,64,.74);color:#fff;font-size:15px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer}
+.pad-btn:active{background:var(--orange)}
+.pad-up{grid-column:2;grid-row:1}.pad-left{grid-column:1;grid-row:2}.pad-down{grid-column:2;grid-row:2}.pad-right{grid-column:3;grid-row:2}
+.build-toggle{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.build-toggle .btn.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.build-note{font-size:11.5px;color:var(--muted)}
+.rc-voice{font-size:12px;font-weight:600;color:#5b4a12;background:#fdf6dd;border-bottom:1px solid #efe3ae;padding:7px 12px}
 #coachCard{position:absolute;left:16px;bottom:52px;width:min(400px,calc(100vw - 32px));background:#fff;border-radius:16px;padding:16px;z-index:7;box-shadow:0 20px 40px rgba(0,0,0,.45)}
 #immGoTo{background:#16294d;color:#fff;border:1px solid #35507e;border-radius:8px;padding:6px 8px;font:600 13px system-ui,sans-serif}
 #immCard{position:absolute;left:16px;bottom:52px;width:min(370px,calc(100vw - 32px));background:#fff;border-radius:16px;padding:16px;z-index:6;box-shadow:0 20px 40px rgba(0,0,0,.45)}

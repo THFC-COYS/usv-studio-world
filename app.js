@@ -15,17 +15,18 @@ const AVATAR_STYLES = [
   { skin: "#96613a", hair: "#1c1c1c", hairStyle: "long",  shirt: "#c2432e" },
   { skin: "#ffdbac", hair: "#704214", hairStyle: "bun",   shirt: "#e3a008" },
 ];
-function avatarSVG(s, uid) {
-  const hair = s.hairStyle === "bun"
+function avatarSVG(s, uid, build) {
+  const hs = build === "female" && s.hairStyle === "short" ? "long" : s.hairStyle;
+  const hair = hs === "bun"
     ? `<circle cx="32" cy="10" r="6" fill="${s.hair}"/><path d="M16 26a16 15 0 0 1 32 0l0 -4a16 13 0 0 0 -32 0z" fill="${s.hair}"/>`
-    : s.hairStyle === "long"
+    : hs === "long"
     ? `<path d="M14 50l0 -24a18 17 0 0 1 36 0l0 24l-7 0l0 -22a11 10 0 0 0 -22 0l0 22z" fill="${s.hair}"/>`
     : `<path d="M16 25a16 15 0 0 1 32 0l0 -3a16 12 0 0 0 -32 0z" fill="${s.hair}"/>`;
   return `<svg viewBox="0 0 64 64" aria-hidden="true">
     <path d="M8 64c2 -14 12 -20 24 -20s22 6 24 20z" fill="${s.shirt}"/>
     ${hair}
     <circle cx="32" cy="27" r="13" fill="${s.skin}"/>
-    ${s.hairStyle === "short" ? `<path d="M19 24a13 12 0 0 1 26 0l0 -5a13 10 0 0 0 -26 0z" fill="${s.hair}"/>` : ""}
+    ${hs === "short" ? `<path d="M19 24a13 12 0 0 1 26 0l0 -5a13 10 0 0 0 -26 0z" fill="${s.hair}"/>` : ""}
     <circle cx="27.5" cy="27" r="1.6" fill="#20242c"/><circle cx="36.5" cy="27" r="1.6" fill="#20242c"/>
     <path d="M28 33q4 3 8 0" stroke="#20242c" stroke-width="1.6" fill="none" stroke-linecap="round"/>
   </svg>`;
@@ -57,7 +58,7 @@ const ROOMS = {
 
 /* ---------- People ---------- */
 const PEOPLE = []; // No simulated people: every person on this floor is a real, signed-in account.
-const you = { name: "You", role: "Student", zone: "commons", style: 0, photo: null, mic: false, cam: false, work: "Exploring the campus" };
+const you = { name: "You", role: "Student", zone: "commons", style: 0, build: "male", photo: null, mic: false, cam: false, work: "Exploring the campus" };
 
 /* ---------- Space engine ---------- */
 const space = $("space2d");
@@ -103,12 +104,13 @@ function zoneOf(x, y) {
   return "commons";
 }
 function avatarHTML(p) {
-  return p.photo ? `<img class="pf" src="${p.photo}" alt="">` : avatarSVG(AVATAR_STYLES[p.style || 0]);
+  return p.photo ? `<img class="pf" src="${p.photo}" alt="">` : avatarSVG(AVATAR_STYLES[p.style || 0], null, p.build);
 }
 function makePersonEl(p, isYou) {
   const el = document.createElement("div");
   el.className = "person" + (p.role === "Faculty" ? " faculty" : "") + (isYou ? " you" : "");
   el.dataset.photo = p.photo || "";
+  el.dataset.build = p.build || "male";
   el.innerHTML = `
     <div class="badges">
       <span class="badge mic">${micSVG(p.mic)}</span>
@@ -134,6 +136,7 @@ function refreshBadges(p) {
   badges[0].classList.toggle("on", p.mic);
   badges[1].innerHTML = camSVG(p.cam);
   badges[1].classList.toggle("on", p.cam);
+  badges[0].classList.toggle("speaking", !!p.speaking);
 }
 PEOPLE.concat([you]).forEach(refreshBadges);
 
@@ -203,7 +206,8 @@ AVATAR_STYLES.forEach((s, i) => {
   b.addEventListener("click", () => {
     you.style = i;
     you.photo = null; you.el.dataset.photo = "";
-    you.el.querySelector(".avatar-body").innerHTML = avatarSVG(AVATAR_STYLES[i]);
+    you.el.querySelector(".avatar-body").innerHTML = avatarSVG(AVATAR_STYLES[i], null, you.build);
+    if (typeof rebuildYou3 === "function") rebuildYou3();
     if ($("photoRemove")) $("photoRemove").hidden = true;
     if (sb && currentSession) sb.from("profiles").update({ avatar_url: null }).eq("id", currentSession.user.id);
     picker.querySelectorAll(".avatar-choice").forEach((c, j) => {
@@ -213,6 +217,19 @@ AVATAR_STYLES.forEach((s, i) => {
   });
   picker.appendChild(b);
 });
+function setBuild(b, silent) {
+  you.build = b === "female" ? "female" : "male";
+  try { localStorage.setItem("sw-build", you.build); } catch (e) {}
+  if ($("buildMale")) $("buildMale").classList.toggle("on", you.build === "male");
+  if ($("buildFemale")) $("buildFemale").classList.toggle("on", you.build === "female");
+  if (you.el) { you.el.dataset.build = you.build; if (!you.photo) you.el.querySelector(".avatar-body").innerHTML = avatarHTML(you); }
+  if (typeof picker !== "undefined" && picker) picker.querySelectorAll(".avatar-choice").forEach((ch, j) => { ch.innerHTML = avatarSVG(AVATAR_STYLES[j], null, you.build); });
+  if (typeof rebuildYou3 === "function") rebuildYou3();
+  if (!silent) showToast("Your look: " + you.build + ". Plain tee and jeans for now, wardrobe later.");
+}
+if ($("buildMale")) $("buildMale").addEventListener("click", () => setBuild("male"));
+if ($("buildFemale")) $("buildFemale").addEventListener("click", () => setBuild("female"));
+try { const savedBuild = localStorage.getItem("sw-build"); if (savedBuild) setBuild(savedBuild, true); } catch (e) {}
 function setMyPhoto(url) {
   you.photo = url || null;
   if (you.el) { you.el.querySelector(".avatar-body").innerHTML = avatarHTML(you); you.el.dataset.photo = you.photo || ""; }
@@ -240,14 +257,7 @@ if ($("photoRemove")) $("photoRemove").addEventListener("click", () => {
   showToast("Back to a drawn avatar.");
 });
 let camStream = null;
-$("micBtn").addEventListener("click", () => {
-  you.mic = !you.mic;
-  $("micBtn").textContent = "Mic: " + (you.mic ? "On" : "Off");
-  $("micBtn").classList.toggle("on", you.mic);
-  $("micBtn").setAttribute("aria-pressed", String(you.mic));
-  refreshBadges(you);
-  logEvent("You", you.mic ? "turned your mic on" : "muted your mic");
-});
+$("micBtn").addEventListener("click", () => { toggleVoice(); });
 $("camBtn").addEventListener("click", async () => {
   const btn = $("camBtn");
   const setBtn = (on) => { btn.textContent = "Camera: " + (on ? "On" : "Off"); btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", String(on)); };
@@ -983,7 +993,7 @@ function applySession(session) {
 let presenceChannel = null, presenceTimer = null;
 const remotePeople = {}, seenRemote = {};
 function myPresenceState() {
-  return { name: you.name, role: you.role || "Student", style: you.style || 0, photo: you.photo || null, mic: !!you.mic, cam: !!you.cam, x: Math.round((you.x || 50) * 10) / 10, y: Math.round((you.y || 50) * 10) / 10 };
+  return { name: you.name, role: you.role || "Student", style: you.style || 0, build: you.build || "male", photo: you.photo || null, mic: !!you.mic, cam: !!you.cam, speaking: !!you.speaking, x: Math.round((you.x || 50) * 10) / 10, y: Math.round((you.y || 50) * 10) / 10 };
 }
 function renderRemote() {
   if (!presenceChannel || !currentSession) return;
@@ -995,7 +1005,7 @@ function renderRemote() {
     const s = states[states.length - 1];
     let p = remotePeople[key];
     if (!p) {
-      p = { name: s.name, role: s.role, style: s.style || 0, photo: s.photo || null, mic: s.mic, cam: s.cam, zone: "commons", crew: s.role === "Faculty" ? "Faculty Row" : "Signed-in visitor", work: "A real person, signed in right now" };
+      p = { name: s.name, role: s.role, style: s.style || 0, build: s.build || "male", photo: s.photo || null, mic: s.mic, cam: s.cam, zone: "commons", crew: s.role === "Faculty" ? "Faculty Row" : "Signed-in visitor", work: "A real person, signed in right now" };
       makePersonEl(p, false);
       p.el.classList.add("remote");
       const tag = document.createElement("span"); tag.className = "prole real"; tag.textContent = "Real";
@@ -1005,6 +1015,8 @@ function renderRemote() {
     }
     p.mic = s.mic; p.cam = s.cam; p.name = s.name;
     if ((s.photo || null) !== (p.photo || null)) { p.photo = s.photo || null; p.el.querySelector(".avatar-body").innerHTML = avatarHTML(p); p.el.dataset.photo = p.photo || ""; }
+    if ((s.build || "male") !== (p.build || "male")) { p.build = s.build || "male"; p.el.dataset.build = p.build; p.el.querySelector(".avatar-body").innerHTML = avatarHTML(p); }
+    p.speaking = !!s.speaking;
     p.el.querySelector(".pname").textContent = s.name;
     p.el.style.left = (s.x || 50) + "%"; p.el.style.top = (s.y || 50) + "%";
     refreshBadges(p);
@@ -1027,6 +1039,7 @@ function startPresence() {
   presenceTimer = setInterval(() => { if (presenceChannel && currentSession) presenceChannel.track(myPresenceState()); }, 2500);
 }
 function stopPresence() {
+  if (typeof stopVoice === "function") stopVoice();
   const d = $("sysDot"), t = $("sysText");
   if (d) d.classList.remove("live"); if (t) t.textContent = "Campus systems: signed out";
   if (typeof camStream !== "undefined" && camStream) { camStream.getTracks().forEach((tr) => tr.stop()); camStream = null; const ob = you.el.querySelector(".video-bubble"); if (ob) ob.remove(); you.cam = false; }
@@ -1082,7 +1095,7 @@ function joinRoomChat(room) {
   rcChannel.on("presence", { event: "sync" }, rcRenderRoster);
   rcChannel.subscribe(async (status) => { if (status === "SUBSCRIBED") { await rcChannel.track({ name: you.name }); rcRenderRoster(); } });
 }
-function checkRoomChat() { if (!sb) return; const r = myRoomId(); if (r !== rcRoom) joinRoomChat(r); }
+function checkRoomChat() { if (!sb) return; const r = myRoomId(); if (r !== rcRoom) joinRoomChat(r); if (voiceOn && r !== voiceRoom) joinVoiceRoom(r); }
 setInterval(checkRoomChat, 1500);
 if ($("rcForm")) $("rcForm").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -1094,6 +1107,127 @@ if ($("rcForm")) $("rcForm").addEventListener("submit", (e) => {
   inp.value = "";
 });
 if ($("rcMin")) $("rcMin").addEventListener("click", () => { const b = $("rcBody"); const hide = b.style.display !== "none"; b.style.display = hide ? "none" : ""; $("rcMin").textContent = hide ? "+" : "–"; });
+
+/* ---------- Voice: direct browser-to-browser audio for this room, volume by distance ---------- */
+const VOICE_ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] };
+let voiceOn = false, voiceChannel = null, voiceRoom = null, voiceStream = null, voiceCtx = null, voiceVolTimer = null;
+const voicePeers = {};
+function myVoiceKey() { return currentSession ? currentSession.user.id : rcKey; }
+function setMicBtn(on) { const b = $("micBtn"); if (!b) return; b.textContent = "Mic: " + (on ? "On" : "Off"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
+function rcVoiceNote() { const el = $("rcVoice"); if (!el) return; el.textContent = voiceOn ? "Voice is live in " + roomNameOf(voiceRoom || myRoomId()) + ". You hear people at the volume their distance deserves." : "Voice is off. Turn your mic on and the people in this room can hear you."; }
+async function toggleVoice() {
+  if (voiceOn) { stopVoice(); return; }
+  if (you.name === "You") { showToast("Use a guest door or sign in first, so the room knows your name."); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showToast("This browser cannot open a microphone here. Try Safari or Chrome."); return; }
+  try { voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { showToast("Microphone did not open. Allow mic access in the browser settings, then try again."); return; }
+  voiceOn = true; you.mic = true; setMicBtn(true); refreshBadges(you);
+  joinVoiceRoom(myRoomId()); startSpeakingMonitor(); rcVoiceNote();
+  voiceVolTimer = setInterval(updateVoiceVolumes, 1200);
+  logEvent("You", "turned your mic on: voice is live in this room");
+}
+function stopVoice() {
+  if (!voiceOn && !voiceStream) return;
+  voiceOn = false; you.mic = false; you.speaking = false; setMicBtn(false); refreshBadges(you);
+  Object.keys(voicePeers).forEach(dropPeer);
+  if (voiceChannel && sb) sb.removeChannel(voiceChannel);
+  voiceChannel = null; voiceRoom = null;
+  if (voiceStream) { voiceStream.getTracks().forEach((t) => t.stop()); voiceStream = null; }
+  if (voiceCtx) { voiceCtx.close().catch(() => {}); voiceCtx = null; }
+  if (voiceVolTimer) { clearInterval(voiceVolTimer); voiceVolTimer = null; }
+  document.querySelectorAll("#voiceAudio audio").forEach((a) => a.remove());
+  rcVoiceNote();
+}
+function joinVoiceRoom(room) {
+  if (voiceChannel && sb) { Object.keys(voicePeers).forEach(dropPeer); sb.removeChannel(voiceChannel); voiceChannel = null; }
+  voiceRoom = room;
+  if (!sb) return;
+  voiceChannel = sb.channel("voice-" + room, { config: { presence: { key: myVoiceKey() }, broadcast: { self: false } } });
+  voiceChannel.on("presence", { event: "sync" }, syncVoicePeers);
+  voiceChannel.on("broadcast", { event: "offer" }, onVoiceOffer);
+  voiceChannel.on("broadcast", { event: "answer" }, onVoiceAnswer);
+  voiceChannel.on("broadcast", { event: "ice" }, onVoiceIce);
+  voiceChannel.subscribe(async (st) => { if (st === "SUBSCRIBED") { await voiceChannel.track({ name: you.name }); syncVoicePeers(); } });
+  rcVoiceNote();
+}
+function syncVoicePeers() {
+  if (!voiceChannel || !voiceOn) return;
+  const st = voiceChannel.presenceState(); const me = myVoiceKey();
+  const keys = Object.keys(st).filter((k) => k !== me);
+  keys.forEach((k) => { if (!voicePeers[k] && me > k) callPeer(k, ((st[k] || [])[0] || {}).name); });
+  Object.keys(voicePeers).forEach((k) => { if (!keys.includes(k)) dropPeer(k); });
+}
+function wirePeer(key, pc) {
+  pc.onicecandidate = (e) => { if (e.candidate && voiceChannel) voiceChannel.send({ type: "broadcast", event: "ice", payload: { to: key, from: myVoiceKey(), candidate: e.candidate } }); };
+  pc.ontrack = (e) => attachRemoteAudio(key, e.streams[0]);
+  pc.onconnectionstatechange = () => { if (pc.connectionState === "failed" || pc.connectionState === "closed") dropPeer(key); };
+}
+function callPeer(key, name) {
+  if (!voiceStream) return;
+  const pc = new RTCPeerConnection(VOICE_ICE);
+  voicePeers[key] = { pc, name: name || "Dragon", audio: null, iceQ: [] };
+  voiceStream.getTracks().forEach((t) => pc.addTrack(t, voiceStream));
+  wirePeer(key, pc);
+  pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => { if (voiceChannel) voiceChannel.send({ type: "broadcast", event: "offer", payload: { to: key, from: myVoiceKey(), name: you.name, sdp: pc.localDescription } }); }).catch(() => dropPeer(key));
+}
+async function onVoiceOffer(m) {
+  const p = m.payload || {}; if (!voiceOn || p.to !== myVoiceKey()) return;
+  let peer = voicePeers[p.from];
+  if (!peer) { const pc = new RTCPeerConnection(VOICE_ICE); peer = { pc, name: p.name || "Dragon", audio: null, iceQ: [] }; voicePeers[p.from] = peer; if (voiceStream) voiceStream.getTracks().forEach((t) => pc.addTrack(t, voiceStream)); wirePeer(p.from, pc); }
+  try {
+    await peer.pc.setRemoteDescription(p.sdp);
+    (peer.iceQ || []).splice(0).forEach((cd) => peer.pc.addIceCandidate(cd).catch(() => {}));
+    const a = await peer.pc.createAnswer(); await peer.pc.setLocalDescription(a);
+    if (voiceChannel) voiceChannel.send({ type: "broadcast", event: "answer", payload: { to: p.from, from: myVoiceKey(), sdp: peer.pc.localDescription } });
+  } catch (e) { dropPeer(p.from); }
+}
+async function onVoiceAnswer(m) {
+  const p = m.payload || {}; if (p.to !== myVoiceKey()) return;
+  const peer = voicePeers[p.from]; if (!peer) return;
+  try { await peer.pc.setRemoteDescription(p.sdp); (peer.iceQ || []).splice(0).forEach((cd) => peer.pc.addIceCandidate(cd).catch(() => {})); } catch (e) {}
+}
+function onVoiceIce(m) {
+  const p = m.payload || {}; if (p.to !== myVoiceKey()) return;
+  const peer = voicePeers[p.from]; if (!peer || !p.candidate) return;
+  if (peer.pc.remoteDescription) peer.pc.addIceCandidate(p.candidate).catch(() => {}); else (peer.iceQ = peer.iceQ || []).push(p.candidate);
+}
+function attachRemoteAudio(key, stream) {
+  const peer = voicePeers[key]; if (!peer) return;
+  let a = peer.audio;
+  if (!a) { a = document.createElement("audio"); a.autoplay = true; a.setAttribute("playsinline", ""); $("voiceAudio").appendChild(a); peer.audio = a; }
+  a.srcObject = stream; a.play().catch(() => {});
+  updateVoiceVolumes();
+}
+function dropPeer(key) {
+  const peer = voicePeers[key]; if (!peer) return;
+  try { peer.pc.close(); } catch (e) {}
+  if (peer.audio) peer.audio.remove();
+  delete voicePeers[key];
+}
+function updateVoiceVolumes() {
+  Object.entries(voicePeers).forEach(([key, peer]) => {
+    if (!peer.audio) return;
+    const rp = remotePeople[key];
+    let v = 0.8;
+    if (rp && rp.el) { const dx = (parseFloat(rp.el.style.left) || 50) - (you.x || 50), dy = (parseFloat(rp.el.style.top) || 50) - (you.y || 50); const d = Math.hypot(dx, dy); v = Math.max(0, Math.min(1, 1.15 - d / 55)); }
+    peer.audio.volume = v;
+  });
+}
+function startSpeakingMonitor() {
+  try {
+    voiceCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = voiceCtx.createMediaStreamSource(voiceStream);
+    const an = voiceCtx.createAnalyser(); an.fftSize = 512; src.connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    const iv = setInterval(() => {
+      if (!voiceOn) { clearInterval(iv); return; }
+      an.getByteTimeDomainData(buf);
+      let sum = 0; for (let i = 0; i < buf.length; i += 4) { const dd = (buf[i] - 128) / 128; sum += dd * dd; }
+      const loud = Math.sqrt(sum / (buf.length / 4)) > 0.045;
+      if (loud !== !!you.speaking) { you.speaking = loud; refreshBadges(you); }
+    }, 180);
+  } catch (e) {}
+}
 
 /* ---------- Offices: database-backed shelf, twin API, meeting inbox ---------- */
 async function dbOfficeResources(o) {
@@ -2064,8 +2198,9 @@ immWorld.addEventListener("click", (e) => {
   IMM.ty = Math.max(50, Math.min(WORLD_H - 50, e.clientY - wr.top));
 });
 const immKeys = {};
-document.addEventListener("keydown", (e) => { if (IMM.open && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) immKeys[e.key] = true; });
-document.addEventListener("keyup", (e) => { immKeys[e.key] = false; });
+const PAD = { up: false, down: false, left: false, right: false };
+document.addEventListener("keydown", (e) => { if (!IMM.open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; immKeys[k] = true; immKeys[e.key] = true; if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault(); });
+document.addEventListener("keyup", (e) => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; immKeys[k] = false; immKeys[e.key] = false; });
 function immZoneAt(x, y) { return IMM_ZONES.find((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) || null; }
 function updateImmCard(z) {
   IMM.zone = z ? z.id : null;
@@ -2128,6 +2263,9 @@ function exitCampus() {
   you.x = 50; you.y = 60; you.tx = 50; you.ty = 60;
 }
 if ($("coachOk")) $("coachOk").addEventListener("click", () => { $("coachCard").hidden = true; try { localStorage.setItem("sw-coached", "1"); } catch (e) {} });
+if ($("coachTour")) $("coachTour").addEventListener("click", () => { $("coachCard").hidden = true; try { localStorage.setItem("sw-coached", "1"); } catch (e) {} startTour(); });
+if ($("immHomeBtn")) $("immHomeBtn").addEventListener("click", () => { IMM.x = IMM.tx = 1100; IMM.y = IMM.ty = 700; if (typeof T3 !== "undefined") T3.camSnap = true; showToast("Back in the Commons."); });
+document.querySelectorAll(".pad-btn").forEach((b) => { const dir = b.dataset.pad; const on = (e) => { e.preventDefault(); PAD[dir] = true; }; const off = () => { PAD[dir] = false; }; b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off); b.addEventListener("lostpointercapture", off); b.addEventListener("contextmenu", (e) => e.preventDefault()); });
 if ($("immHelpBtn")) $("immHelpBtn").addEventListener("click", () => { if ($("coachCard")) $("coachCard").hidden = false; });
 if ($("immGoTo")) $("immGoTo").addEventListener("change", (e) => {
   const v = e.target.value; e.target.value = "";
@@ -2154,12 +2292,18 @@ function immLoop() {
   window.__immAlive = true;
   if (IMM.open) {
     IMM.frame++;
-    let kx = 0, ky = 0;
-    if (immKeys.ArrowLeft || immKeys.a) kx = -1;
-    if (immKeys.ArrowRight || immKeys.d) kx = 1;
-    if (immKeys.ArrowUp || immKeys.w) ky = -1;
-    if (immKeys.ArrowDown || immKeys.s) ky = 1;
-    if (kx || ky) { IMM.x = Math.max(40, Math.min(WORLD_W - 40, IMM.x + kx * 6)); IMM.y = Math.max(40, Math.min(WORLD_H - 40, IMM.y + ky * 6)); IMM.tx = IMM.x; IMM.ty = IMM.y; }
+    let fwd = 0, rgt = 0;
+    if (immKeys.ArrowUp || immKeys.w || PAD.up) fwd += 1;
+    if (immKeys.ArrowDown || immKeys.s || PAD.down) fwd -= 1;
+    if (immKeys.ArrowRight || immKeys.d || PAD.right) rgt += 1;
+    if (immKeys.ArrowLeft || immKeys.a || PAD.left) rgt -= 1;
+    if (fwd || rgt) {
+      let mx, my;
+      if (IMM.mode === "3d" && typeof T3 !== "undefined" && T3.yaw !== undefined) { const yaw = T3.yaw; mx = (-Math.sin(yaw)) * fwd + Math.cos(yaw) * rgt; my = (-Math.cos(yaw)) * fwd + (-Math.sin(yaw)) * rgt; }
+      else { mx = rgt; my = -fwd; }
+      const len = Math.hypot(mx, my) || 1, sp = immKeys.Shift ? 10.2 : 6;
+      IMM.x = Math.max(40, Math.min(WORLD_W - 40, IMM.x + (mx / len) * sp)); IMM.y = Math.max(40, Math.min(WORLD_H - 40, IMM.y + (my / len) * sp)); IMM.tx = IMM.x; IMM.ty = IMM.y;
+    }
     const dx = IMM.tx - IMM.x, dy = IMM.ty - IMM.y, dist = Math.hypot(dx, dy);
     if (dist > 4) {
       const s = Math.min(dist, 5.6);
@@ -2255,28 +2399,32 @@ function badgeSprite(kind, on) {
   s.scale.set(1.05, 1.05, 1);
   return s;
 }
-function makeAvatar3(styleIdx, name, isYou) {
+function makeAvatar3(styleIdx, name, isYou, build) {
   const st = AVATAR_STYLES[styleIdx % AVATAR_STYLES.length];
+  const female = build === "female";
+  const effHair = female && st.hairStyle === "short" ? "long" : st.hairStyle;
   const grp = new THREE.Group();
   const mat = (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.85 });
-  const skin = mat(st.skin), shirt = mat(st.shirt), hairM = mat(st.hair), dark = mat("#232a35");
+  const skin = mat(st.skin), shirt = mat(st.shirt), hairM = mat(st.hair), dark = mat("#3a4a63");
   const legGeo = new THREE.BoxGeometry(0.34, 0.85, 0.34); legGeo.translate(0, -0.4, 0);
   const legL = new THREE.Mesh(legGeo, dark); legL.position.set(-0.22, 0.88, 0);
   const legR = new THREE.Mesh(legGeo, dark); legR.position.set(0.22, 0.88, 0);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.64, 1.2, 14), shirt); body.position.y = 1.5;
-  const armGeo = new THREE.BoxGeometry(0.26, 0.95, 0.26); armGeo.translate(0, -0.4, 0);
-  const armL = new THREE.Mesh(armGeo, shirt); armL.position.set(-0.7, 2.0, 0);
-  const armR = new THREE.Mesh(armGeo, shirt); armR.position.set(0.7, 2.0, 0);
+  const shoeGeo = new THREE.BoxGeometry(0.36, 0.16, 0.58); const shoeM = mat("#1c1f26");
+  const shoeL = new THREE.Mesh(shoeGeo, shoeM); shoeL.position.set(-0.22, 0.08, 0.07);
+  const shoeR = new THREE.Mesh(shoeGeo, shoeM); shoeR.position.set(0.22, 0.08, 0.07);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(female ? 0.46 : 0.55, female ? 0.6 : 0.63, 1.2, 14), shirt); body.position.y = 1.5; if (!female) body.scale.x = 1.12;
+  const mkArm = (side) => { const g = new THREE.Group(); g.position.set(side * (female ? 0.62 : 0.74), 2.04, 0); const up = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.52, 0.27), shirt); up.position.y = -0.24; const fore = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.52, 0.22), skin); fore.position.y = -0.74; g.add(up, fore); return g; };
+  const armL = mkArm(-1), armR = mkArm(1);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.47, 18, 14), skin); head.position.y = 2.52;
   const cap = new THREE.Mesh(new THREE.SphereGeometry(0.5, 18, 12), hairM); cap.scale.set(1, 0.62, 1); cap.position.y = 2.72;
-  grp.add(legL, legR, body, armL, armR, head, cap);
+  grp.add(legL, legR, shoeL, shoeR, body, armL, armR, head, cap);
   const eyeM = mat("#20242c");
   const eyeGeo = new THREE.SphereGeometry(0.055, 8, 6);
   const eyeL = new THREE.Mesh(eyeGeo, eyeM); eyeL.position.set(-0.17, 2.56, 0.42);
   const eyeR = new THREE.Mesh(eyeGeo, eyeM); eyeR.position.set(0.17, 2.56, 0.42);
   grp.add(eyeL, eyeR);
-  if (st.hairStyle === "bun") { const bun = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), hairM); bun.position.set(0, 2.98, -0.16); grp.add(bun); }
-  if (st.hairStyle === "long") { const back = new THREE.Mesh(new THREE.BoxGeometry(0.78, 1.0, 0.18), hairM); back.position.set(0, 2.25, -0.44); grp.add(back); }
+  if (effHair === "bun") { const bun = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), hairM); bun.position.set(0, 2.98, -0.16); grp.add(bun); }
+  if (effHair === "long") { const back = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.3, 0.18), hairM); back.position.set(0, 2.12, -0.44); grp.add(back); [-0.43, 0.43].forEach((sx) => { const side = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 0.55), hairM); side.position.set(sx, 2.18, -0.06); grp.add(side); }); }
   const shC = document.createElement("canvas"); shC.width = shC.height = 128;
   const sg = shC.getContext("2d"); const grad = sg.createRadialGradient(64, 64, 6, 64, 64, 62);
   grad.addColorStop(0, "rgba(0,0,0,.42)"); grad.addColorStop(1, "rgba(0,0,0,0)");
@@ -2292,6 +2440,13 @@ function makeAvatar3(styleIdx, name, isYou) {
   const camB = badgeSprite("cam", false); camB.position.set(0.85, 3.2, 0); grp.add(camB);
   grp.traverse((o) => { if (o.isMesh && o.geometry.type !== "CircleGeometry" && o.geometry.type !== "RingGeometry") o.castShadow = true; });
   return { grp, legL, legR, armL, armR, eyeL, eyeR, label, micB, camB, phase: Math.random() * 6, micOn: null, camOn: null, name: name || "" };
+}
+function rebuildYou3() {
+  if (typeof T3 === "undefined" || !T3.youAv || !T3.scene) return;
+  const old = T3.youAv; T3.scene.remove(old.grp);
+  const av = makeAvatar3(you.style || 0, you.name || "You", true, you.build || "male");
+  T3.scene.add(av.grp); T3.youAv = av;
+  if (you.photo) setAvatar3Photo(av, you.photo);
 }
 function setAvatar3Photo(av, url) {
   if (!av || av.photoUrl === url) return;
@@ -2650,7 +2805,7 @@ function initThree() {
     { const z = zc("commons");
       const rug = new THREE.Mesh(new THREE.CircleGeometry(5.6, 26), new THREE.MeshStandardMaterial({ color: 0x14424e, roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(z.cx, 0.06, z.cz); T3.scene.add(rug);
       [[-6.5, 2.5, 0.5], [6.5, 2.5, -0.5], [0, -6.8, 0]].forEach(([ox, oz, ry]) => { const g = new THREE.Group(); g.position.set(z.cx + ox, 0, z.cz + oz); g.rotation.y = ry; T3.scene.add(g);
-        box3(3.6, 0.65, 1.35, 0x22355c, 0, 0.45, 0, g); box3(3.6, 1.15, 0.38, 0x22355c, 0, 0.85, -0.55, g); box3(3.1, 0.16, 1.0, 0xf26522, 0, 0.82, 0.05, g); box3(1.9, 0.32, 0.95, 0xb08954, 0, 0.18, 1.9, g); });
+        box3(3.6, 0.65, 1.35, 0x22355c, 0, 0.45, 0, g); box3(3.6, 1.15, 0.38, 0x22355c, 0, 0.85, -0.55, g); box3(3.1, 0.16, 1.0, 0xf26522, 0, 0.82, 0.05, g); box3(2.0, 0.44, 1.0, 0xb08954, 0, 0.24, 1.72, g); });
     }
     // Venture Studio dressed as the Cogswell Center: sticky-note wall and standing desks
     { const z = zc("studioA");
@@ -2659,7 +2814,7 @@ function initThree() {
     }
     // Game Dev Lab: rows of glowing PC stations and a playtest screen
     { const z = zc("studioB");
-      glow(8.5, 3.2, 0.14, 0x2e6da4, z.cx, 2.5, z.n + 0.2);
+      glow(8.5, 3.2, 0.14, 0x7fd4ff, z.cx, 2.5, z.n + 0.62);
       [-3.6, 3.6].forEach((oz) => { for (let i = 0; i < 4; i++) { const x = z.cx - 8.4 + i * 5.6; box3(2.3, 0.1, 0.95, 0x2a2f3a, x, 0.95, z.cz + oz); glow(1.2, 0.72, 0.05, 0x86e3ff, x, 1.5, z.cz + oz - 0.32); box3(0.36, 0.82, 0.72, 0x14171d, x + 0.85, 0.45, z.cz + oz); } });
     }
     // Simulation Lab dressed as the Dolby Atmos studio: acoustic walls, console, speaker arc
@@ -2697,7 +2852,7 @@ function initThree() {
         const pool = new THREE.Mesh(new THREE.CircleGeometry(0.95, 20), new THREE.MeshBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: 0.3, depthWrite: false })); pool.rotation.x = -Math.PI / 2; pool.position.set(z.cx + ox, 0.07, z.cz); T3.scene.add(pool); });
     }
   } catch (e) { /* dressing only: the campus stands without it */ }
-  T3.youAv = makeAvatar3(you.style || 0, you.name || "You", true);
+  T3.youAv = makeAvatar3(you.style || 0, you.name || "You", true, you.build || "male");
   T3.scene.add(T3.youAv.grp);
   T3.ray = new THREE.Raycaster();
   T3.floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -2772,7 +2927,7 @@ function threeLoop(t) {
       if (!av) {
         const nm = (el.querySelector(".pname") || {}).textContent || "Dragon";
         let h = 0; for (const ch of nm) h = (h * 31 + ch.charCodeAt(0)) % 997;
-        av = makeAvatar3(h % AVATAR_STYLES.length, nm, false);
+        av = makeAvatar3(h % AVATAR_STYLES.length, nm, false, el.dataset.build || "male");
         av.grp.position.set(w2uX(parseFloat(el.style.left) / 100 * WORLD_W || 1100), 0.5, w2uZ(parseFloat(el.style.top) / 100 * WORLD_H || 700));
         T3.scene.add(av.grp);
         T3.remoteMeshes.set(el, av);

@@ -163,6 +163,11 @@
     <div class="avatar-bar">
       <div class="avatar-pick">
         <div class="avatar-bar-title">Pick your avatar</div>
+        <div class="build-toggle" role="radiogroup" aria-label="Choose a look">
+          <button class="btn small on" id="buildMale" type="button">Male</button>
+          <button class="btn small" id="buildFemale" type="button">Female</button>
+          <span class="build-note">Plain tee and jeans for everyone. Wardrobe comes later.</span>
+        </div>
         <div class="avatar-picker" id="avatarPicker" role="radiogroup" aria-label="Choose your avatar"></div>
         <div class="photo-row">
           <label class="btn small" for="photoInput" style="cursor:pointer">Upload your photo</label>
@@ -396,12 +401,14 @@
 </div>
 
 <div id="toasts" aria-live="polite"></div>
+<div id="voiceAudio" hidden></div>
 <div id="roomChat">
   <div class="rc-head">
     <div><b>Room chat</b> <span class="rc-room" id="rcRoomName">The Commons</span></div>
     <button class="btn small ghost" id="rcMin" type="button" aria-label="Minimize chat">–</button>
   </div>
   <div id="rcBody">
+    <div class="rc-voice" id="rcVoice">Voice is off. Turn your mic on and the people in this room can hear you.</div>
     <div class="rc-roster" id="rcRoster"></div>
     <div class="rc-msgs" id="rcMsgs"></div>
     <form class="rc-form" id="rcForm">
@@ -440,6 +447,7 @@
         <option value="advisors">Entrepreneurship Studio</option>
         <option value="departments">Departments</option>
       </select>
+      <button class="btn small" id="immHomeBtn" type="button">Back to the Commons</button>
       <button class="btn small" id="immHelpBtn" type="button">How to move</button>
       <button class="btn small" id="immViewBtn" type="button">Overview camera</button>
       <button class="btn small" id="immModeBtn" type="button">2D map</button>
@@ -455,15 +463,21 @@
     </div>
   </div>
   <div id="coachCard" hidden>
-    <div class="imm-card-title">You are inside the campus</div>
-    <p class="imm-card-body">Click or tap anywhere to walk there. Drag to look around, scroll to zoom, and the camera follows behind you as you walk. Glowing doors lead into rooms like Faculty Row and the Classrooms, and the Go to menu up top jumps you straight to any place. Press Escape to step back out.</p>
-    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn small primary" id="coachOk" type="button">Got it</button></div>
+    <div class="imm-card-title">First time inside? It is easy.</div>
+    <p class="imm-card-body">Walk with the W A S D keys or the arrow keys, or just click anywhere and you will walk there. On a phone or trackpad, hold the arrow pad in the corner. Drag to look around. Glowing doors lead into rooms, the Go to menu up top jumps anywhere, and Back to the Commons always brings you home.</p>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn small primary" id="coachOk" type="button">Got it</button><button class="btn small" id="coachTour" type="button">Take the tour</button></div>
   </div>
   <div id="immSheet" hidden>
     <div class="imm-sheet-head"><b id="immSheetTitle"></b><button class="btn small" id="immSheetBack" type="button">Back to the floor</button></div>
     <div id="immSheetBody"></div>
   </div>
-  <div id="immHint">Click to walk &nbsp;·&nbsp; Drag to look around &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Arrow keys work too &nbsp;·&nbsp; Glowing doors lead inside</div>
+  <div id="immPad" aria-label="Walk">
+    <button type="button" class="pad-btn pad-up" data-pad="up" aria-label="Walk forward">&#9650;</button>
+    <button type="button" class="pad-btn pad-left" data-pad="left" aria-label="Walk left">&#9664;</button>
+    <button type="button" class="pad-btn pad-down" data-pad="down" aria-label="Walk back">&#9660;</button>
+    <button type="button" class="pad-btn pad-right" data-pad="right" aria-label="Walk right">&#9654;</button>
+  </div>
+  <div id="immHint">Walk: W A S D or arrow keys &nbsp;·&nbsp; Or click anywhere to walk there &nbsp;·&nbsp; Drag to look around &nbsp;·&nbsp; Hold Shift to hurry &nbsp;·&nbsp; Glowing doors lead inside</div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
