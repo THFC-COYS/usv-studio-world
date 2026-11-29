@@ -131,6 +131,7 @@ PEOPLE.forEach((p) => makePersonEl(p, false));
 makePersonEl(you, true);
 
 function refreshBadges(p) {
+  if (p === you && typeof syncImmToggles === "function") syncImmToggles();
   const badges = p.el.querySelectorAll(".badge");
   badges[0].innerHTML = micSVG(p.mic);
   badges[0].classList.toggle("on", p.mic);
@@ -164,7 +165,7 @@ function tick(now) {
       if (Math.abs(p.x - (p._lx ?? -99)) > 0.01 || Math.abs(p.y - (p._ly ?? -99)) > 0.01) { p.el.style.left = p.x + "%"; p.el.style.top = p.y + "%"; p._lx = p.x; p._ly = p.y; }
       const wk = dist >= 0.4; if (p._wk !== wk) { p.el.classList.toggle("walking", wk); p._wk = wk; }
     }
-    if (p.mic && Math.random() < 0.02) p.el.querySelector(".mic").classList.toggle("speaking");
+    /* speaking state is real now; no simulated flicker */
   });
   requestAnimationFrame(tick);
 }
@@ -995,12 +996,13 @@ const remotePeople = {}, seenRemote = {};
 function myPresenceState() {
   return { name: you.name, role: you.role || "Student", style: you.style || 0, build: you.build || "male", photo: you.photo || null, mic: !!you.mic, cam: !!you.cam, speaking: !!you.speaking, x: Math.round((you.x || 50) * 10) / 10, y: Math.round((you.y || 50) * 10) / 10 };
 }
+function myPresenceKey() { return currentSession ? currentSession.user.id : rcKey; }
 function renderRemote() {
-  if (!presenceChannel || !currentSession) return;
+  if (!presenceChannel || (!currentSession && !guestMode)) return;
   const state = presenceChannel.presenceState();
   const live = new Set();
   Object.entries(state).forEach(([key, states]) => {
-    if (key === currentSession.user.id || !states.length) return;
+    if (key === myPresenceKey() || !states.length) return;
     live.add(key);
     const s = states[states.length - 1];
     let p = remotePeople[key];
@@ -1014,9 +1016,11 @@ function renderRemote() {
       if (!seenRemote[key]) { seenRemote[key] = true; logEvent(s.name, "walked in (real, signed in)"); }
     }
     p.mic = s.mic; p.cam = s.cam; p.name = s.name;
+    if ((s.style || 0) !== (p.style || 0)) { p.style = s.style || 0; p.el.dataset.style = p.style; p.el.querySelector(".avatar-body").innerHTML = avatarHTML(p); }
+    p.el.dataset.mic = p.mic ? "1" : ""; p.el.dataset.cam = p.cam ? "1" : ""; p.el.dataset.role = s.role || "";
     if ((s.photo || null) !== (p.photo || null)) { p.photo = s.photo || null; p.el.querySelector(".avatar-body").innerHTML = avatarHTML(p); p.el.dataset.photo = p.photo || ""; }
     if ((s.build || "male") !== (p.build || "male")) { p.build = s.build || "male"; p.el.dataset.build = p.build; p.el.querySelector(".avatar-body").innerHTML = avatarHTML(p); }
-    p.speaking = !!s.speaking;
+    p.speaking = !!s.speaking; p.el.dataset.speaking = p.speaking ? "1" : "";
     p.el.querySelector(".pname").textContent = s.name;
     p.el.style.left = (s.x || 50) + "%"; p.el.style.top = (s.y || 50) + "%";
     refreshBadges(p);
@@ -1026,8 +1030,8 @@ function renderRemote() {
   });
 }
 function startPresence() {
-  if (!sb || !currentSession || presenceChannel) return;
-  presenceChannel = sb.channel("campus-floor-v1", { config: { presence: { key: currentSession.user.id } } });
+  if (!sb || (!currentSession && !guestMode) || presenceChannel) return;
+  presenceChannel = sb.channel("campus-floor-v1", { config: { presence: { key: myPresenceKey() } } });
   presenceChannel.on("presence", { event: "sync" }, renderRemote);
   presenceChannel.subscribe(async (status) => {
     if (status === "SUBSCRIBED") {
@@ -1036,7 +1040,7 @@ function startPresence() {
       if (d) d.classList.add("live"); if (t) t.textContent = "Campus systems: live (accounts, presence, database connected)";
     }
   });
-  presenceTimer = setInterval(() => { if (presenceChannel && currentSession) presenceChannel.track(myPresenceState()); }, 2500);
+  presenceTimer = setInterval(() => { if (presenceChannel && (currentSession || guestMode)) presenceChannel.track(myPresenceState()); }, 2500);
 }
 function stopPresence() {
   if (typeof stopVoice === "function") stopVoice();
@@ -2028,6 +2032,8 @@ setInterval(() => { if (currentSession && myProfile && myProfile.role === "Facul
 let guestMode = null;
 function enterGuest(kind) {
   guestMode = kind;
+  you.role = "Guest";
+  startPresence();
   $("authGate").hidden = true;
   $("guestChip").hidden = false;
   you.name = kind === "veteran" ? "Veteran guest" : "Future Dragon";
@@ -2158,7 +2164,7 @@ const IMM_ZONES = [
   { id: "studioB", name: "Game Dev Lab", sub: "Playtests and builds", x: 1520, y: 60, w: 620, h: 420, tint: "rgba(124,58,237,.32)" },
   { id: "commons", name: "The Commons", sub: "Where the campus meets", x: 850, y: 520, w: 500, h: 360, tint: "rgba(242,101,34,.20)" },
   { id: "critique", name: "Critique Wall", sub: "Work in the open", x: 60, y: 560, w: 620, h: 420, tint: "rgba(29,158,117,.30)" },
-  { id: "defense", name: "Defense Room", sub: "Mastery is proved here", x: 1520, y: 560, w: 620, h: 420, tint: "rgba(163,45,45,.32)", sheet: "galleryPanel", sheetTitle: "The Gallery" },
+  { id: "defense", name: "Defense Room", sub: "Mastery is proved here", x: 1520, y: 560, w: 620, h: 420, tint: "rgba(163,45,45,.32)" },
   { id: "library", name: "Learning Resource Center", sub: "Sources, tutors, quiet", x: 760, y: 980, w: 320, h: 360, tint: "rgba(146,104,20,.34)" },
   { id: "gallery", name: "The Gallery", sub: "The audience is in the room", x: 1120, y: 980, w: 320, h: 360, tint: "rgba(180,120,10,.34)", sheet: "galleryPanel", sheetTitle: "The Gallery" },
 ];
@@ -2266,6 +2272,9 @@ function exitCampus() {
 if ($("coachOk")) $("coachOk").addEventListener("click", () => { $("coachCard").hidden = true; try { localStorage.setItem("sw-coached", "1"); } catch (e) {} });
 if ($("coachTour")) $("coachTour").addEventListener("click", () => { $("coachCard").hidden = true; try { localStorage.setItem("sw-coached", "1"); } catch (e) {} startTour(); });
 if ($("immHomeBtn")) $("immHomeBtn").addEventListener("click", () => { IMM.x = IMM.tx = 1100; IMM.y = IMM.ty = 700; if (typeof T3 !== "undefined") { T3.camSnap = true; T3.yaw = 0; T3.pitch = 0.36; T3.dist = 17; } showToast("Back in the Commons."); });
+if ($("immMicBtn")) $("immMicBtn").addEventListener("click", () => { const b = $("micBtn"); if (b) b.click(); });
+if ($("immCamBtn")) $("immCamBtn").addEventListener("click", () => { const b = $("camBtn"); if (b) b.click(); });
+function syncImmToggles() { const m = $("immMicBtn"), c = $("immCamBtn"); if (m) m.textContent = you.mic ? "Mic: On" : "Mic: Off"; if (c) c.textContent = you.cam ? "Camera: On" : "Camera: Off"; }
 document.querySelectorAll(".pad-btn").forEach((b) => { const dir = b.dataset.pad; const on = (e) => { e.preventDefault(); PAD[dir] = true; }; const off = () => { PAD[dir] = false; }; b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off); b.addEventListener("lostpointercapture", off); b.addEventListener("contextmenu", (e) => e.preventDefault()); });
 if ($("immHelpBtn")) $("immHelpBtn").addEventListener("click", () => { if ($("coachCard")) $("coachCard").hidden = false; });
 if ($("immGoTo")) $("immGoTo").addEventListener("change", (e) => {
@@ -2322,9 +2331,9 @@ function immLoop() {
     if ((z ? z.id : null) !== IMM.zone) updateImmCard(z);
     const p = IMM_PORTALS.find((p) => IMM.x >= p.x - 8 && IMM.x <= p.x + p.w + 8 && IMM.y >= p.y - 8 && IMM.y <= p.y + p.h + 8);
     if (p && $("immSheet").hidden) {
-      if (IMM.dwellId === p.id) { if (++IMM.dwellT > 45) { openSheet(p.sheet, p.title); IMM.dwellId = null; IMM.dwellT = 0; } }
+      if (IMM.dwellId === p.id) { IMM.dwellIdx = IMM_PORTALS.indexOf(p); if (++IMM.dwellT > 100) { openSheet(p.sheet, p.title); IMM.dwellId = null; IMM.dwellT = 0; IMM.dwellIdx = -1; } }
       else { IMM.dwellId = p.id; IMM.dwellT = 0; }
-    } else { IMM.dwellId = null; IMM.dwellT = 0; }
+    } else { IMM.dwellId = null; IMM.dwellT = 0; IMM.dwellIdx = -1; }
     if (IMM.frame % 90 === 0) {
       document.querySelectorAll("#space2d .person.remote").forEach((el) => immWorld.appendChild(el));
       const tally = {};
@@ -2394,9 +2403,10 @@ function labelSprite(text, sub, wUnits) {
   const lw = (wUnits || 7.5) * (pillW + 20) / 1024; s.scale.set(lw, lw * (sub ? 0.255 : 0.19), 1);
   return s;
 }
-function badgeSprite(kind, on) {
+function badgeSprite(kind, on, speaking) {
   const c = document.createElement("canvas"); c.width = 96; c.height = 96;
   const g = c.getContext("2d");
+  if (speaking && on) { g.strokeStyle = "#1d9e62"; g.lineWidth = 5; g.beginPath(); g.arc(48, 48, 43, 0, Math.PI * 2); g.stroke(); }
   g.fillStyle = on ? "#1d9e62" : "#5b6b82"; g.beginPath(); g.arc(48, 48, 42, 0, Math.PI * 2); g.fill();
   g.fillStyle = "#fff";
   if (kind === "mic") { g.beginPath(); g.roundRect(40, 22, 16, 30, 8); g.fill(); g.fillRect(46, 56, 4, 12); g.beginPath(); g.arc(48, 40, 16, Math.PI * 0.1, Math.PI * 0.9); g.lineWidth = 5; g.strokeStyle = "#fff"; g.stroke(); }
@@ -2416,7 +2426,7 @@ function avTex(kind) {
 }
 let __shadowTex = null;
 function avatarShadowTex() { if (__shadowTex) return __shadowTex; const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"); const rg = g.createRadialGradient(64, 64, 6, 64, 64, 62); rg.addColorStop(0, "rgba(10,16,28,0.34)"); rg.addColorStop(1, "rgba(10,16,28,0)"); g.fillStyle = rg; g.fillRect(0, 0, 128, 128); __shadowTex = new THREE.CanvasTexture(c); return __shadowTex; }
-function makeAvatar3(styleIdx, name, isYou, build) {
+function makeAvatar3(styleIdx, name, isYou, build, sub) {
   const st = AVATAR_STYLES[styleIdx % AVATAR_STYLES.length];
   const female = build === "female";
   const effHair = female && st.hairStyle === "short" ? "long" : st.hairStyle;
@@ -2464,7 +2474,7 @@ function makeAvatar3(styleIdx, name, isYou, build) {
   }
   const sh = new THREE.Mesh(new THREE.CircleGeometry(0.62, 20), new THREE.MeshBasicMaterial({ map: avatarShadowTex(), transparent: true, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; grp.add(sh);
-  const label = labelSprite(name || "You", null, 5); label.position.y = 3.3; grp.add(label);
+  const label = labelSprite(name || "You", sub || null, 5); label.position.y = 3.3; grp.add(label);
   const micB = badgeSprite("mic", false); micB.position.set(-0.78, 3.0, 0); grp.add(micB);
   const camB = badgeSprite("cam", false); camB.position.set(0.78, 3.0, 0); grp.add(camB);
   grp.traverse((o) => { if (o.isMesh && o.geometry.type !== "CircleGeometry" && o.geometry.type !== "RingGeometry") o.castShadow = true; });
@@ -2498,11 +2508,12 @@ function setAvatar3Photo(av, url) {
   };
   img.src = url;
 }
-function setBadge(av, kind, on) {
+function setBadge(av, kind, on, speaking) {
   const key = kind === "mic" ? "micOn" : "camOn";
-  if (av[key] === on) return;
-  av[key] = on;
-  const fresh = badgeSprite(kind, on);
+  const skey = kind + "Speaking";
+  if (av[key] === on && av[skey] === !!speaking) return;
+  av[key] = on; av[skey] = !!speaking;
+  const fresh = badgeSprite(kind, on, speaking);
   const oldS = kind === "mic" ? av.micB : av.camB;
   fresh.position.copy(oldS.position);
   av.grp.remove(oldS); av.grp.add(fresh);
@@ -2976,7 +2987,7 @@ function threeLoop(t) {
   swingWalk(T3.youAv, moving, dt);
   T3.youAv.grp.position.set(yx, 0.5 + (moving ? Math.abs(Math.sin(T3.youAv.phase)) * 0.045 : 0), yz);
   setAvatarName(T3.youAv, you.name || "You");
-  setBadge(T3.youAv, "mic", !!you.mic);
+  setBadge(T3.youAv, "mic", !!you.mic, !!you.speaking);
   setBadge(T3.youAv, "cam", !!you.cam);
   if (T3.frame % 20 === 0) {
     const seen = new Set();
@@ -2985,8 +2996,7 @@ function threeLoop(t) {
       let av = T3.remoteMeshes.get(el);
       if (!av) {
         const nm = (el.querySelector(".pname") || {}).textContent || "Dragon";
-        let h = 0; for (const ch of nm) h = (h * 31 + ch.charCodeAt(0)) % 997;
-        av = makeAvatar3(h % AVATAR_STYLES.length, nm, false, el.dataset.build || "male");
+        av = makeAvatar3(parseInt(el.dataset.style || "0", 10) || 0, nm, false, el.dataset.build || "male", el.dataset.role === "Faculty" ? "Faculty" : el.dataset.role === "Guest" ? "Guest" : null);
         av.grp.position.set(w2uX(parseFloat(el.style.left) / 100 * WORLD_W || 1100), 0.5, w2uZ(parseFloat(el.style.top) / 100 * WORLD_H || 700));
         T3.scene.add(av.grp);
         T3.remoteMeshes.set(el, av);
@@ -2994,9 +3004,8 @@ function threeLoop(t) {
       setAvatar3Photo(av, el.dataset.photo || null);
       av.tx = w2uX((parseFloat(el.style.left) || 50) / 100 * WORLD_W);
       av.tz = w2uZ((parseFloat(el.style.top) || 50) / 100 * WORLD_H);
-      const micEl = el.querySelector(".mic"), camEl = el.querySelector(".cam");
-      setBadge(av, "mic", micEl ? !micEl.classList.contains("off") : false);
-      setBadge(av, "cam", camEl ? !camEl.classList.contains("off") : false);
+      setBadge(av, "mic", el.dataset.mic === "1", el.dataset.speaking === "1");
+      setBadge(av, "cam", el.dataset.cam === "1");
     });
     T3.remoteMeshes.forEach((av, el) => { if (!seen.has(el)) { T3.scene.remove(av.grp); T3.remoteMeshes.delete(el); } });
   }
@@ -3008,7 +3017,7 @@ function threeLoop(t) {
     swingWalk(av, Math.hypot(dx, dz) > 0.25, dt);
     av.grp.position.y = 0.5 + (Math.hypot(dx, dz) > 0.25 ? Math.abs(Math.sin(av.phase)) * 0.045 : 0);
   });
-  T3.portals.forEach((p, i) => { const pulse = 1.05 + Math.sin(t / 480 + i) * 0.45; p.curtain.material.opacity = 0.08 + (pulse - 0.6) * 0.075; });
+  T3.portals.forEach((p, i) => { if (IMM.dwellIdx === i) { p.curtain.material.opacity = 0.1 + (IMM.dwellT / 100) * 0.55; return; } const pulse = 1.05 + Math.sin(t / 480 + i) * 0.45; p.curtain.material.opacity = 0.08 + (pulse - 0.6) * 0.075; });
   if (T3.frame % 15 === 0 && T3.zoneLabels) T3.zoneLabels.forEach((l) => { const d = T3.camera.position.distanceTo(l.position); l.material.opacity = d < 11 ? 0.12 : d > 22 ? 1 : 0.12 + (d - 11) / 11 * 0.88; });
   if (T3.clouds) T3.clouds.forEach((c, i) => { c.position.x += 0.01 + i * 0.0013; if (c.position.x > 320) c.position.x = -320; });
   if (T3.rings) T3.rings.forEach((r) => { const s = ((t / 1700 + r.off) % 1); r.m.scale.setScalar(0.4 + s * 2.7); r.m.material.opacity = 0.5 * (1 - s); });
