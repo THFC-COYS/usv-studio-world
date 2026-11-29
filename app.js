@@ -484,15 +484,15 @@ const crestSVG = (w) => `<svg width="${w}" viewBox="0 0 96 104"><path d="M48 4 L
 const pennantSVG = `<svg width="128" height="26" viewBox="0 0 128 26"><path d="M2 3 Q64 13 126 3" stroke="#0F2040" stroke-width="1.8" fill="none"/><path d="M10 5 L28 8 L19 23 Z" fill="#F26522"/><path d="M36 8 L54 10 L45 24 Z" fill="#0F2040"/><path d="M62 10 L80 10 L71 24 Z" fill="#e3a008"/><path d="M88 9 L106 7 L97 22 Z" fill="#1f8a8a"/><path d="M112 6 L124 4 L118 17 Z" fill="#F26522"/></svg>`;
 const EXTRA_FURN = {
   commons: [[crestSVG(150), 34, 30, "medallion"], [pennantSVG, 30, 1, ""]],
-  gallery: [[crestSVG(52), 76, 5, "plaque"]],
   studioA: [[pennantSVG, 30, 1, ""]],
-  studioB: [[pennantSVG, 30, 1, ""]],
 };
 Object.entries(EXTRA_FURN).forEach(([zid, items]) => {
+  const host = zoneEls[zid];
+  if (!host) return; // a retired zone's stamps must never kill boot (emergency fix 2026-11-29: gallery/studioB entries survived R1 here and threw at line 495, halting all of app.js)
   items.forEach(([svg, fx, fy, cls]) => {
     const f = document.createElement("div");
     f.className = "furn " + cls; f.style.left = fx + "%"; f.style.top = fy + "%";
-    f.innerHTML = svg; zoneEls[zid].appendChild(f);
+    f.innerHTML = svg; host.appendChild(f);
   });
 });
 const PHASES = ["morning", "midday", "golden", "evening"];
