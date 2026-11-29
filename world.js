@@ -1,0 +1,1402 @@
+/* USV Studio World, reinvented build (2026-11-29).
+   Three spaces only: The Commons, The Classrooms, Faculty Row.
+   Reliability rules: every subsystem guarded, every load has a timeout and an
+   honest fallback, collision is one list of axis-aligned boxes, arrivals face
+   the room. See REINVENTION.md. The old build lives in app-legacy.js. */
+"use strict";
+
+/* ================= PURE CORE BEGIN =================
+   Zones, walls, collision, and the 2D fit. No DOM, no THREE: the node harness
+   extracts this section and tests it before every push. */
+const WORLD = { w: 2200, h: 1400, cx: 1100, cy: 700, px: 20 }; // IMM px, 20 px = 1 unit
+const SPEEDS = { walk: 4.8, sprint: 8.16, clickCap: 4.48, clickFloor: 1.12 };
+const ZONES = [
+  { id: "commons", name: "The Commons", sub: "Where the campus meets", x: 850, y: 520, w: 500, h: 360,
+    spawn: { x: 1100, y: 716 }, face: { x: 0, y: -1 }, tint: "rgba(242,101,34,.16)", floor: 0xE4DCCB,
+    body: "The social heart of the building. Sit with your crew, see who is around, and read the student work on the north wall. Presence is the point: a place, not a message board." },
+  { id: "classroom", name: "The Classroom", sub: "Mission Control · ENT 595", x: 90, y: 1010, w: 620, h: 320,
+    spawn: { x: 400, y: 1245 }, face: { x: 0, y: -1 }, tint: "rgba(37,99,235,.13)", floor: 0xE3DED2,
+    body: "The Founder Residency meets here: rows facing the board, a teacher desk, and the week's rhythm on the wall. The class board, with the syllabus, the lecture, and the hints, opens from this card." },
+  { id: "faculty", name: "Faculty Row", sub: "Offices, office hours, digital twins", x: 1620, y: 1000, w: 440, h: 390,
+    spawn: { x: 1682, y: 1352 }, face: { x: 0, y: -1 }, tint: "rgba(31,58,95,.13)", floor: 0xD9CFBB,
+    body: "Every door on the hall is a professor's office: their board, their shelf, their notebook, and a digital twin who answers at any hour. If the door is open, walk in." },
+];
+function zoneAt(x, y) { for (const z of ZONES) if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) return z; return null; }
+function w2uX(x) { return (x - WORLD.cx) / WORLD.px; }
+function w2uZ(y) { return (y - WORLD.cy) / WORLD.px; }
+function u2wX(u) { return u * WORLD.px + WORLD.cx; }
+function u2wY(u) { return u * WORLD.px + WORLD.cy; }
+
+/* The hallway: corridor center x, door bays (IMM y) on each side. Greg's
+   modeled office sits east of the corridor; its box and south door are here. */
+const HALLC = { cx: 1682, wallW: 1646, wallE: 1718, top: 1012, bottom: 1310, doorsW: [1082, 1166, 1250], doorsE: [1082, 1166, 1250] };
+const OFFICE_BOX = { x: 1868, y: 1131, w: 64, h: 86 }; // Greg's office shell, IMM px
+const OFFICE_DOOR = { x: 1900, gap: 44, landIn: { x: 1900, y: 1196 }, landOut: { x: 1900, y: 1240 } };
+
+/* Large furniture footprints (IMM px). The 3D dressing reads the same boxes,
+   so what you see is exactly what you collide with. */
+const FURN_BOXES = [
+  { id: "sofaA", x: 958, y: 596, w: 92, h: 40 }, { id: "sofaB", x: 1150, y: 596, w: 92, h: 40 },
+  { id: "sofaC", x: 1040, y: 790, w: 120, h: 38 },
+  { id: "bookcase", x: 866, y: 640, w: 26, h: 150 }, { id: "readtable", x: 878, y: 668, w: 68, h: 44 },
+  { id: "coffee", x: 1300, y: 652, w: 24, h: 96 },
+  { id: "stations1", x: 160, y: 1183, w: 480, h: 18 }, { id: "stations2", x: 160, y: 1263, w: 480, h: 18 },
+  { id: "teacherdesk", x: 328, y: 1050, w: 72, h: 32 },
+];
+function buildWalls() {
+  const W = [], T = 12;
+  const seg = (x, y, w, h) => W.push({ x, y, w, h });
+  for (const z of ZONES) {
+    seg(z.x - T / 2, z.y - T / 2, z.w + T, T);                       // north, full
+    seg(z.x - T / 2, z.y, T, z.h * 0.45);                           // west, north part (south entry open)
+    seg(z.x + z.w - T / 2, z.y, T, z.h * 0.45);                     // east, north part
+  }
+  // Hallway corridor: cap, and both sides with 44px gaps at each door bay.
+  seg(HALLC.wallW - 6, HALLC.top - 14, (HALLC.wallE - HALLC.wallW) + 12, 12);
+  for (const side of ["wallW", "wallE"]) {
+    const wx = HALLC[side] - 6, doors = (side === "wallW" ? HALLC.doorsW : HALLC.doorsE).slice().sort((a, b) => a - b);
+    let cur = HALLC.top;
+    for (const dy of doors) { const g0 = dy - 22, g1 = dy + 22; if (g0 > cur) seg(wx, cur, 12, g0 - cur); cur = g1; }
+    if (cur < HALLC.bottom) seg(wx, cur, 12, HALLC.bottom - cur);
+  }
+  // Greg's office shell: full walls, one gap at the south door.
+  const o = OFFICE_BOX;
+  seg(o.x - 4, o.y - 4, o.w + 8, 8);
+  seg(o.x - 4, o.y, 8, o.h); seg(o.x + o.w - 4, o.y, 8, o.h);
+  const dg0 = OFFICE_DOOR.x - OFFICE_DOOR.gap / 2, dg1 = OFFICE_DOOR.x + OFFICE_DOOR.gap / 2;
+  seg(o.x - 4, o.y + o.h - 4, (dg0 - (o.x - 4)), 8); seg(dg1, o.y + o.h - 4, (o.x + o.w + 4) - dg1, 8);
+  for (const f of FURN_BOXES) seg(f.x, f.y, f.w, f.h);
+  return W;
+}
+const WALLS = buildWalls();
+function hitWall(x, y, r) {
+  r = r || 9;
+  for (const w of WALLS) if (x > w.x - r && x < w.x + w.w + r && y > w.y - r && y < w.y + w.h + r) return true;
+  return false;
+}
+/* Axis-separated move: try x with the old y, then y with the new x. A walker
+   slides along walls and can never wedge diagonally into a corner. */
+function moveCollide(px, py, nx, ny) {
+  let x = px, y = py;
+  if (!hitWall(nx, py)) x = nx;
+  if (!hitWall(x, ny)) y = ny;
+  return { x, y };
+}
+/* 2D fit: reserve a 64px top strip (HUD) and a 232px bottom dock on wide
+   screens so no card ever parks under the chrome (fix wave 2 arithmetic). */
+function fitMap(vw, vh) {
+  const top = 64, bottom = vw > 900 ? 232 : 120;
+  const availW = vw - 24, availH = Math.max(200, vh - top - bottom);
+  const s = Math.min(availW / WORLD.w, availH / WORLD.h);
+  return { s, ox: (vw - WORLD.w * s) / 2, oy: top + (availH - WORLD.h * s) / 2, top, bottom };
+}
+/* ================= PURE CORE END ================= */
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+window.__swHealth = { build: "reinvention-2026-11-29", errors: [] };
+function swFail(where, e) {
+  const msg = (e && e.message) || String(e);
+  window.__swHealth.errors.push({ where, message: msg });
+  window.__swHealth["fail:" + where] = msg;
+  console.error("[SW]", where, e);
+}
+function guard(where, fn) { try { return fn(); } catch (e) { swFail(where, e); } }
+let toastTimer = null;
+function showToast(msg, ms) {
+  const t = $("toast"); if (!t) return;
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms || 3400);
+}
+
+/* ---------- Supabase (same project, schema, and anon key as always) ---------- */
+const SUPABASE_URL = "https://ftlcfpxdfiiiivmhbdth.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ0bGNmcHhkZmlpaWl2bWhiZHRoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4ODU5MjUsImV4cCI6MjExMTQ2MTkyNX0.E9CCI296OZdFc3Xld8QhCOoUS4prTrQYKSx5OjgOsv8";
+let sb = null;
+try { if (window.supabase) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) { sb = null; }
+if (!sb) window.__swHealth.sb = "unavailable";
+
+/* ---------- Shared state ---------- */
+const AV_COLORS = [0x2E5E4E, 0x274690, 0x93322E, 0x7C3AED, 0x1D8A68, 0xB45F06, 0x31597F, 0x6D3FC4];
+const you = { name: "Future Dragon", color: AV_COLORS[1], build: 0, el: null, av: null };
+let currentSession = null, myProfile = null, guestMode = false;
+const IMM = { open: false, mode: "3d", view: "walk", x: 1100, y: 716, tx: 1100, ty: 716, dirX: 0, dirY: -1, moving: false, sitting: null, nearSeat: null, nearDoor: null, zone: null, lastT: 0, yaw: Math.PI };
+function colorFor(name) { let h = 0; for (let i = 0; i < String(name).length; i++) h = (h * 31 + String(name).charCodeAt(i)) >>> 0; return AV_COLORS[h % AV_COLORS.length]; }
+function logEvent(who, what) { /* activity feed is cut in this build; kept as a no-op so ported panel code runs unchanged */ }
+
+/* ---------- Offices and twins (ported verbatim from the proven build) ---------- */
+const OFFICES = [
+  { name: "Prof. Greg Lucas", title: "Faculty, Entrepreneurship", course: "ENT 595: The Founder Residency", hours: "Mondays and Fridays, 11:00 AM to 12:00 PM Pacific", open: true, demo: true,
+    pinned: ["Week 4 Operating Report rubric, on the desk", "Demo Day jury invitations, going out this week", "Office door rule: if it is open, walk in"],
+    blurb: "The founding faculty office on the row, shown as a sample. Board reviews, venture questions, and the occasional hard truth about your evidence, delivered kindly." },
+  { name: "Dr. Osei", title: "Faculty, Juries and Defenses", course: "Founder Defense panels", hours: "By appointment, booked through the Defense Clerk", open: false, demo: true,
+    pinned: ["Friday defense roster", "Jury scoring sheets, sealed until the defense"],
+    blurb: "The defense office. Knock and leave a note; jury business runs on a schedule, not on drop-ins." },
+  { name: "Ruth D.", title: "Faculty, Academics", course: "Curriculum and the studio catalog", hours: "Tuesdays and Thursdays, 2:00 to 3:30 PM Pacific", open: true, demo: true,
+    pinned: ["Studio catalog, next term draft", "Faculty twin charter template"],
+    blurb: "Where courses get designed. Faculty and students both welcome when the door is open." },
+];
+let myOffice = null, visitingOffice = null;
+const OFFICE_EXTRAS = {
+  "Prof. Greg Lucas": {
+    resources: [
+      { type: "Reading", title: "The Founder Residency one-pager", note: "The course in one page: coursework ends, the company runs. Part 1 proposed, Part 2 proves." },
+      { type: "Notes", title: "Sample Week 4 Operating Report (pAIgeBreaker)", note: "Deliberately basic. One page, the shipped thing with a live link, an honest map, one decision. This is the floor, not the ceiling." },
+      { type: "Slides", title: "How to run a Tuesday board meeting", note: "Chair's deck: sprint first, evidence second, decision last. Twelve slides." },
+      { type: "Video", title: "Welcome to my office (2 min)", note: "Video card. In production the recording plays here; this prototype carries the title card and the transcript line: walk in any time the door is open." },
+      { type: "Reading", title: "ENT 595 syllabus, Founder Residency edition", note: "The full syllabus: rhythm, grading, the Ledger, and the Founder Defense Package." },
+    ],
+    twin: {
+      expertise: "entrepreneurship, venture evidence, and AI in education",
+      style: "Direct, warm, evidence first. Every claim gets a label: Known, Partly supported, Untested, or Contradicted.",
+      latePolicy: "Weekly labs and Operating Reports: up to 3 days late at 10 percent per day, then not accepted. Sprints run in session; an approved absence makes the sprint up the same week. The final Founder Defense Package is not accepted late outside the Incomplete process. Week 4 carried a one-time extra week with no penalty for the holiday.",
+      grading: "Reports are graded on the quality of the decision and the honesty of the evidence map, not on how big the numbers are. A pivot or a stop on strong evidence can earn full credit.",
+      topics: [
+        { keys: ["operating report", "report"], answer: "One page, investor-update format. The heart is the shipped thing with a live link. Then the honest map of where the venture actually stands, and one decision it forces. Stage decides which extras apply: a first landing page is a complete Week 4." },
+        { keys: ["evidence", "interview", "ledger", "conversation"], answer: "Evidence beats opinion in this room. Log every conversation in the Ledger, AI and human both count, and grade yourself on decision impact, not volume. AI output is never evidence; it is a sparring partner." },
+        { keys: ["build", "lovable", "replit", "Muse", "landing"], answer: "Build with Lovable, Replit, or Muse, your pick, and name the tool in your appendix disclosure. Ship the smallest real thing a stranger can touch, then watch what they do." },
+        { keys: ["pivot", "gate"], answer: "A pivot is a decision, not a failure. Bring the evidence that contradicts the current path, name the narrower claim you can actually support, and the board will respect it. LockerBite narrowed; that was the right call." },
+      ],
+    },
+  },
+  "Dr. Osei": {
+    resources: [
+      { type: "Reading", title: "Founder Defense rubric", note: "Dossier 10, Pitch and Q and A 10, Advisory Working Session 4, Continuity Plan 6. Thirty points, all of them earned in public." },
+      { type: "Notes", title: "Sample claim trace, annotated", note: "One claim followed from the pitch back through the Ledger to the raw conversation. This is the standard." },
+    ],
+    twin: {
+      expertise: "defenses, juries, and claim tracing",
+      style: "Socratic and calm. Short questions, long pauses, no rescue.",
+      latePolicy: "Defense dates are fixed by the jury calendar and do not move. The Dossier is due with the package; a late Dossier reads as an unprepared founder.",
+      grading: "The jury grades whether every number in the room can be traced to evidence in under a minute. Untraceable claims cost more than small numbers.",
+      topics: [
+        { keys: ["defense", "jury", "pitch"], answer: "Ten minutes of pitch, then the jury traces your three biggest claims. Bring the Ledger, not adjectives. If a claim is Untested, say so before they find it; honesty is scored." },
+        { keys: ["trace", "claim"], answer: "Pick your biggest claim and walk it backwards: pitch line, report line, Ledger entry, raw notes. If any link is missing, that is your homework this week." },
+      ],
+    },
+  },
+  "Ruth D.": {
+    resources: [
+      { type: "Reading", title: "Studio catalog, next term draft", note: "Every course a studio, every studio a room in this campus. Draft for faculty review." },
+      { type: "Notes", title: "Faculty twin charter template", note: "The one-page charter every licensed twin runs under: expertise, policies, style, and the line where the twin hands off to the human." },
+    ],
+    twin: {
+      expertise: "curriculum design and faculty twin charters",
+      style: "Precise and encouraging. Standards are high and stated early.",
+      latePolicy: "Catalog and curriculum deadlines are accreditation deadlines; they are published a term ahead and they hold.",
+      grading: "Course designs are reviewed against the studio standard: a real audience, real work, and a defense at the end.",
+      topics: [
+        { keys: ["twin", "charter"], answer: "A twin runs only under its human's charter: their expertise, their policies, their style, and a hard rule that grades, exceptions, and judgment calls belong to the human. Consent, compensation, and control stay with the faculty member." },
+        { keys: ["course", "catalog", "studio"], answer: "In the studio catalog a course is a room, not a playlist: a crew, a build, a public gallery, and a defense. If a course cannot name its room, it is not ready for the catalog." },
+      ],
+    },
+  },
+};
+const DEFAULT_EXTRA = (o) => ({
+  resources: [],
+  twin: {
+    expertise: "their field, as chartered in their twin profile",
+    style: "Their own teaching style, captured in their charter. This twin is newly licensed and still learning its human's voice.",
+    latePolicy: "This office follows the standard course policy: weekly work up to 3 days late at 10 percent per day, then not accepted, unless the syllabus says otherwise.",
+    grading: "Work is graded against the published rubric, and decision quality counts for more than number size.",
+    topics: [],
+  },
+});
+const twinThreads = {}, meetState = {};
+function shelfFor(o) {
+  const ex = OFFICE_EXTRAS[o.name] || DEFAULT_EXTRA(o);
+  let items = ex.resources.slice();
+  if (o.mine) { try { items = items.concat(JSON.parse(localStorage.getItem("sw-shelf") || "[]")); } catch (e) {} }
+  return items;
+}
+function twinReply(o, q) {
+  const ex = OFFICE_EXTRAS[o.name] || DEFAULT_EXTRA(o), t = ex.twin, ql = q.toLowerCase();
+  if (/(meet|book|appointment|talk to|see (him|her|them|the human)|human)/.test(ql) && /(meet|book|appointment|talk|see|human)/.test(ql))
+    return "That is exactly what the Request a meeting button below is for. The twin handles questions; the human handles you. Office hours here: " + o.hours + ". Send the request and the office agent holds the slot and sends the human your question in advance, so the meeting starts warm.";
+  if (/late|extension|deadline|due|overdue/.test(ql)) return t.latePolicy;
+  if (/grade|grading|rubric|score|points|credit/.test(ql)) return t.grading;
+  if (/office hour|when.*(available|open)|hours/.test(ql)) return "Office hours: " + o.hours + ". When the door on Faculty Row is open, you can also just step in.";
+  if (/who are you|are you real|twin|robot|ai\b/.test(ql)) return "I am the digital twin of " + o.name + ", licensed and chartered on their expertise in " + t.expertise + ", their policies, and their teaching style. I answer questions at any hour. Grades, exceptions, and judgment calls are never mine; those go to the human, and I will happily book you in.";
+  for (const topic of t.topics) if (topic.keys.some((k) => ql.includes(k))) return topic.answer;
+  const greg = /Greg Lucas/.test(o.name);
+  if (greg && /demo day|defense|final package|december 20/.test(ql)) return "Demo Day is the Founder Defense: your Founder Defense Package is due Sunday, December 20, 2026, 11:59 PM Pacific. Dossier 10 points, pitch and Q and A 10, the advisory working session 4, and the continuity plan 6. You defend decisions with evidence, and a pivot or a stop on strong evidence can earn full credit. Grades reward decision quality, not number size.";
+  if (greg && /operating report|one[- ]page|write my report|report structure/.test(ql)) return "The Operating Report is one page, in the investor-update format. The heart of it is the shipped thing with its live link, then what the evidence says this week, the decision you made because of it, and your updated numbers. Everything else is honest about your stage: a first landing page is a complete Week 4 at an early stage. Samples and a fill-in template are on my shelf, and they deliberately show the floor, not the ceiling.";
+  if (/evidence|ledger|conversation log|claim label/.test(ql)) return "Evidence is the currency here. Your Ledger records real and AI conversations, and grading cares about the decision each conversation changed, never the blend or the count. Claims carry labels: Known, Partly supported, Untested, Contradicted. And the bright line: AI output is never evidence. Evidence is what real users, real data, and real money did.";
+  if (/can i use ai|use ai\b|chatgpt|disclose|disclosure|cheat/.test(ql)) return "AI is authorized in this course by name, with disclosure. Name the tools you used in your appendix, including Muse, Lovable, and Replit for builds, and keep your process honest. What AI may never do is stand in as evidence: its output is a claim until the real world confirms it. Fabricated evidence is the integrity line.";
+  if (greg && /dragonfire|agentic university|december 9|dec 9|build session/.test(ql)) return "On December 9 and 10, 2026, USV leadership gathers at the Franciscan Renewal Center to architect and build the AI Center University. The framing is Operation Dragonfire: agents carry the processing across thirteen departments, humans keep the judgment, and the growth math runs from a real IPEDS baseline of 477 students toward 20,000. This office is one working room of that university. For the full playbook, the human carries the booklet.";
+  if (/auditor|framework|user analyst leader/.test(ql)) return "The framework taught here is User, Auditor, Analyst, Leader. User: really know what AI is and how it works. Auditor: question, double-check, and verify its output. Analyst: use it as an analysis partner. Leader: judge, direct, decide, and answer for outcomes. The exit standard is mid-career readiness: a degree plus a portfolio of agents, prompts, and workflows you built for a real industry.";
+  if (/^(hi|hello|hey)\b/.test(ql)) return "Hello. Ask me about the course, the policies, or the work itself. Or say the word and I will point you to a meeting with the human.";
+  return "That one sits past my charter, and a good twin says so instead of guessing. Two good moves: rephrase it as a course or policy question, or tap Request a meeting and put it to " + o.name + " directly. The human is the point of this office; I am the always-open door.";
+}
+function normName(n) { return String(n || "").toLowerCase().replace(/^(prof\.|dr\.)\s+/, "").replace(/\s+/g, " ").trim(); }
+let dbOffices = [];
+function hallOffices() {
+  const seen = new Set(), out = [];
+  for (const o of OFFICES.concat(dbOffices)) { const k = normName(o.name); if (seen.has(k)) continue; seen.add(k); out.push(o); }
+  if (myOffice && !seen.has(normName(myOffice.name))) out.push(myOffice);
+  return out;
+}
+
+/* ---------- Auth and the gate ---------- */
+let authMode = "login";
+function setAuthMode(m) {
+  authMode = m;
+  $("tabLogin").classList.toggle("active", m === "login");
+  $("tabSignup").classList.toggle("active", m === "signup");
+  $("nameRow").hidden = m !== "signup";
+  $("authSubmit").textContent = m === "login" ? "Log in" : "Create my account";
+  $("authPassword").autocomplete = m === "login" ? "current-password" : "new-password";
+}
+$("tabLogin").addEventListener("click", () => setAuthMode("login"));
+$("tabSignup").addEventListener("click", () => setAuthMode("signup"));
+$("authForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = $("authEmail").value.trim(), password = $("authPassword").value;
+  const msg = $("authMsg"); msg.textContent = "";
+  if (!sb) { msg.textContent = "Accounts are unreachable right now. You can still enter as a guest."; return; }
+  try {
+    if (authMode === "signup") {
+      const name = $("authName").value.trim() || "Student", role = $("authRole").value;
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name: name, role } } });
+      if (error) { msg.textContent = error.message; return; }
+      if (data.user) {
+        await sb.from("profiles").upsert({ id: data.user.id, email, display_name: name, role });
+        if (role === "Faculty") await sb.from("offices").insert({ owner: data.user.id, name, title: "Faculty, University of Silicon Valley" });
+      }
+      if (!data.session) { msg.textContent = "Account created. Log in to enter."; setAuthMode("login"); return; }
+      await applySession(data.session);
+    } else {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { msg.textContent = error.message; return; }
+      await applySession(data.session);
+    }
+    enterCampus();
+  } catch (err) { msg.textContent = "Sign-in failed. Try again, or enter as a guest."; }
+});
+$("forgotBtn").addEventListener("click", async () => {
+  const email = $("authEmail").value.trim();
+  if (!email || !sb) { $("authMsg").textContent = "Type your email above first."; return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+  $("authMsg").textContent = error ? error.message : "Password reset email sent.";
+});
+async function applySession(session) {
+  currentSession = session || null;
+  myProfile = null; myOffice = null;
+  if (session && sb) {
+    you.name = (session.user.user_metadata && session.user.user_metadata.display_name) || "Student";
+    try {
+      const { data } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
+      if (data) { myProfile = data; you.name = data.display_name || you.name; }
+    } catch (e) {}
+    try {
+      const { data } = await sb.from("offices").select("*").order("created_at");
+      dbOffices = (data || []).map((r) => ({ id: r.id, ownerId: r.owner, name: r.name, title: r.title || "", course: r.course || "", hours: r.hours || "", blurb: r.blurb || "", open: r.is_open !== false, mine: r.owner === session.user.id }));
+      myOffice = dbOffices.find((o) => o.mine) || null;
+      if (myOffice) { myOffice.demo = false; }
+    } catch (e) {}
+  }
+  you.color = colorFor(you.name);
+  $("whoami").textContent = session ? you.name + (myProfile && myProfile.role ? " · " + myProfile.role : "") : (guestMode ? "Visiting as a guest" : "");
+  if (typeof renderHallway3D === "function") guard("hall:refresh", renderHallway3D);
+}
+if (sb) {
+  sb.auth.getSession().then(({ data }) => applySession(data.session)).catch(() => {});
+  sb.auth.onAuthStateChange((event, session) => { applySession(session); });
+}
+$("signOutBtn").addEventListener("click", async () => { if (sb) await sb.auth.signOut(); guestMode = false; await applySession(null); exitCampus(); });
+
+/* Systems status: never leave the footer on "connecting..." */
+(function sysStatus() {
+  const dot = $("sysDot"), txt = $("sysStatus");
+  if (!sb) { txt.textContent = "Campus systems: offline mode (panels and twins still work)"; return; }
+  setTimeout(() => {
+    if (txt.textContent.indexOf("connecting") >= 0) { txt.textContent = "Campus systems: ready"; dot.classList.add("live"); }
+  }, 2500);
+})();
+function setSysLive() { const dot = $("sysDot"), txt = $("sysStatus"); if (dot) dot.classList.add("live"); if (txt) txt.textContent = "Campus systems: live (accounts, presence, database connected)"; }
+
+/* ---------- Entry / exit ---------- */
+$("enterBtn1").addEventListener("click", () => { if (!currentSession) guestMode = true; enterCampus(); });
+$("exitBtn").addEventListener("click", exitCampus);
+function enterCampus() {
+  if (IMM.open) return;
+  IMM.open = true;
+  $("gate").hidden = true; $("hud").hidden = false; $("immHint").hidden = false;
+  const z = ZONES[0];
+  IMM.x = IMM.tx = z.spawn.x; IMM.y = IMM.ty = z.spawn.y; IMM.dirX = z.face.x; IMM.dirY = z.face.y; IMM.yaw = Math.atan2(z.face.x, z.face.y); T3.camYaw = IMM.yaw; T3.camSnap = true;
+  IMM.zone = null;
+  $("whoami").textContent = currentSession ? you.name + (myProfile && myProfile.role ? " · " + myProfile.role : "") : "Visiting as a guest";
+  guard("mode", () => setMode(IMM.mode));
+  guard("presence", startPresence);
+  guard("classrooms", () => { if (typeof initClassrooms === "function") initClassrooms(); });
+  showToast("Welcome in, " + you.name + ". The Commons is just ahead.");
+  syncZone(true);
+}
+function exitCampus() {
+  IMM.open = false;
+  $("gate").hidden = false; $("hud").hidden = true; $("immHint").hidden = true;
+  $("gl").hidden = true; $("map2d").hidden = true; $("roomCard").hidden = true;
+  closeSheet();
+}
+
+/* ---------- Presence (campus-floor-v1, as proven) ---------- */
+let presenceChannel = null, presenceTimer = null;
+const guestId = Math.random().toString(36).slice(2, 10);
+const remotes = {}; // key -> { data, av3, dot, x, y }
+function myPresenceKey() { return currentSession ? currentSession.user.id : "guest-" + guestId; }
+function myPresenceState() { return { name: you.name, x: Math.round(IMM.x), y: Math.round(IMM.y), dirX: IMM.dirX, dirY: IMM.dirY, color: you.color, sitting: IMM.sitting ? 1 : 0 }; }
+function startPresence() {
+  if (!sb || presenceChannel || (!currentSession && !guestMode)) return;
+  presenceChannel = sb.channel("campus-floor-v1", { config: { presence: { key: myPresenceKey() } } });
+  presenceChannel.on("presence", { event: "sync" }, renderRemotePresence);
+  presenceChannel.subscribe(async (status) => { if (status === "SUBSCRIBED") { try { await presenceChannel.track(myPresenceState()); } catch (e) {} setSysLive(); } });
+  presenceTimer = setInterval(() => { if (presenceChannel && IMM.open) { try { presenceChannel.track(myPresenceState()); } catch (e) {} } }, 2500);
+}
+function renderRemotePresence() {
+  if (!presenceChannel) return;
+  const st = presenceChannel.presenceState();
+  let n = 0; const seen = new Set();
+  for (const key of Object.keys(st)) {
+    const m = st[key] && st[key][0]; if (!m) continue;
+    n++;
+    if (key === myPresenceKey()) continue;
+    seen.add(key); upsertRemote(key, m);
+  }
+  for (const k of Object.keys(remotes)) if (!seen.has(k)) removeRemote(k);
+  const pc = $("presenceCount"); if (pc) pc.textContent = n;
+  const pw = $("presenceWord"); if (pw) pw.textContent = n === 1 ? "person" : "people";
+  guard("dots", syncDots);
+  guard("commonsPanel", () => { if (sheetKind === "commons") renderCommonsPanel(); });
+}
+function upsertRemote(key, m) {
+  let r = remotes[key];
+  if (!r) {
+    r = remotes[key] = { x: m.x, y: m.y, av3: null, dot: null };
+    if (typeof makeAvatar3 === "function" && T3.ready) { try { r.av3 = makeAvatar3(m.color, m.name, false); T3.scene.add(r.av3.grp); } catch (e) { swFail("remote:avatar", e); } }
+    const d = document.createElement("div"); d.className = "avdot"; d.style.background = "#" + (m.color || 0x274690).toString(16).padStart(6, "0");
+    d.innerHTML = esc(initials(m.name)) + '<span class="avname">' + esc(m.name) + "</span>";
+    $("world2d").appendChild(d); r.dot = d;
+  }
+  r.data = m; r.tx = m.x; r.ty = m.y;
+}
+function removeRemote(key) {
+  const r = remotes[key]; if (!r) return;
+  if (r.av3 && T3.scene) T3.scene.remove(r.av3.grp);
+  if (r.dot) r.dot.remove();
+  delete remotes[key];
+}
+function initials(n) { return String(n || "?").replace(/^(Prof\.|Dr\.)\s+/, "").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(); }
+
+/* ================= 3D ENGINE ================= */
+const SW3 = { wall: 0xF2EEE6, wallFeature: 0xE9E2D2, navy: 0x16294F, navyText: 0x16294F, orange: 0xF26522, gold: 0xC79A3B, led: 0xA8DCF0, slate: 0x46536B, metal: 0x9AA7B4, metalDark: 0x5B6672, wood: 0x9A6B42, woodDark: 0x5F4630, teal: 0x1D8A68 };
+const T3 = { ready: false, seats: [], doors: [], avatars: {}, camYaw: Math.PI, camSnap: true, officeState: "idle", officeReady: false };
+function box3(w, h, d, color, x, y, z, parent, opts) {
+  opts = opts || {};
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: opts.rough != null ? opts.rough : 0.85, metalness: opts.metal || 0, envMapIntensity: 0.35 }));
+  m.position.set(x, y, z); m.castShadow = !opts.noShadow; m.receiveShadow = true;
+  (parent || T3.scene).add(m); return m;
+}
+function labelSprite(text, sub, wUnits) {
+  const c = document.createElement("canvas"); c.width = 1024; c.height = sub ? 256 : 192;
+  const g = c.getContext("2d");
+  g.textAlign = "center";
+  g.font = "800 86px system-ui, sans-serif"; const tw = g.measureText(text).width;
+  let sw = 0; if (sub) { g.font = "600 58px system-ui, sans-serif"; sw = g.measureText(sub).width; }
+  const pillW = Math.min(1004, Math.max(190, Math.max(tw, sw) + 130));
+  g.shadowColor = "rgba(10,22,44,0.30)"; g.shadowBlur = 22; g.shadowOffsetY = 8;
+  const pillGrad = g.createLinearGradient(0, 10, 0, 10 + (sub ? 236 : 172)); pillGrad.addColorStop(0, "rgba(219,240,250,0.95)"); pillGrad.addColorStop(1, "rgba(178,220,242,0.88)"); g.fillStyle = pillGrad; g.beginPath(); g.roundRect((1024 - pillW) / 2, 10, pillW, (sub ? 236 : 172), 40); g.fill(); g.fillStyle = "rgba(255,255,255,0.5)"; g.beginPath(); g.roundRect((1024 - pillW) / 2 + 26, 22, pillW - 52, 16, 8); g.fill();
+  g.shadowColor = "transparent"; g.shadowBlur = 0; g.shadowOffsetY = 0;
+  g.strokeStyle = "rgba(46,156,196,0.5)"; g.lineWidth = 3; g.beginPath(); g.roundRect((1024 - pillW) / 2, 10, pillW, (sub ? 236 : 172), 40); g.stroke();
+  g.fillStyle = "#F26522"; g.beginPath(); g.roundRect((1024 - pillW) / 2 + 12, 34, 14, (sub ? 236 : 172) - 48, 7); g.fill();
+  g.fillStyle = "#16294F"; g.font = "800 86px system-ui, sans-serif";
+  g.fillText(text, 512, sub ? 118 : 122);
+  if (sub) { g.fillStyle = "#33475E"; g.font = "600 58px system-ui, sans-serif"; g.fillText(sub, 512, 200); }
+  const t = new THREE.CanvasTexture(c);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+  const lw = (wUnits || 7.5) * (pillW + 20) / 1024; s.scale.set(lw, lw * (sub ? 0.255 : 0.19), 1);
+  return s;
+}
+function plateSprite(text, sub, wUnits) { // navy signage plate, white text
+  const c = document.createElement("canvas"); c.width = 1024; c.height = sub ? 256 : 176;
+  const g = c.getContext("2d");
+  g.fillStyle = "#16294F"; g.beginPath(); g.roundRect(6, 6, 1012, (sub ? 244 : 164), 26); g.fill();
+  g.fillStyle = "#A8DCF0"; g.fillRect(40, 6, 944, 7);
+  g.textAlign = "center"; g.fillStyle = "#FFFFFF"; g.font = "800 78px system-ui, sans-serif";
+  g.fillText(text, 512, sub ? 112 : 112);
+  if (sub) { g.fillStyle = "#BFD2EA"; g.font = "600 52px system-ui, sans-serif"; g.fillText(sub, 512, 196); }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  const lw = wUnits || 6; s.scale.set(lw, lw * (sub ? 0.25 : 0.172), 1);
+  return s;
+}
+function artTexture(variant) {
+  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 320; const g = cv.getContext("2d");
+  const grad = g.createLinearGradient(0, 0, 0, 320); grad.addColorStop(0, variant ? "#274690" : "#0F2040"); grad.addColorStop(1, variant ? "#7FB2D9" : "#274690");
+  g.fillStyle = grad; g.fillRect(0, 0, 256, 320);
+  g.strokeStyle = "#7FE0A8"; g.lineWidth = 4; g.beginPath();
+  for (let x = 0; x <= 256; x += 8) { const y = 200 + Math.sin(x / (variant ? 18 : 26)) * (variant ? 26 : 44) * Math.cos(x / 61); x === 0 ? g.moveTo(x, y) : g.lineTo(x, y); }
+  g.stroke();
+  g.fillStyle = "#F26522"; [[52, 74], [128, 52], [198, 88]].forEach(([x, y], i) => { g.beginPath(); g.arc(x, y, 16 + i * 5, 0, Math.PI * 2); g.fill(); });
+  g.fillStyle = "rgba(255,255,255,.92)"; g.font = "800 25px system-ui"; g.fillText(variant ? "SIGNAL / NOISE" : "ORBIT STUDY", 22, 292);
+  g.font = "600 15px system-ui"; g.fillStyle = "rgba(255,255,255,.75)"; g.fillText("Student work · ENT 595", 22, 268);
+  return new THREE.CanvasTexture(cv);
+}
+function booksTexture() {
+  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 256; const g = cv.getContext("2d");
+  g.fillStyle = "#5F4630"; g.fillRect(0, 0, 256, 256);
+  const cols = ["#274690", "#93322E", "#1D8A68", "#C79A3B", "#7C3AED", "#31597F", "#B45F06"];
+  for (let shelf = 0; shelf < 3; shelf++) { const y0 = 14 + shelf * 82; let x = 10;
+    while (x < 240) { const w = 9 + Math.random() * 13; g.fillStyle = cols[(Math.random() * cols.length) | 0]; g.fillRect(x, y0 + 8, w, 58); x += w + 3; }
+    g.fillStyle = "#3E2C1D"; g.fillRect(0, y0 + 70, 256, 8); }
+  return new THREE.CanvasTexture(cv);
+}
+function medallionTexture() {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 512; const g = cv.getContext("2d");
+  g.fillStyle = "#E4DCCB"; g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = "#F26522"; g.lineWidth = 16; g.beginPath(); g.arc(256, 256, 218, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = "#16294F"; g.beginPath(); g.arc(256, 256, 168, 0, Math.PI * 2); g.fill();
+  g.fillStyle = "#F2B183"; g.beginPath();
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.moveTo(256, 256); g.arc(256, 256, 150, a, a + 0.32); g.fill(); }
+  g.fillStyle = "#FFFFFF"; g.font = "800 74px system-ui"; g.textAlign = "center"; g.fillText("USV", 256, 282);
+  return new THREE.CanvasTexture(cv);
+}
+function scaleEnv() {
+  if (!T3.scene) return;
+  T3.scene.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial && o.material.envMapIntensity === 1) o.material.envMapIntensity = 0.45; });
+}
+function initThree() {
+  if (T3.ready) return;
+  const gl = $("gl");
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  gl.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xDFE9F2);
+  scene.fog = new THREE.Fog(0xDFE9F2, 130, 320);
+  const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 600);
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+  } catch (e) { swFail("three:ibl", e); }
+  scene.add(new THREE.HemisphereLight(0xFFFFFF, 0xCBBFA5, 0.55));
+  const sun = new THREE.DirectionalLight(0xFFF4E0, 0.95);
+  sun.position.set(38, 74, -6); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -70; sun.shadow.camera.right = 70; sun.shadow.camera.top = 70; sun.shadow.camera.bottom = -70; sun.shadow.camera.far = 260;
+  sun.target.position.set(-4, 0, 12); scene.add(sun); scene.add(sun.target);
+  Object.assign(T3, { renderer, scene, camera, camPos: new THREE.Vector3(0, 3.4, 9), camTgt: new THREE.Vector3(0, 1, 0) });
+  // The building plate and the light-guide spine.
+  const plate = box3(112, 0.24, 52, 0xD8D2C2, -2, -0.12, 12.5, scene, { rough: 0.95 }); plate.castShadow = false;
+  const ledMat = new THREE.MeshStandardMaterial({ color: 0x0B1B33, emissive: SW3.led, emissiveIntensity: 0.9, roughness: 0.4 });
+  const strip1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 40), ledMat); strip1.position.set(0, 0.02, 12); scene.add(strip1);
+  const strip2 = new THREE.Mesh(new THREE.BoxGeometry(62, 0.03, 0.18), ledMat); strip2.position.set(-4, 0.02, 24), scene.add(strip2);
+  for (const z of ZONES) {
+    const f = box3(z.w / 20, 0.12, z.h / 20, z.floor, w2uX(z.x + z.w / 2), 0.06, w2uZ(z.y + z.h / 2), scene, { rough: 0.92 }); f.castShadow = false;
+    const lab = labelSprite(z.name, z.sub, 8.5); lab.position.set(w2uX(z.x + z.w / 2), 6.6, w2uZ(z.y) - 1); scene.add(lab);
+  }
+  guard("build:commons", buildCommons);
+  guard("build:classroom", buildClassroom);
+  guard("build:faculty", buildFaculty);
+  T3.ready = true;
+  scaleEnv();
+  window.__swHealth.three = "ready";
+}
+function buildCommons() {
+  const s = T3.scene, cx = 0, cz = 0; // Commons center in units
+  // North focal wall: slate field, warm slats, amber underlight.
+  box3(15.4, 5.6, 0.3, SW3.slate, cx, 2.8, cz - 8.85, s);
+  for (let i = 0; i < 11; i++) box3(0.62, 4.6, 0.14, SW3.wood, cx - 5 + i, 2.7, cz - 8.62, s, { rough: 0.7 });
+  const amb = new THREE.Mesh(new THREE.BoxGeometry(13, 0.09, 0.09), new THREE.MeshStandardMaterial({ color: 0x201404, emissive: 0xF2A541, emissiveIntensity: 1.1 }));
+  amb.position.set(cx, 0.32, cz - 8.6); s.add(amb);
+  // Gallery hang: student work flanking the focal wall.
+  [-9.6, 9.6].forEach((x, i) => {
+    box3(3.3, 4.1, 0.1, SW3.navy, cx + x, 2.6, cz - 8.8, s);
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 3.6), new THREE.MeshStandardMaterial({ map: artTexture(i), roughness: 0.5 }));
+    art.position.set(cx + x, 2.6, cz - 8.72); s.add(art);
+  });
+  // Medallion: the one focal point on the floor.
+  const med = new THREE.Mesh(new THREE.CircleGeometry(2.7, 48), new THREE.MeshStandardMaterial({ map: medallionTexture(), roughness: 0.8 }));
+  med.rotation.x = -Math.PI / 2; med.position.set(cx, 0.135, cz); med.receiveShadow = true; s.add(med);
+  // Sofa clusters (footprints match FURN_BOXES).
+  const sofa = (fx, fz, ry) => {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.55, 1.9), new THREE.MeshStandardMaterial({ color: 0x2B4C8C, roughness: 0.9 })); base.position.y = 0.42; base.castShadow = true; g.add(base);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.85, 0.45), new THREE.MeshStandardMaterial({ color: 0x24406F, roughness: 0.9 })); back.position.set(0, 0.95, -0.75); back.castShadow = true; g.add(back);
+    [-1.95, 1.95].forEach((ax) => { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.5, 1.9), new THREE.MeshStandardMaterial({ color: 0x24406F, roughness: 0.9 })); arm.position.set(ax, 0.85, 0); g.add(arm); });
+    g.position.set(fx, 0.12, fz); g.rotation.y = ry; s.add(g);
+  };
+  sofa(-4.8, -4.2, 0); sofa(4.8, -4.2, 0); sofa(0, 5.3, Math.PI);
+  // Reading corner: bookcases on the west wall, a table, chairs.
+  const bt = booksTexture();
+  [-1.5, 2.2].forEach((z) => { const bc = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.4, 3.4), new THREE.MeshStandardMaterial({ map: bt, roughness: 0.85 })); bc.position.set(-11, 1.82, z); bc.castShadow = true; s.add(bc); });
+  box3(3.2, 0.16, 2, SW3.wood, -9, 0.85, -0.5, s, { rough: 0.6 });
+  [[-9, 0.3], [-9, -1.3]].forEach(([x, z]) => box3(0.5, 0.75, 0.5, SW3.metalDark, x, 0.45, z, s));
+  // Coffee point on the east wall.
+  box3(1.1, 0.14, 4.4, SW3.woodDark, 10.6, 0.95, 0, s, { rough: 0.6 });
+  box3(0.7, 0.8, 0.9, SW3.metalDark, 10.6, 1.4, -0.8, s, { metal: 0.4, rough: 0.4 });
+  // Pendant lights.
+  [[-4.8, -4.2], [4.8, -4.2], [0, 0], [0, 5.3]].forEach(([x, z]) => {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.22, 20), new THREE.MeshStandardMaterial({ color: 0xFFFFFF, emissive: 0xFFF1D6, emissiveIntensity: 0.7, roughness: 0.4 }));
+    p.position.set(x, 5.4, z); s.add(p);
+  });
+  // Seats: sofas + reading chairs.
+  const seat = (ux, uz, ry) => T3.seats.push({ ux, uz, ry, immX: u2wX(ux), immY: u2wY(uz) });
+  seat(-4.8, -4.05, 0); seat(4.8, -4.05, 0); seat(-1.4, 5.05, Math.PI); seat(1.4, 5.05, Math.PI);
+  seat(-8.1, -0.5, -Math.PI / 2); seat(-9.9, -0.5, Math.PI / 2);
+  // The greeter: a person, protected. Local only, never a presence avatar.
+  const host = makeAvatar3(SW3.teal, "Commons Host", false);
+  host.grp.position.set(1.8, 0.12, 6.4); host.grp.rotation.y = Math.PI; s.add(host.grp);
+  T3.host = host;
+  const hl = labelSprite("Commons Host", "say hello", 3.4); hl.position.set(1.8, 2.6, 6.4); s.add(hl);
+}
+/* The Classroom: proven GLB placement and dressing, with a procedural shell
+   fallback behind a 15s watchdog. The room opens either way. */
+function buildClassroom() {
+  const z = ZONES.find((zz) => zz.id === "classroom");
+  dressClassroom(z, 0.12);
+  let settled = false;
+  const fallback = (why) => { if (settled) return; settled = true; swFail("build:classroom-glb", new Error(why)); guard("build:classroom-shell", () => classroomShell(z)); if (window.__swHealth) window.__swHealth.classroom = "procedural-fallback"; };
+  const timer = setTimeout(() => fallback("GLB load timed out after 15s"), 15000);
+  const go = () => {
+    try {
+      const emb = window.GLB_CLASSROOM; if (!emb) { clearTimeout(timer); fallback("asset missing"); return; }
+      const bin = Uint8Array.from(atob(emb), (c) => c.charCodeAt(0));
+      new THREE.GLTFLoader().parse(bin.buffer, "", (gltf) => {
+        clearTimeout(timer); if (settled) return; settled = true;
+        try {
+          const sc = gltf.scene;
+          sc.updateMatrixWorld(true);
+          const kill = [];
+          sc.traverse((o) => { if (o.isMesh) { const b = new THREE.Box3().setFromObject(o); const sz = new THREE.Vector3(); b.getSize(sz); const c = new THREE.Vector3(); b.getCenter(c); if (sz.x > 8 && sz.y > 3 && sz.z < 0.2 && c.z > 3) kill.push(o); } });
+          kill.forEach((o) => { if (o.parent) o.parent.remove(o); });
+          sc.updateMatrixWorld(true);
+          let bb = new THREE.Box3().setFromObject(sc); const size = new THREE.Vector3(); bb.getSize(size);
+          const sc2 = Math.min(((z.w / 20) * 0.96) / Math.max(size.x, 0.01), ((z.h / 20) * 0.96) / Math.max(size.z, 0.01));
+          sc.scale.setScalar(sc2); sc.updateMatrixWorld(true);
+          bb = new THREE.Box3().setFromObject(sc); const cen = new THREE.Vector3(); bb.getCenter(cen);
+          const cxU = ((z.x + z.w / 2) - 1100) / 20, czU = ((z.y + z.h / 2) - 700) / 20;
+          sc.position.set(cxU - cen.x, -bb.min.y, czU - cen.z);
+          sc.updateMatrixWorld(true);
+          let floorTop = null;
+          sc.traverse((o) => { if (o.isMesh) { const b = new THREE.Box3().setFromObject(o); const sz = new THREE.Vector3(); b.getSize(sz); if (sz.x > 8 && sz.y < 0.4) floorTop = b.max.y; } });
+          if (floorTop !== null) sc.position.y -= (floorTop - 0.15);
+          sc.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+          try { const seenM = new Set(); sc.traverse((o) => { if (o.isMesh && o.material && o.material.color && !seenM.has(o.material)) { seenM.add(o.material); const hsl = {}; o.material.color.getHSL(hsl); if (hsl.h > 0.42 && hsl.h < 0.58 && hsl.s > 0.35) o.material.color.setHSL(hsl.h, hsl.s * 0.3, hsl.l); } }); } catch (e) {}
+          T3.scene.add(sc); scaleEnv();
+          if (window.__swHealth) window.__swHealth.classroom = "glb";
+        } catch (e) { fallback("place error: " + e.message); }
+      }, (err) => { clearTimeout(timer); fallback("parse error"); });
+    } catch (e) { clearTimeout(timer); fallback("load error: " + e.message); }
+  };
+  if (window.GLB_CLASSROOM) go();
+  else { const sEl = document.createElement("script"); sEl.src = "assets-classroom.js"; sEl.onload = go; sEl.onerror = () => { clearTimeout(timer); fallback("script error"); }; document.head.appendChild(sEl); }
+}
+function classroomShell(z) { // fallback room: clean walls, same board and seats
+  const s = T3.scene, cxU = w2uX(z.x + z.w / 2), czU = w2uZ(z.y + z.h / 2), hw = z.w / 40, hd = z.h / 40;
+  box3(z.w / 20, 4.6, 0.3, SW3.wall, cxU, 2.3, czU - hd, s);
+  box3(0.3, 4.6, z.h / 20, SW3.wall, cxU - hw, 2.3, czU, s);
+  box3(0.3, 4.6, z.h / 20, SW3.wall, cxU + hw, 2.3, czU, s);
+  const sign = plateSprite("The Classroom", "Mission Control · ENT 595", 7); sign.position.set(cxU, 5.6, czU - hd + 0.4); s.add(sign);
+}
+function dressClassroom(z, floorY) {
+  const s = T3.scene, cxU = ((z.x + z.w / 2) - 1100) / 20, czU = ((z.y + z.h / 2) - 700) / 20;
+  try {
+    const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 320;
+    const g = cv.getContext("2d");
+    g.fillStyle = "#F7F9FC"; g.fillRect(0, 0, 1024, 320);
+    g.fillStyle = "#0F2040"; g.font = "800 52px system-ui"; g.fillText("MISSION CONTROL · ENT 595", 40, 78);
+    g.fillStyle = "#F26522"; g.fillRect(40, 96, 944, 6);
+    g.font = "700 40px system-ui";
+    g.fillStyle = "#16294F"; g.fillText("Tue · Board Meeting", 40, 152); g.fillText("Thu · Build Lab", 40, 214);
+    g.fillStyle = "#9A3F0E"; g.fillText("Sun · Operating Report due, 11:59 PM PT", 40, 276);
+    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+    const field = new THREE.Mesh(new THREE.BoxGeometry(13.6, 5.4, 0.05), new THREE.MeshStandardMaterial({ color: SW3.wallFeature, roughness: 0.95 }));
+    field.position.set(cxU, floorY + 2.9, czU - 7.22); s.add(field);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(11.6, 3.9, 0.18), new THREE.MeshStandardMaterial({ color: 0x22314F, roughness: 0.6 }));
+    frame.position.set(cxU, floorY + 2.9, czU - 7.1); s.add(frame);
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(11, 3.4), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }));
+    board.position.set(cxU, floorY + 2.9, czU - 6.99); s.add(board);
+  } catch (e) { swFail("dress:classroom-board", e); }
+  // Teacher station: desk, monitor, chair at the north end.
+  box3(3.4, 0.14, 1.4, SW3.woodDark, cxU, floorY + 0.78, czU - 5.2, s, { rough: 0.55 });
+  [[-1.4], [1.4]].forEach(([dx]) => box3(0.12, 0.78, 1.2, SW3.metalDark, cxU + dx, floorY + 0.39, czU - 5.2, s));
+  box3(1.15, 0.72, 0.08, 0x1B2A44, cxU, floorY + 1.5, czU - 5.45, s, { rough: 0.35 });
+  box3(0.9, 0.5, 0.9, SW3.slate, cxU, floorY + 0.25, czU - 6.4, s);
+  // Eight student stations in two rows, built from primitives.
+  const rows = [czU + 1.2, czU + 5.2], xs = [cxU - 10.5, cxU - 5.2, cxU + 5.2, cxU + 10.5];
+  const deskM = new THREE.MeshStandardMaterial({ color: 0xDCE0E5, roughness: 0.6 });
+  const monM = new THREE.MeshStandardMaterial({ color: 0x1B2A44, roughness: 0.35 });
+  const chairM = new THREE.MeshStandardMaterial({ color: 0x2E7D74, roughness: 0.8 });
+  rows.forEach((rz) => xs.forEach((sx) => {
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.12, 1.5), deskM); desk.position.set(sx, floorY + 0.76, rz); desk.castShadow = true; s.add(desk);
+    const mon = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.8, 0.07), monM); mon.position.set(sx, floorY + 1.3, rz - 0.32); s.add(mon);
+    const kb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.05, 0.4), monM); kb.position.set(sx, floorY + 0.84, rz + 0.35); s.add(kb);
+    const ch = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.5, 0.95), chairM); ch.position.set(sx, floorY + 0.25, rz + 1.35); ch.castShadow = true; s.add(ch);
+    const chb = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.9, 0.12), chairM); chb.position.set(sx, floorY + 0.7, rz + 1.78); s.add(chb);
+    T3.seats.push({ ux: sx, uz: rz + 1.35, ry: Math.PI, immX: u2wX(sx), immY: u2wY(rz + 1.35) });
+  }));
+  const shelf = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.6, 0.7), new THREE.MeshStandardMaterial({ map: booksTexture(), roughness: 0.85 }));
+  shelf.position.set(cxU - 14.2, floorY + 1.3, czU - 6.4); shelf.castShadow = true; s.add(shelf);
+}
+
+/* ---------- Faculty Row: a code-built hallway, one modeled office ---------- */
+function buildFaculty() {
+  const s = T3.scene;
+  const runner = box3(3.4, 0.05, 15.2, 0x22314F, 29.1, 0.145, 23.05, s, { rough: 0.95 }); runner.castShadow = false;
+  const cap = plateSprite("Faculty Row", "offices + digital twins", 7.5);
+  cap.position.set(29.1, 3.9, 15.4); s.add(cap);
+  const entry = plateSprite("Faculty Row", null, 5.2);
+  entry.position.set(29.1, 3.6, 31.2); s.add(entry);
+  // Bench and noticeboard at the south end: the hall is a place, not a corridor to nowhere.
+  box3(2.6, 0.14, 0.7, SW3.wood, 44.5, 0.62, 32.6, s, { rough: 0.6 });
+  box3(2.2, 1.5, 0.08, SW3.wallFeature, 47.6, 2, 29, s).rotation.y = -Math.PI / 2;
+  renderHallway3D();
+  // Greg's modeled office, behind its own guarded load chain.
+  const chainFail = (e) => { T3.officeState = "failed"; swFail("build:office-chain", e); };
+  setTimeout(() => { if (!T3.officeReady && (T3.officeState === "idle" || T3.officeState === "decoding")) { T3.officeState = "failed"; swFail("build:office-chain-timeout", new Error("office asset chain produced nothing in 25s")); } }, 25000);
+  if (window.GLB_OFFICE) guard("build:office", buildGregOffice);
+  else {
+    const s2 = document.createElement("script"); s2.src = "assets-office.js";
+    s2.onload = () => { const s3 = document.createElement("script"); s3.src = "assets-office2.js"; s3.onload = () => guard("build:office", buildGregOffice); s3.onerror = () => chainFail(new Error("assets-office2.js")); document.head.appendChild(s3); };
+    s2.onerror = () => chainFail(new Error("assets-office.js"));
+    document.head.appendChild(s2);
+  }
+}
+function renderHallway3D() {
+  if (!T3.scene) return;
+  if (T3.hallGroup) T3.scene.remove(T3.hallGroup);
+  const g = new THREE.Group(); T3.scene.add(g); T3.hallGroup = g;
+  T3.hallDoors = [];
+  T3.clickTargets = (T3.clickTargets || []).filter((m) => !m.userData.hallDoorMesh);
+  const offices = hallOffices();
+  const spots = [{ side: "E", bay: 1 }, { side: "W", bay: 0 }, { side: "E", bay: 0 }, { side: "W", bay: 1 }, { side: "E", bay: 2 }, { side: "W", bay: 2 }];
+  spots.forEach((sp, i) => {
+    const o = offices[i] || null;
+    const bayY = (sp.side === "W" ? HALLC.doorsW : HALLC.doorsE)[sp.bay];
+    const wallX = sp.side === "W" ? HALLC.wallW : HALLC.wallE;
+    const ux = w2uX(wallX), uz = w2uZ(bayY);
+    const frame = box3(0.22, 2.7, 1.6, SW3.woodDark, ux, 1.47, uz, g);
+    const panel = box3(0.1, 2.35, 1.2, o ? (o.open ? 0x3E7D64 : 0x2E5E4E) : 0x4A5568, ux + (sp.side === "W" ? 0.06 : -0.06), 1.3, uz, g);
+    const plate = plateSprite(o ? o.name : "Reserved", o ? (o.open ? "Door open" : "Away") : "Next faculty office", 2.6);
+    plate.position.set(ux + (sp.side === "W" ? 0.55 : -0.55), 3.15, uz); g.add(plate);
+    const rec = { immX: sp.side === "W" ? HALLC.wallW - 18 : HALLC.wallE + 18, immY: bayY, office: o, greg: !!(o && /Greg Lucas/.test(o.name)), reserved: !o };
+    T3.hallDoors.push(rec);
+    panel.userData.door = rec; panel.userData.hallDoorMesh = true; plate.userData.door = rec; plate.userData.hallDoorMesh = true;
+    T3.clickTargets.push(panel, plate);
+  });
+}
+function buildGregOffice() {
+  if (T3.officeState !== "idle") return;
+  if (!window.GLB_OFFICE) { T3.officeState = "failed"; swFail("build:office", new Error("GLB_OFFICE missing")); return; }
+  T3.officeState = "decoding";
+  let bin;
+  try { bin = Uint8Array.from(atob(window.GLB_OFFICE), (c) => c.charCodeAt(0)); } catch (e) { T3.officeState = "failed"; swFail("build:office", e); return; }
+  if (!(bin[0] === 0x67 && bin[1] === 0x6c && bin[2] === 0x54 && bin[3] === 0x46)) { T3.officeState = "failed"; swFail("build:office", new Error("office asset is not a GLB")); return; }
+  /* The shipped GLB once declared 44 bytes more than it held, and r128's chunk
+     walker threw past the end of the buffer, silently. Correct any header lie
+     in memory before parse (fix wave 2), and never hang: state machine plus a
+     30s watchdog, honest failure instead of "still loading" forever. */
+  const declaredLen = (bin[8] | (bin[9] << 8) | (bin[10] << 16) | (bin[11] << 24)) >>> 0;
+  if (declaredLen !== bin.length) { new DataView(bin.buffer, bin.byteOffset, bin.byteLength).setUint32(8, bin.length, true); if (window.__swHealth) window.__swHealth.officeHeaderFix = "declared " + declaredLen + " -> actual " + bin.length; }
+  T3.officeState = "parsing";
+  setTimeout(() => { if (!T3.officeReady && T3.officeState === "parsing") { T3.officeState = "failed"; swFail("build:office-timeout", new Error("office parse produced neither success nor error within 30s")); } }, 30000);
+  new THREE.GLTFLoader().parse(bin.buffer, "", (gltf) => {
+    try {
+      const m = gltf.scene;
+      m.scale.setScalar(1.6);
+      m.position.set(40, 0.5, 23.7);
+      m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      T3.scene.add(m);
+      T3.officeReady = true; T3.officeState = "ready";
+      // The twin demo slot by the desk: plinth + plate, click opens the twin.
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.07, 24), new THREE.MeshStandardMaterial({ color: SW3.slate, roughness: 0.6 }));
+      plinth.position.set(40.88, 0.54, 22.26); T3.scene.add(plinth);
+      const plate = plateSprite("Prof. Greg Lucas", "Digital Twin · demo", 2.3);
+      plate.position.set(40.88, 2.05, 21.5); T3.scene.add(plate);
+      const twinRec = { twin: true, name: "Prof. Greg Lucas", immX: 1918, immY: 1145 };
+      plinth.userData.door = twinRec; plate.userData.door = twinRec;
+      (T3.clickTargets = T3.clickTargets || []).push(plinth, plate);
+      T3.officeDoors = [twinRec, { exit: true, name: "Hallway", immX: 1900, immY: 1228 }];
+      T3.twinSpot = { x: 40.88, z: 22.26 };
+      if (window.OFFICE_PORTRAIT) {
+        new THREE.TextureLoader().load("data:image/jpeg;base64," + window.OFFICE_PORTRAIT, (tex) => {
+          const fr = box3(0.06, 1.39, 0.97, SW3.woodDark, 41.6, 2.82, 23.22);
+          const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.27), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }));
+          pic.position.set(41.56, 2.82, 23.22); pic.rotation.y = -Math.PI / 2; T3.scene.add(pic);
+        }, undefined, (e) => swFail("build:portrait", e));
+      }
+      if (window.__swHealth) window.__swHealth.office = "built";
+      scaleEnv();
+    } catch (e) { T3.officeState = "failed"; swFail("build:office-place", e); }
+  }, (e) => { T3.officeState = "failed"; swFail("build:office", e); });
+}
+
+/* ---------- Avatars ---------- */
+function makeAvatar3(color, name, isYou) {
+  const grp = new THREE.Group();
+  const cloth = new THREE.MeshStandardMaterial({ color, roughness: 0.65, envMapIntensity: 0.5 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2A3444, roughness: 0.8 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xE9BC93, roughness: 0.55, envMapIntensity: 0.35 });
+  const mkLeg = (dx) => { const lg = new THREE.Group(); lg.position.set(dx, 0.52, 0); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.52, 10), dark); m.position.y = -0.26; m.castShadow = true; lg.add(m); grp.add(lg); return lg; };
+  const legL = mkLeg(-0.1), legR = mkLeg(0.1);
+  const upper = new THREE.Group(); upper.position.y = 0.52; grp.add(upper);
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.66, 14), cloth); torso.position.y = 0.33; torso.castShadow = true; upper.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.205, 20, 16), skin); head.position.y = 0.92; head.castShadow = true; upper.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.215, 20, 12, 0, Math.PI * 2, 0, 1.75), dark); hair.position.y = 0.95; upper.add(hair);
+  const label = labelSprite(name, null, isYou ? 2.9 : 2.6); label.position.y = 1.62; upper.add(label);
+  return { grp, upper, legL, legR };
+}
+function sitPose(av, sit) {
+  if (!av || av._sit === sit) return; av._sit = sit;
+  av.legL.rotation.x = av.legR.rotation.x = sit ? -1.5 : 0;
+  av.upper.position.y = sit ? 0.3 : 0.52;
+}
+
+/* ---------- Movement, doors, seats ---------- */
+const keys = {};
+window.addEventListener("keydown", (e) => {
+  const tag = e.target && e.target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  keys[e.key.toLowerCase()] = true;
+  if (e.key === "e" || e.key === "E") onActionKey();
+  if (e.key === "Escape" && IMM.open) { if (!$("sheet").hidden) closeSheet(); else exitCampus(); }
+});
+window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+function turnToward(a, b, t) { let d = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return a + d * Math.min(1, t); }
+function onActionKey() {
+  if (!IMM.open) return;
+  if (IMM.nearDoor) { openDoor(IMM.nearDoor); return; }
+  if (IMM.sitting) standUp();
+  else if (IMM.nearSeat) sitDown(IMM.nearSeat);
+}
+function sitDown(seat) {
+  IMM.sitting = seat; IMM.x = IMM.tx = seat.immX; IMM.y = IMM.ty = seat.immY;
+  IMM.dirX = Math.sin(seat.ry); IMM.dirY = Math.cos(seat.ry); IMM.yaw = seat.ry;
+  if (you.av) sitPose(you.av, true);
+  syncHints();
+}
+function standUp() { if (!IMM.sitting) return; IMM.sitting = null; if (you.av) sitPose(you.av, false); syncHints(); }
+$("sitHint").addEventListener("click", onActionKey);
+$("doorHint").addEventListener("click", () => { if (IMM.nearDoor) openDoor(IMM.nearDoor); });
+function insideOffice() { return IMM.x > OFFICE_BOX.x - 6 && IMM.x < OFFICE_BOX.x + OFFICE_BOX.w + 6 && IMM.y > OFFICE_BOX.y - 6 && IMM.y < OFFICE_BOX.y + OFFICE_BOX.h + 6; }
+function updateProximity() {
+  let ns = null;
+  if (!IMM.sitting) for (const st of T3.seats) { if (Math.hypot(st.immX - IMM.x, st.immY - IMM.y) < 62) { ns = st; break; } }
+  IMM.nearSeat = ns;
+  let nd = null;
+  if (IMM.mode === "3d") {
+    const recs = (T3.hallDoors || []).concat(insideOffice() ? (T3.officeDoors || []) : []);
+    for (const d of recs) { if (Math.hypot(d.immX - IMM.x, d.immY - IMM.y) < 58) { nd = d; break; } }
+  }
+  IMM.nearDoor = nd;
+  syncHints();
+}
+function syncHints() {
+  const sh = $("sitHint"), dh = $("doorHint");
+  if (!IMM.open) { sh.hidden = dh.hidden = true; return; }
+  if (IMM.sitting) { sh.hidden = false; sh.textContent = "Stand up (E)"; }
+  else if (IMM.nearSeat) { sh.hidden = false; sh.textContent = "Sit here (E)"; }
+  else sh.hidden = true;
+  if (IMM.nearDoor) {
+    const d = IMM.nearDoor; dh.hidden = false;
+    dh.textContent = d.exit ? "Step back into the hall (E)" : d.twin ? "Meet the twin (E)" : d.greg ? "Step into the office (E)" : d.reserved ? "Reserved: next faculty office" : "Open " + (d.office ? d.office.name : "") + "'s office (E)";
+  } else dh.hidden = true;
+}
+function openDoor(d) {
+  if (!d) return;
+  if (IMM.sitting) standUp();
+  if (d.reserved) { showToast("Reserved: the next faculty office. One day soon, a name goes on this door."); return; }
+  if (d.exit) { IMM.x = IMM.tx = OFFICE_DOOR.landOut.x; IMM.y = IMM.ty = OFFICE_DOOR.landOut.y; IMM.dirX = 0; IMM.dirY = -1; IMM.yaw = Math.PI; T3.camSnap = true; showToast("Faculty Row. Every door on the hall is an office."); return; }
+  const greg = () => hallOffices().find((o) => /Greg Lucas/.test(o.name));
+  if (d.twin) { const g = greg(); if (g) { openSheet("office", g.name); renderOfficePanel(g); } return; }
+  if (d.greg) {
+    if (T3.officeReady) { IMM.x = IMM.tx = OFFICE_DOOR.landIn.x; IMM.y = IMM.ty = OFFICE_DOOR.landIn.y; IMM.dirX = 0; IMM.dirY = -1; IMM.yaw = Math.PI; T3.camSnap = true; showToast("Prof. Greg Lucas's office. The twin demo stands by the desk."); return; }
+    showToast(T3.officeState === "failed" ? "The modeled office failed to load in this browser. The office panel has everything in the meantime." : "The modeled office is loading. The office panel has everything in the meantime.");
+    const g = greg(); if (g) { openSheet("office", g.name); renderOfficePanel(g); }
+    return;
+  }
+  if (d.office) { openSheet("office", d.office.name); renderOfficePanel(d.office); }
+}
+function stepMovement(dtF) {
+  const tag = document.activeElement && document.activeElement.tagName;
+  const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  let mx = 0, my = 0;
+  if (!typing) {
+    const F = { x: Math.sin(T3.camYaw), y: Math.cos(T3.camYaw) };
+    if (keys["w"] || keys["arrowup"]) { mx += F.x; my += F.y; }
+    if (keys["s"] || keys["arrowdown"]) { mx -= F.x; my -= F.y; }
+    if (keys["a"] || keys["arrowleft"]) { mx += F.y; my -= F.x; }
+    if (keys["d"] || keys["arrowright"]) { mx -= F.y; my += F.x; }
+  }
+  if (mx || my) {
+    if (IMM.sitting) standUp();
+    const len = Math.hypot(mx, my); mx /= len; my /= len;
+    const sp = (keys["shift"] ? SPEEDS.sprint : SPEEDS.walk) * dtF;
+    const p = moveCollide(IMM.x, IMM.y, IMM.x + mx * sp, IMM.y + my * sp);
+    IMM.x = p.x; IMM.y = p.y; IMM.tx = p.x; IMM.ty = p.y;
+    IMM.dirX = mx; IMM.dirY = my;
+    IMM.yaw = turnToward(IMM.yaw, Math.atan2(mx, my), 0.25 * dtF);
+    IMM.moving = true;
+  } else if (Math.hypot(IMM.tx - IMM.x, IMM.ty - IMM.y) > 6) {
+    if (IMM.sitting) standUp();
+    const dx = IMM.tx - IMM.x, dy = IMM.ty - IMM.y, dist = Math.hypot(dx, dy);
+    const sp = Math.min(SPEEDS.clickCap, Math.max(SPEEDS.clickFloor, dist * 0.16)) * dtF;
+    const step = Math.min(sp, dist);
+    const p = moveCollide(IMM.x, IMM.y, IMM.x + dx / dist * step, IMM.y + dy / dist * step);
+    if (p.x === IMM.x && p.y === IMM.y) { IMM.tx = IMM.x; IMM.ty = IMM.y; }
+    IMM.x = p.x; IMM.y = p.y;
+    IMM.dirX = dx / dist; IMM.dirY = dy / dist;
+    IMM.yaw = turnToward(IMM.yaw, Math.atan2(IMM.dirX, IMM.dirY), 0.3 * dtF);
+    IMM.moving = true;
+  } else IMM.moving = false;
+  updateProximity();
+  syncZone(false);
+}
+
+/* ---------- Camera and render loops ---------- */
+function render3D(now, dtF) {
+  const s = T3.scene;
+  if (!you.av) { you.av = makeAvatar3(you.color, you.name, true); s.add(you.av.grp); }
+  you.av.grp.position.set(w2uX(IMM.x), 0.12, w2uZ(IMM.y));
+  you.av.grp.rotation.y = Math.atan2(IMM.dirX, IMM.dirY);
+  for (const k of Object.keys(remotes)) {
+    const r = remotes[k]; if (!r.data) continue;
+    if (!r.av3) { try { r.av3 = makeAvatar3(r.data.color, r.data.name, false); s.add(r.av3.grp); } catch (e) { continue; } }
+    r.x += ((r.tx != null ? r.tx : r.x) - r.x) * 0.18; r.y += ((r.ty != null ? r.ty : r.y) - r.y) * 0.18;
+    r.av3.grp.position.set(w2uX(r.x), 0.12, w2uZ(r.y));
+    r.av3.grp.rotation.y = Math.atan2(r.data.dirX || 0, r.data.dirY || -1);
+    sitPose(r.av3, !!r.data.sitting);
+  }
+  if (T3.host) T3.host.grp.position.y = 0.12 + Math.sin(now / 620) * 0.03;
+  let cPos, cTgt;
+  if (insideOffice()) { cPos = new THREE.Vector3(41.5, 2.5, 27.6); cTgt = new THREE.Vector3(39.2, 0.8, 22.0); }
+  else if (IMM.view === "overview") {
+    const zc = IMM.zone || ZONES[0];
+    cPos = new THREE.Vector3(w2uX(zc.x + zc.w / 2), 54, w2uZ(zc.y + zc.h / 2) + 7);
+    cTgt = new THREE.Vector3(w2uX(zc.x + zc.w / 2), 0, w2uZ(zc.y + zc.h / 2));
+  } else {
+    if (IMM.moving && performance.now() - (T3.lastDrag || 0) > 1200) T3.camYaw = turnToward(T3.camYaw, IMM.yaw, 0.06 * dtF);
+    const F = { x: Math.sin(T3.camYaw), z: Math.cos(T3.camYaw) };
+    const ax = w2uX(IMM.x), az = w2uZ(IMM.y);
+    cPos = new THREE.Vector3(ax - F.x * 7.4, 3.3, az - F.z * 7.4);
+    cTgt = new THREE.Vector3(ax + F.x * 2.2, 1.15, az + F.z * 2.2);
+  }
+  const k = T3.camSnap ? 1 : 0.14;
+  T3.camPos.lerp(cPos, k); T3.camTgt.lerp(cTgt, k); T3.camSnap = false;
+  T3.camera.position.copy(T3.camPos); T3.camera.lookAt(T3.camTgt);
+  T3.renderer.render(s, T3.camera);
+}
+function mainLoop(now) {
+  requestAnimationFrame(mainLoop);
+  if (!IMM.open) return;
+  const dtF = Math.max(0.25, Math.min(3, (((now || performance.now()) - (IMM.lastT || (now || performance.now()))) / 16.667) || 1));
+  IMM.lastT = now || performance.now();
+  stepMovement(dtF);
+  if (IMM.mode === "3d" && T3.ready) guard("render3d", () => render3D(now, dtF));
+  else if (IMM.mode === "2d") syncDots();
+}
+requestAnimationFrame(mainLoop);
+
+/* ---------- Pointer: drag to look, click to walk, click doors ---------- */
+(function pointer() {
+  const el = $("gl");
+  let drag = null;
+  el.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; });
+  el.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x; drag.x = e.clientX; drag.moved += Math.abs(dx);
+    if (drag.moved > 6) { T3.camYaw -= dx * 0.0055; T3.lastDrag = performance.now(); }
+  });
+  el.addEventListener("pointerup", (e) => {
+    const wasDrag = drag && drag.moved > 6; drag = null;
+    if (wasDrag || !T3.ready || IMM.mode !== "3d") return;
+    const ray = new THREE.Raycaster();
+    const nd = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    ray.setFromCamera(nd, T3.camera);
+    const hits = ray.intersectObjects(T3.clickTargets || [], false);
+    if (hits.length && hits[0].object.userData.door) { openDoor(hits[0].object.userData.door); return; }
+    const t = -ray.ray.origin.y / ray.ray.direction.y;
+    if (t > 0) {
+      const p = ray.ray.origin.clone().add(ray.ray.direction.clone().multiplyScalar(t));
+      const wx = u2wX(p.x), wy = u2wY(p.z);
+      if (wx > 0 && wy > 0 && wx < WORLD.w && wy < WORLD.h) { if (IMM.sitting) standUp(); IMM.tx = wx; IMM.ty = wy; }
+    }
+  });
+})();
+
+/* ---------- Modes, travel, zone card ---------- */
+function setMode(m) {
+  IMM.mode = m;
+  if (m === "3d") {
+    if (!T3.ready) {
+      try { initThree(); } catch (e) { swFail("three:init", e); showToast("3D could not start in this browser. The 2D campus is fully open."); setMode("2d"); return; }
+      for (const k of Object.keys(remotes)) if (remotes[k].data && !remotes[k].av3) upsertRemote(k, remotes[k].data);
+    }
+    $("gl").hidden = false; $("map2d").hidden = true;
+    $("viewBtn").style.display = ""; $("modeBtn").textContent = "2D view";
+  } else {
+    $("gl").hidden = true; $("map2d").hidden = false;
+    $("viewBtn").style.display = "none"; $("modeBtn").textContent = "3D view";
+    build2D(); layout2D();
+  }
+  syncDots();
+}
+$("modeBtn").addEventListener("click", () => setMode(IMM.mode === "3d" ? "2d" : "3d"));
+$("viewBtn").addEventListener("click", () => { IMM.view = IMM.view === "walk" ? "overview" : "walk"; $("viewBtn").textContent = IMM.view === "walk" ? "Overview" : "Walk view"; if (IMM.view === "walk") T3.camSnap = true; });
+window.addEventListener("resize", () => {
+  if (T3.ready) { T3.renderer.setSize(window.innerWidth, window.innerHeight); T3.camera.aspect = window.innerWidth / window.innerHeight; T3.camera.updateProjectionMatrix(); }
+  if (IMM.mode === "2d") layout2D();
+});
+function goToPlace(id) {
+  const z = ZONES.find((zz) => zz.id === id); if (!z) return;
+  if (IMM.sitting) standUp();
+  IMM.x = IMM.tx = z.spawn.x; IMM.y = IMM.ty = z.spawn.y;
+  IMM.dirX = z.face.x; IMM.dirY = z.face.y; IMM.yaw = Math.atan2(z.face.x, z.face.y); T3.camSnap = true;
+  showToast(z.name + ". " + z.sub);
+  syncZone(true);
+}
+$("goBtn").addEventListener("click", (e) => { e.stopPropagation(); $("goMenu").hidden = !$("goMenu").hidden; });
+$("goMenu").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (!b) return; $("goMenu").hidden = true; goToPlace(b.dataset.go); });
+document.addEventListener("click", (e) => { if (!$("goMenu").hidden && !e.target.closest(".go-wrap")) $("goMenu").hidden = true; });
+function syncZone(force) {
+  const z = zoneAt(IMM.x, IMM.y);
+  const changed = ((z && z.id) || null) !== ((IMM.zone && IMM.zone.id) || null);
+  if (!changed && !force) return;
+  IMM.zone = z;
+  $("hudSpace").textContent = z ? z.name : "The Building";
+  const card = $("roomCard");
+  if (!z) { card.hidden = true; return; }
+  card.hidden = false; card.dataset.zone = z.id;
+  $("rcSub").textContent = z.sub; $("rcName").textContent = z.name; $("rcBody").textContent = z.body;
+  $("rcSheetBtn").textContent = z.id === "classroom" ? "Class board + seats" : z.id === "faculty" ? "Office directory" : "Who is here";
+}
+$("rcSheetBtn").addEventListener("click", () => { const id = $("roomCard").dataset.zone; if (id) openZoneSheet(id); });
+$("rcWalkBtn").addEventListener("click", () => { $("roomCard").hidden = true; });
+function openZoneSheet(id) {
+  if (id === "commons") openSheet("commons", "The Commons");
+  else if (id === "classroom") openSheet("classrooms", "Classroom Seats & Board");
+  else if (id === "faculty") openSheet("faculty", "Faculty Row");
+}
+
+/* ---------- 2D mode ---------- */
+function build2D() {
+  const w = $("world2d");
+  if (w.dataset.built) { layout2D(); return; }
+  w.dataset.built = "1";
+  for (const z of ZONES) {
+    const d = document.createElement("div");
+    d.className = "zone2d"; d.dataset.zone = z.id;
+    d.style.left = z.x + "px"; d.style.top = z.y + "px"; d.style.width = z.w + "px"; d.style.height = z.h + "px"; d.style.background = z.tint;
+    d.innerHTML = '<div class="z-name">' + esc(z.name) + '</div><div class="z-sub">' + esc(z.sub) + "</div>";
+    d.addEventListener("click", (e) => { e.stopPropagation(); goToPlace(z.id); });
+    w.appendChild(d);
+  }
+  for (const f of FURN_BOXES) {
+    const st = document.createElement("div");
+    st.className = "stamp"; st.style.left = f.x + "px"; st.style.top = f.y + "px"; st.style.width = f.w + "px"; st.style.height = f.h + "px";
+    w.appendChild(st);
+  }
+  const d = document.createElement("div");
+  d.className = "avdot"; d.id = "youDot";
+  d.style.background = "#" + you.color.toString(16).padStart(6, "0");
+  d.innerHTML = esc(initials(you.name)) + '<span class="avname">' + esc(you.name) + "</span>";
+  w.appendChild(d); you.el = d;
+  w.addEventListener("click", (e) => {
+    if (e.target !== w && !(e.target.classList && e.target.classList.contains("stamp"))) return;
+    const f = fitMap(window.innerWidth, window.innerHeight);
+    const wx = (e.clientX - f.ox) / f.s, wy = (e.clientY - f.oy) / f.s;
+    if (wx < 0 || wy < 0 || wx > WORLD.w || wy > WORLD.h) return;
+    if (IMM.sitting) standUp();
+    IMM.tx = wx; IMM.ty = wy;
+  });
+  layout2D();
+}
+function layout2D() {
+  const f = fitMap(window.innerWidth, window.innerHeight);
+  $("world2d").style.transform = "translate(" + f.ox + "px, " + f.oy + "px) scale(" + f.s + ")";
+}
+function syncDots() {
+  if (you.el) { you.el.style.left = IMM.x + "px"; you.el.style.top = IMM.y + "px"; you.el.classList.toggle("sitting", !!IMM.sitting); }
+  for (const k of Object.keys(remotes)) {
+    const r = remotes[k]; if (!r.dot) continue;
+    r.x += ((r.tx != null ? r.tx : r.x) - r.x) * 0.2; r.y += ((r.ty != null ? r.ty : r.y) - r.y) * 0.2;
+    r.dot.style.left = r.x + "px"; r.dot.style.top = r.y + "px";
+    r.dot.classList.toggle("sitting", !!(r.data && r.data.sitting));
+  }
+}
+
+/* ---------- Sheets ---------- */
+let sheetKind = null;
+function openSheet(kind, title) {
+  sheetKind = kind;
+  $("sheetTitle").textContent = title || "";
+  $("sheet").hidden = false;
+  if (kind === "commons") renderCommonsPanel();
+  else if (kind === "faculty") renderFacultyPanel();
+  else if (kind === "classrooms") renderClassroom();
+}
+function closeSheet() { $("sheet").hidden = true; sheetKind = null; }
+$("sheetClose").addEventListener("click", closeSheet);
+
+function renderCommonsPanel() {
+  const body = $("sheetBody"); if (!body) return;
+  const names = new Set([you.name + " (you)"]);
+  if (presenceChannel) {
+    const st = presenceChannel.presenceState();
+    for (const k of Object.keys(st)) for (const m of st[k]) { if (m.name && zoneAt(m.x || 0, m.y || 0) === ZONES[0]) names.add(m.name); }
+  }
+  body.innerHTML = '<div class="office">'
+    + '<p class="o-blurb">The Commons is the social heart of the campus. If someone is here, you can see them, sit with them, and be seen. Presence is the point.</p>'
+    + '<div class="rd-label">Here now</div>'
+    + '<div class="here-list">' + Array.from(names).map((n) => '<span class="here-chip">' + esc(n) + "</span>").join("") + "</div>"
+    + '<div class="rd-label">On the walls</div>'
+    + '<p class="o-blurb">Student work hangs in the gallery: SIGNAL / NOISE and ORBIT STUDY, pieces from the game design and entrepreneurship studios. The medallion in the floor is the Dragon mark. New work rotates in as classes build.</p>'
+    + '<div class="rd-label">The Commons Host</div>'
+    + '<p class="o-blurb">The host by the door greets everyone who arrives. Say hello by walking up. Open mic and camera, when you want them, live in the full campus client; here, your avatar and your name are your presence.</p>'
+    + "</div>";
+}
+
+function renderFacultyPanel() {
+  const body = $("sheetBody"); if (!body) return;
+  const offices = hallOffices();
+  body.innerHTML = '<div class="office"><p class="o-blurb">Faculty Row: a door for every faculty member, a twin on duty at every desk, and office hours that never close. Pick a door.</p>'
+    + '<div class="hallway">' + offices.map((o, i) => '<button class="door-frame" data-office="' + i + '"><span class="door' + (o.open ? "" : " closed") + '"></span><span class="nameplate">' + esc(o.name) + '</span><span class="door-state">' + (o.open ? "Door open" : "Away · twin on duty") + "</span></button>").join("")
+    + '<div class="door-frame vacant"><span class="door closed"></span><span class="nameplate">Reserved</span><span class="door-state">Next faculty office</span></div>'
+    + "</div></div>";
+  body.querySelectorAll("[data-office]").forEach((b) => b.addEventListener("click", () => { const o = offices[+b.dataset.office]; if (o) renderOfficePanel(o); }));
+}
+
+/* ---------- Office panel: board, shelf, notebook, twin, meetings ---------- */
+const RES_CACHE = {};
+async function officeShelf(o) {
+  if (RES_CACHE[o.name]) return RES_CACHE[o.name];
+  let items = [];
+  if (sb && currentSession && o.ownerId) {
+    const { data } = await sb.from("resources").select("*").eq("owner", o.ownerId).order("created_at");
+    if (data) items = data.map((r) => ({ type: r.type, title: r.title, note: r.note || "", file_url: r.file_url }));
+  }
+  if (!items.length) items = shelfFor(o).slice();
+  RES_CACHE[o.name] = items;
+  return items;
+}
+function renderOfficePanel(o) {
+  openSheet("office", o.name);
+  const body = $("sheetBody"); if (!body) return;
+  const mine = !!(o.mine && currentSession);
+  const thread = twinThreads[o.name] || [{ from: "twin", text: "I am the digital twin of " + o.name + ", chartered on their expertise, their late policy, and their teaching style. Ask me anything about the course at any hour, or ask for the human and I will book you in." }];
+  twinThreads[o.name] = thread;
+  const sent = meetState[o.name];
+  body.innerHTML = '<div class="office">'
+    + '<div class="od-sub">' + esc(o.title || "") + (mine ? " · Your office" : "") + (o.ownerId ? "" : " · Sample office") + "</div>"
+    + "<h3>" + esc(o.name) + "</h3>"
+    + "<p>" + esc(o.blurb || "") + "</p>"
+    + '<div class="rd-label">Course and work</div><p>' + esc(o.course || "") + "</p>"
+    + '<div class="rd-label">Office hours</div><p>' + esc(o.hours || "") + "</p>"
+    + (/Greg Lucas/.test(o.name) ? '<button class="primary-btn" id="stepInside" type="button">Step inside the 3D office</button>' : "")
+    + '<div class="rd-label">Resource shelf</div><div class="shelf" id="obShelf"><p class="o-blurb">Loading the shelf...</p></div><div class="shelf-view" id="shelfView"></div>'
+    + (mine ? '<div class="add-resource"><input id="resTitle" placeholder="Add a resource: title"><select id="resType"><option>Notes</option><option>Slides</option><option>Video</option><option>Reading</option><option>Link</option></select><input type="file" id="resFile"><button class="btn" id="resAdd" type="button">Put it on my shelf</button></div>' : "")
+    + '<div class="rd-label">Office board</div><div class="board-cols" id="boardCols"><p class="o-blurb">Loading the board...</p></div>'
+    + (mine ? '<form class="board-form" id="cardForm"><input id="cardTitle" placeholder="New card: title"><input id="cardBody" placeholder="Details (optional)"><select id="cardCol"><option value="plan">Plan</option><option value="doing">In progress</option><option value="shared">Shared with class</option></select><input type="file" id="cardFile"><button class="btn" type="submit">Add card</button></form>' : "")
+    + '<div class="rd-label">Office notebook</div><div class="nb-wrap"><div class="nb-list" id="nbList"><p class="o-blurb">Loading the notebook...</p></div><div class="nb-view" id="nbView">Pick a page. Lecture notes and course thinking live here, in sections and pages.</div></div>'
+    + (mine ? '<form class="nb-form" id="nbForm"><input id="nbSection" placeholder="Section (e.g. Lecture Notes)"><input id="nbTitle" placeholder="Page title"><textarea id="nbBody" placeholder="Write the page..."></textarea><button class="btn" type="submit">Save page</button><button class="btn ghost" type="button" id="nbDelete" style="display:none">Delete page</button></form>' : "")
+    + '<div class="rd-label">The digital twin</div><div class="twin-box">'
+    + '<div class="twin-head"><div class="twin-face">' + esc(initials(o.name.replace("Prof. ", "").replace("Dr. ", ""))) + '</div><div><div class="twin-name">' + esc(o.name) + "'s twin</div>" + '<div class="twin-duty">' + (o.open ? "On duty, assisting. The human is also in." : "On duty. The human is away; the twin holds the office.") + "</div></div></div>"
+    + '<div class="chat-log" id="chatLog">' + thread.map((m) => '<div class="bubble ' + m.from + '">' + esc(m.text) + "</div>").join("") + "</div>"
+    + '<div class="twin-chips">' + ["What is the late policy?", "What is due next?", "How should I write my Operating Report?", "What counts as evidence?", "Can I use AI tools?"].map((c) => '<button class="chip" data-twin-chip="' + esc(c) + '" type="button">' + esc(c) + "</button>").join("") + "</div>"
+    + '<form class="chat-form" id="chatForm"><input id="chatInput" placeholder="Ask the twin about the course, policies, the work..." autocomplete="off"><button class="btn" type="submit">Ask</button></form></div>'
+    + '<div class="rd-label">The human</div>'
+    + "<p>" + (sent ? "Request sent and saved. " + esc(o.name) + " sees it in their office inbox." : "Questions are the twin's job. Judgment, exceptions, and encouragement are the human's. Request time and it lands in the office inbox.") + "</p>"
+    + '<button class="btn" id="meetBtn" type="button">' + (sent ? "Meeting requested" : "Request a meeting with the human") + "</button>"
+    + '<form class="meet-form" id="meetForm" hidden><input id="meetTopic" placeholder="What do you want to talk about?"><select id="meetSlot"><option>First available office hour</option><option>' + esc(o.hours || "Office hours") + '</option><option>Request a different time</option></select><button class="btn" type="submit">Send request</button></form>'
+    + (mine ? '<div class="rd-label">Your meeting inbox</div><div id="inboxList"><p class="o-blurb">Loading...</p></div>' : "")
+    + (mine && o.id ? '<div class="rd-label">Your office settings</div><form class="board-form" id="officeSettingsForm" style="flex-direction:column;align-items:stretch"><input id="osTitle" placeholder="Your title"><input id="osCourse" placeholder="Course and work"><input id="osHours" placeholder="Office hours, as students see them"><textarea id="osBlurb" placeholder="Welcome note"></textarea><label class="o-blurb">Your door: <select id="osOpen"><option value="true">Open</option><option value="false">Closed: the twin holds the office</option></select></label><button class="btn" type="submit">Save my office</button></form>' : "")
+    + '<div class="rd-label">Twin inbox: questions routed past the twin</div><div id="twinInbox"><p class="o-blurb">Loading...</p></div>'
+    + '<p id="officeMsg"></p></div>';
+  const si = $("stepInside"); if (si) si.addEventListener("click", () => { closeSheet(); openDoor({ greg: true }); });
+  guard("panel:shelf", () => renderShelfSection(o, mine));
+  guard("panel:board", () => renderBoardSection(o, mine));
+  guard("panel:notebook", () => renderNotebookSection(o, mine));
+  guard("panel:twin", () => wireTwin(o, mine));
+  guard("panel:meet", () => wireMeet(o, mine));
+  if (mine) { guard("panel:inbox", () => renderInbox(o)); guard("panel:settings", () => wireSettings(o)); }
+  guard("panel:twinbox", () => renderTwinInbox(o, mine));
+}
+async function renderShelfSection(o, mine) {
+  const shelf = await officeShelf(o);
+  const el = $("obShelf"); if (!el) return;
+  el.innerHTML = shelf.length ? shelf.map((r, i) => '<button class="shelf-item" data-shelf="' + i + '" type="button"><span class="si-type">' + esc(r.type || "Resource") + '</span><span class="si-title">' + esc(r.title || "") + "</span></button>").join("") : '<p class="o-blurb">The shelf is empty for now. Lecture notes, decks, and videos live here, not buried in a module list.</p>';
+  el.querySelectorAll("[data-shelf]").forEach((b) => b.addEventListener("click", () => {
+    const r = shelf[+b.dataset.shelf];
+    if (r.file_url && !String(r.file_url).startsWith("file:")) { window.open(r.file_url, "_blank"); return; }
+    const v = $("shelfView"); if (v) v.textContent = (r.type || "") + ": " + (r.title || "") + (r.note ? ". " + r.note : "");
+  }));
+  const resAdd = $("resAdd");
+  if (resAdd) resAdd.addEventListener("click", async () => {
+    const title = $("resTitle").value.trim(); if (!title || !sb || !currentSession) return;
+    let fileUrl = null;
+    const file = $("resFile").files[0];
+    if (file) {
+      const path = currentSession.user.id + "/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const up = await sb.storage.from("shelf-files").upload(path, file);
+      if (!up.error) fileUrl = sb.storage.from("shelf-files").getPublicUrl(path).data.publicUrl;
+    }
+    await sb.from("resources").insert({ owner: currentSession.user.id, office_name: o.name, type: $("resType").value, title, file_url: fileUrl });
+    delete RES_CACHE[o.name];
+    renderOfficePanel(o);
+  });
+}
+async function renderBoardSection(o, mine) {
+  const el = $("boardCols"); if (!el) return;
+  const cols = [["plan", "Plan"], ["doing", "In Progress"], ["shared", "Shared With Class"]];
+  let cards = [];
+  if (sb && o.ownerId) {
+    const { data } = await sb.from("board_cards").select("*").eq("office_owner", o.ownerId).order("created_at");
+    cards = data || [];
+  } else if (o.pinned) {
+    cards = o.pinned.map((p, i) => ({ id: "pin" + i, column_key: "plan", title: p, body: "" }));
+  }
+  el.innerHTML = cols.map(([key, label]) => '<div class="board-col"><h4>' + label + "</h4>" + cards.filter((c) => c.column_key === key).map((c) => '<div class="post-card"><b>' + esc(c.title || "") + "</b>" + (c.body ? "<p>" + esc(c.body) + "</p>" : "") + (mine && sb && o.ownerId ? '<div class="card-actions"><button class="mini-btn" data-move="' + c.id + '" type="button">Move</button><button class="mini-btn" data-delcard="' + c.id + '" type="button">Delete</button></div>' : "") + "</div>").join("") + "</div>").join("");
+  el.querySelectorAll("[data-move]").forEach((b) => b.addEventListener("click", async () => {
+    const card = cards.find((c) => String(c.id) === b.dataset.move); if (!card) return;
+    const next = card.column_key === "plan" ? "doing" : card.column_key === "doing" ? "shared" : "plan";
+    await sb.from("board_cards").update({ column_key: next }).eq("id", card.id);
+    renderOfficePanel(o);
+  }));
+  el.querySelectorAll("[data-delcard]").forEach((b) => b.addEventListener("click", async () => { await sb.from("board_cards").delete().eq("id", b.dataset.delcard); renderOfficePanel(o); }));
+  const form = $("cardForm");
+  if (form) form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const title = $("cardTitle").value.trim(); if (!title || !sb || !currentSession) return;
+    let fileUrl = null, fileName = null;
+    const file = $("cardFile").files[0];
+    if (file) {
+      const path = currentSession.user.id + "/cards/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const up = await sb.storage.from("shelf-files").upload(path, file);
+      if (!up.error) { fileUrl = sb.storage.from("shelf-files").getPublicUrl(path).data.publicUrl; fileName = file.name; }
+    }
+    await sb.from("board_cards").insert({ office_owner: currentSession.user.id, column_key: $("cardCol").value, title, body: $("cardBody").value.trim(), file_url: fileUrl, file_name: fileName });
+    renderOfficePanel(o);
+  });
+}
+async function renderNotebookSection(o, mine) {
+  const list = $("nbList"); if (!list) return;
+  if (!sb || !o.ownerId) { list.innerHTML = '<p class="o-blurb">Sample offices keep their notebook in the demo. Sign in with a faculty account and your notebook lives here, in sections and pages.</p>'; return; }
+  const { data } = await sb.from("notebook_pages").select("*").eq("office_owner", o.ownerId).order("created_at");
+  const pages = data || [];
+  list.innerHTML = pages.length ? pages.map((p) => '<button class="nb-page" data-page="' + p.id + '" type="button"><span class="nb-sec">' + esc(p.section || "Notes") + "</span>" + esc(p.title || "Untitled") + "</button>").join("") : '<p class="o-blurb">No pages yet.</p>';
+  let editingId = null;
+  list.querySelectorAll("[data-page]").forEach((b) => b.addEventListener("click", () => {
+    const p = pages.find((x) => String(x.id) === b.dataset.page); if (!p) return;
+    editingId = p.id;
+    const v = $("nbView"); if (v) v.innerHTML = "<h4>" + esc(p.title || "") + "</h4><p>" + esc(p.body || "") + "</p>";
+    if (mine) { $("nbSection").value = p.section || ""; $("nbTitle").value = p.title || ""; $("nbBody").value = p.body || ""; $("nbDelete").style.display = ""; }
+  }));
+  const form = $("nbForm");
+  if (form) form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const row = { office_owner: currentSession.user.id, section: $("nbSection").value.trim() || "Notes", title: $("nbTitle").value.trim(), body: $("nbBody").value };
+    if (!row.title) return;
+    if (editingId) await sb.from("notebook_pages").update(row).eq("id", editingId);
+    else await sb.from("notebook_pages").insert(row);
+    renderOfficePanel(o);
+  });
+  const del = $("nbDelete");
+  if (del) del.addEventListener("click", async () => { if (editingId) { await sb.from("notebook_pages").delete().eq("id", editingId); renderOfficePanel(o); } });
+}
+function wireTwin(o, mine) {
+  const form = $("chatForm"); if (!form) return;
+  const thread = twinThreads[o.name];
+  const ask = async (q) => {
+    thread.push({ from: "student", text: q });
+    thread.push({ from: "twin", text: "One moment." });
+    renderOfficePanel(o);
+    let answer = null;
+    try {
+      const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 14000);
+      const res = await fetch("/api/twin", { method: "POST", headers: { "Content-Type": "application/json" }, signal: ctrl.signal, body: JSON.stringify({ office: { name: o.name, title: o.title, course: o.course, hours: o.hours, blurb: o.blurb }, question: q }) });
+      clearTimeout(to);
+      if (res.ok) { const j = await res.json(); if (j && j.answer) answer = j.answer; }
+    } catch (e) { answer = null; }
+    thread[thread.length - 1] = { from: "twin", text: answer || twinReply(o, q) };
+    renderOfficePanel(o);
+    const log = $("chatLog"); if (log) log.scrollTop = log.scrollHeight;
+  };
+  form.addEventListener("submit", (e) => { e.preventDefault(); const q = $("chatInput").value.trim(); if (q) ask(q); });
+  document.querySelectorAll("[data-twin-chip]").forEach((b) => b.addEventListener("click", () => ask(b.dataset.twinChip)));
+}
+async function renderTwinInbox(o, mine) {
+  const el = $("twinInbox"); if (!el) return;
+  if (!sb || !currentSession) { el.innerHTML = '<p class="o-blurb">Sign in and questions the twin cannot answer route here, to the human.</p>'; return; }
+  const { data } = await sb.from("twin_questions").select("*").eq("office_name", o.name).order("created_at", { ascending: false }).limit(12);
+  const qs = data || [];
+  el.innerHTML = qs.length ? qs.map((q) => '<div class="inbox-item"><b>' + esc(q.asker_name || "A student") + "</b>: " + esc(q.question || "") + (q.answer ? '<div class="note-meta">Answered: ' + esc(q.answer) + "</div>" : (mine ? '<form class="tq-form" data-tq="' + q.id + '"><input placeholder="Answer as the human"><button class="mini-btn" type="submit">Answer</button></form>' : '<div class="note-meta">Waiting on the human.</div>')) + "</div>").join("") : '<p class="o-blurb">Nothing routed yet. When a student asks past the twin\'s charter, the question lands here instead of dying in a chat log.</p>';
+  el.querySelectorAll("[data-tq]").forEach((f) => f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = f.querySelector("input").value.trim(); if (!text) return;
+    await sb.from("twin_questions").update({ answer: text, status: "answered" }).eq("id", f.dataset.tq);
+    renderOfficePanel(o);
+  }));
+}
+function wireMeet(o, mine) {
+  const btn = $("meetBtn"); if (!btn) return;
+  btn.addEventListener("click", () => { const f = $("meetForm"); if (f) f.hidden = !f.hidden; });
+  const form = $("meetForm");
+  if (form) form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const topic = $("meetTopic").value.trim(); if (!topic) return;
+    if (!sb || !currentSession) { showToast("Sign in to request a meeting. Guests can browse every office."); return; }
+    const ins = await sb.from("meeting_requests").insert({ office_owner: o.ownerId || null, office_name: o.name, requester: currentSession.user.id, requester_name: you.name, topic, slot: $("meetSlot").value });
+    if (ins.error) { showToast("That request did not save. Try again."); return; }
+    meetState[o.name] = true;
+    showToast("Request sent to " + o.name + ".");
+    renderOfficePanel(o);
+  });
+}
+async function renderInbox(o) {
+  const el = $("inboxList"); if (!el || !sb || !currentSession) return;
+  const { data } = await sb.from("meeting_requests").select("*").eq("office_owner", currentSession.user.id).eq("status", "open").order("created_at", { ascending: false });
+  const inbox = data || [];
+  el.innerHTML = inbox.length ? inbox.map((r) => '<div class="inbox-item"><b>' + esc(r.requester_name || "A student") + "</b>: " + esc(r.topic || "Office hours visit") + '<div class="note-meta">' + esc(r.slot || "") + ' · <button class="mini-btn" data-handled="' + r.id + '" type="button">Mark handled</button></div></div>').join("") : '<p class="o-blurb">No open requests. When a student books you from this office, it lands here.</p>';
+  el.querySelectorAll("[data-handled]").forEach((b) => b.addEventListener("click", async () => { await sb.from("meeting_requests").update({ status: "handled" }).eq("id", b.dataset.handled); renderOfficePanel(o); }));
+}
+function wireSettings(o) {
+  const form = $("officeSettingsForm"); if (!form) return;
+  $("osTitle").value = o.title || ""; $("osCourse").value = o.course || ""; $("osHours").value = o.hours || ""; $("osBlurb").value = o.blurb || ""; $("osOpen").value = o.open ? "true" : "false";
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const patch = { title: $("osTitle").value.trim(), course: $("osCourse").value.trim(), hours: $("osHours").value.trim(), blurb: $("osBlurb").value.trim(), is_open: $("osOpen").value === "true" };
+    const { error } = await sb.from("offices").update(patch).eq("id", o.id);
+    if (error) { showToast("Those settings did not save."); return; }
+    Object.assign(o, { title: patch.title, course: patch.course, hours: patch.hours, blurb: patch.blurb, open: patch.is_open });
+    if (myOffice && myOffice.id === o.id) Object.assign(myOffice, o);
+    showToast("Your office is updated, door plate and all.");
+    renderHallway3D();
+    renderOfficePanel(o);
+  });
+}
+
+/* ---------- Classrooms: Mission Control + Pixel Arcade ---------- */
+const CLASSROOMS = [
+  { id: "mission", name: "Mission Control", course: "ENT 595 · The Founder Residency" },
+  { id: "arcade", name: "Pixel Arcade", course: "Game Design Studio" },
+];
+const ROWS = ["A", "B", "C", "D"], PER_ROW = 6;
+const classState = {}, mySeats = {}, stageState = {}, classChannels = {}, classPosts = {};
+let currentClass = "mission", classPostsLoaded = false;
+function youtubeId(url) { const m = /[?&]v=([\w-]{6,})|youtu\.be\/([\w-]{6,})|\/embed\/([\w-]{6,})/.exec(url || ""); return m ? (m[1] || m[2] || m[3]) : null; }
+async function initClassrooms() {
+  if (!sb) return;
+  const { data } = await sb.from("classroom_state").select("*");
+  (data || []).forEach((r) => { classState[r.classroom_id] = r; });
+  sb.channel("classroom-state-rt").on("postgres_changes", { event: "UPDATE", schema: "public", table: "classroom_state" }, (p) => { classState[p.new.classroom_id] = p.new; if (sheetKind === "classrooms") renderClassroom(); }).subscribe();
+  const postsRes = await sb.from("resources").select("*").in("office_name", ["classroom:mission", "classroom:arcade"]).order("created_at", { ascending: false });
+  (postsRes.data || []).forEach((p) => { const id = String(p.office_name).split(":")[1]; (classPosts[id] = classPosts[id] || []).push(p); });
+  classPostsLoaded = true;
+  for (const c of CLASSROOMS) joinClassChannel(c.id);
+}
+function joinClassChannel(id) {
+  if (!sb || classChannels[id]) return;
+  const key = (currentSession && currentSession.user.id) || ("guest-" + guestId);
+  const ch = sb.channel("classroom-" + id, { config: { presence: { key } } });
+  ch.on("presence", { event: "sync" }, () => { if (sheetKind === "classrooms" && currentClass === id) renderClassroom(); });
+  ch.subscribe(async (st) => { if (st === "SUBSCRIBED") await trackClass(CLASSROOMS.find((c) => c.id === id)); });
+  classChannels[id] = ch;
+}
+async function trackClass(c) {
+  const ch = c && classChannels[c.id]; if (!ch) return;
+  await ch.track({ name: you.name, seat: mySeats[c.id] || null, stage: !!stageState[c.id], role: myProfile ? myProfile.role : "Student" });
+}
+function classOccupancy(id) {
+  const ch = classChannels[id]; const out = {};
+  if (!ch) return out;
+  const st = ch.presenceState();
+  for (const k of Object.keys(st)) for (const m of st[k]) if (m.seat) out[m.seat] = m;
+  return out;
+}
+async function ensureMaterials() {
+  if (window.CLASS_FILES) return;
+  await new Promise((resolve, reject) => { const s = document.createElement("script"); s.src = "assets-materials.js"; s.onload = resolve; s.onerror = reject; document.head.appendChild(s); });
+}
+async function renderClassroom() {
+  const body = $("sheetBody"); if (!body || sheetKind !== "classrooms") return;
+  const keepDraft = {};
+  ["postKind", "postTitle", "postLink", "postBody", "screenTitle", "screenUrl"].forEach((fid) => { const el = document.getElementById(fid); if (el) keepDraft[fid] = el.value; });
+  const c = CLASSROOMS.find((x) => x.id === currentClass) || CLASSROOMS[0];
+  const st = classState[c.id] || {};
+  const occ = classOccupancy(c.id);
+  const isFac = !!(myProfile && myProfile.role === "Faculty");
+  const posts = (classPosts[c.id] || []).slice().sort((a, b) => ((a.type === "Syllabus") - (b.type === "Syllabus")) || (String(b.created_at).localeCompare(String(a.created_at))));
+  const yt = youtubeId(st.screen_url);
+  let h = '<div class="office"><div class="class-tabs">' + CLASSROOMS.map((x) => '<button class="class-tab' + (x.id === c.id ? " on" : "") + '" data-cls="' + x.id + '" type="button">' + esc(x.name) + "</button>").join("") + "</div>"
+    + '<div class="od-sub">' + esc(c.course) + "</div>"
+    + '<div class="screen-box">' + (st.screen_title || st.screen_url ? "<b>" + esc(st.screen_title || "On the screen") + "</b>" + (yt ? '<div class="screen-embed"><iframe src="https://www.youtube.com/embed/' + yt + '" title="Class screen" allowfullscreen></iframe></div>' : st.screen_url ? '<p><a href="' + esc(st.screen_url) + '" target="_blank" rel="noopener">Open the screen link</a></p>' : "") : "<b>The faculty screen</b><p class='o-blurb'>Nothing on the screen yet. Faculty can put a video or a link up for every seat.</p>") + "</div>"
+    + (isFac ? '<form class="board-form" id="screenForm"><input id="screenTitle" placeholder="Screen title"><input id="screenUrl" placeholder="YouTube or page URL"><button class="btn" type="submit">Put it on the screen</button></form>' : "")
+    + '<div class="rd-label">Seats: presence you can see</div><div class="seat-grid">';
+  for (const r of ROWS) for (let n = 1; n <= PER_ROW; n++) {
+    const id = r + n, o2 = occ[id], mineSeat = mySeats[c.id] === id;
+    h += '<button class="seat' + (o2 ? " taken" : "") + (mineSeat ? " mine" : "") + '" data-seat="' + id + '" type="button"' + (!currentSession ? " disabled" : "") + ">" + id + (o2 ? "<span>" + esc(o2.name || "") + "</span>" : "") + "</button>";
+  }
+  h += '</div><p class="o-blurb">' + (currentSession ? "Click a seat to take it. Everyone in this classroom sees your name on it." : "Sign in to take a seat. Guests can look in from the door.") + '</p>'
+    + '<button class="btn ghost" id="stageBtn" type="button">' + (stageState[c.id] ? "Leave the stage" : "Take the stage") + "</button>"
+    + '<div class="rd-label">Class board</div><div class="board-list">'
+    + (posts.length ? posts.map((p) => '<div class="post-card"><span class="si-type">' + esc(p.type || "Post") + "</span> <b>" + esc(p.title || "") + "</b>" + (p.note ? "<p>" + esc(p.note) + "</p>" : "") + (p.file_url ? (String(p.file_url).startsWith("file:") ? ' <button class="mini-btn" data-classfile="' + esc(String(p.file_url).slice(5)) + '" type="button">Download the file</button>' : ' <a href="' + esc(p.file_url) + '" target="_blank" rel="noopener">Open</a>') : "") + (isFac && p.id ? ' <button class="mini-btn" data-delpost="' + p.id + '" type="button">Remove</button>' : "") + "</div>").join("") : '<p class="o-blurb">Nothing posted yet.</p>')
+    + "</div>"
+    + (isFac ? '<form class="board-form" id="postForm"><select id="postKind"><option>Syllabus</option><option>Lecture</option><option>Hint</option></select><input id="postTitle" placeholder="Post title"><input id="postLink" placeholder="Link (optional)"><textarea id="postBody" placeholder="The post itself"></textarea><button class="btn" type="submit">Post to the board</button></form>' : "")
+    + "</div>";
+  body.innerHTML = h;
+  body.querySelectorAll("[data-cls]").forEach((b) => b.addEventListener("click", () => { currentClass = b.dataset.cls; renderClassroom(); }));
+  body.querySelectorAll("[data-seat]").forEach((b) => b.addEventListener("click", async () => {
+    const id = b.dataset.seat;
+    mySeats[c.id] = mySeats[c.id] === id ? null : id;
+    await trackClass(c);
+    if (mySeats[c.id]) showToast("Seat " + id + " in " + c.name + " is yours. The screen is at the front.");
+    renderClassroom();
+  }));
+  const stageBtn = $("stageBtn");
+  if (stageBtn) stageBtn.addEventListener("click", async () => { stageState[c.id] = !stageState[c.id]; await trackClass(c); renderClassroom(); });
+  const screenForm = $("screenForm");
+  if (screenForm) screenForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!sb || !currentSession) return;
+    const upd = await sb.from("classroom_state").update({ screen_title: $("screenTitle").value.trim(), screen_url: $("screenUrl").value.trim(), set_by: currentSession.user.id, updated_at: new Date().toISOString() }).eq("classroom_id", c.id);
+    if (!upd.error) { classState[c.id] = Object.assign({}, classState[c.id], { screen_title: $("screenTitle").value.trim(), screen_url: $("screenUrl").value.trim() }); showToast("On the screen in " + c.name + " for every seat."); }
+    renderClassroom();
+  });
+  const postForm = $("postForm");
+  if (postForm) postForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!sb || !currentSession) return;
+    const title = $("postTitle").value.trim();
+    if (!title) { showToast("Give the post a title first."); return; }
+    const row = { owner: currentSession.user.id, office_name: "classroom:" + c.id, type: $("postKind").value, title, note: $("postBody").value.trim(), file_url: $("postLink").value.trim() || null };
+    const ins = await sb.from("resources").insert(row).select("*").single();
+    if (!ins.error && ins.data) { (classPosts[c.id] = classPosts[c.id] || []).unshift(ins.data); showToast("Posted to the " + c.name + " board."); }
+    else showToast("That post did not save. Try again.");
+    renderClassroom();
+  });
+  body.querySelectorAll("[data-classfile]").forEach((b) => b.addEventListener("click", async () => {
+    const name = b.dataset.classfile;
+    try { await ensureMaterials(); } catch (e) { swFail("class:materials", e); }
+    const b64 = window.CLASS_FILES && window.CLASS_FILES[name];
+    if (!b64) { showToast("That file is not on the shelf yet."); return; }
+    const bin = atob(b64); const buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([buf], { type: "application/pdf" }));
+    const aEl = document.createElement("a"); aEl.href = url; aEl.download = name; aEl.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }));
+  body.querySelectorAll("[data-delpost]").forEach((b) => b.addEventListener("click", async () => {
+    await sb.from("resources").delete().eq("id", b.dataset.delpost);
+    classPosts[c.id] = (classPosts[c.id] || []).filter((p) => String(p.id) !== b.dataset.delpost);
+    renderClassroom();
+  }));
+  Object.entries(keepDraft).forEach(([fid, val]) => { const fel = document.getElementById(fid); if (fel && !fel.value) fel.value = val; });
+}
+
+/* ---------- Boot ---------- */
+setAuthMode("login");
+syncHints();
+if (window.__swHealth) window.__swHealth.boot = "ok";

@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Studio World: USV's Online Campus</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="auth-gate" id="authGate">
+  <div class="auth-card">
+    <div class="auth-crest" aria-hidden="true">
+      <svg viewBox="0 0 96 104"><path d="M48 4 L88 16 V52 C88 78 70 94 48 100 C26 94 8 78 8 52 V16 Z" fill="#0F2040" stroke="#F26522" stroke-width="3"/><path d="M30 68 Q25 45 43 34 L39 23 L52 30 Q67 25 71 38 L62 40 Q71 52 60 63 Q47 75 34 71 Z" fill="#F26522"/><circle cx="57" cy="38" r="2.4" fill="#fff"/><path d="M63 57 q9 6 3 15 q-9 -2 -9 -11 Z" fill="#ffb347"/><text x="48" y="90" text-anchor="middle" font-family="Avenir Next, Segoe UI, sans-serif" font-size="11" font-weight="800" letter-spacing="2" fill="#ffffff">USV</text></svg>
+    </div>
+    <h2>Welcome to The Studio World</h2>
+    <p class="auth-sub">The University of Silicon Valley's online campus. Register once, then walk in. Your name rides above your avatar.</p>
+    <div class="auth-tabs">
+      <button class="auth-tab selected" id="tabRegister" type="button">Register</button>
+      <button class="auth-tab" id="tabLogin" type="button">Log in</button>
+    </div>
+    <div class="guest-card">
+      <div class="guest-title">Just looking? Walk in as a guest.</div>
+      <p class="guest-sub">No account needed to look around. Two doors, on purpose:</p>
+      <div class="guest-btns">
+        <button class="btn primary" id="guestFuture" type="button">Enter as a Future Dragon</button>
+        <button class="btn" id="guestVet" type="button">I am a veteran: human first</button>
+      </div>
+      <p class="guest-sub">Prospective students come through the front door and watch the campus work. Veterans skip every agent: the first contact is a human being, by rule, not by request.</p>
+    </div>
+    <form id="authForm">
+      <label id="nameField">Your name<input type="text" id="authName" autocomplete="name" placeholder="How classmates will see you"></label>
+      <label id="roleField">I am a
+        <select id="authRole">
+          <option value="Student">Student</option>
+          <option value="Faculty">Faculty or staff (you get an office on Faculty Row)</option>
+        </select>
+      </label>
+      <label>Email<input type="email" id="authEmail" required autocomplete="email" placeholder="you@example.edu"></label>
+      <label>Password<input type="password" id="authPassword" required autocomplete="new-password" placeholder="At least 6 characters"></label>
+      <button class="auth-link" id="pwToggle" type="button" style="margin:0 0 4px">Show password</button>
+      <div class="auth-error" id="authError"></div>
+      <button class="btn auth-submit" id="authSubmit" type="submit">Create my account</button>
+    </form>
+    <form id="recoveryForm" style="display:none">
+      <label>New password<input type="password" id="newPassword" autocomplete="new-password" placeholder="At least 6 characters"></label>
+      <button class="btn auth-submit" type="submit">Set new password and walk in</button>
+    </form>
+    <button class="auth-link" id="forgotBtn" type="button">Forgot password</button>
+    <p class="auth-note">Accounts are real and you stay signed in on this device. Every person on the floor is a real, signed-in account, so you may be the first real person in here. That is rather the point of a front door.</p>
+    <div style="text-align:center;margin-top:10px"><button class="btn ghost small" id="gateLook" type="button">Browse the website first</button></div>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">USV</div>
+    <div>
+      <div class="brand-name">The Studio World</div>
+      <div class="brand-sub">University of Silicon Valley, online campus</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="presence-pill"><span class="dot live"></span><span id="presenceCount">1</span> <span id="presenceWord">person</span> in the campus now</div>
+    <div id="guestChip" hidden><span>Visiting as a guest</span><button class="btn small" id="guestExit" type="button">Exit guest mode</button></div>
+    <div id="gameBar" hidden><span class="gb-item" title="Your day streak"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 2s1.2 3.6-1.4 6.2C8.2 10.6 7 12.8 7 15.2A5.2 5.2 0 0 0 17.4 15c0-1.9-.8-3.4-1.8-4.8-.5 1-1.2 1.8-2.1 2.1.3-2 .1-6.4-1.5-10.3z" fill="#F26522"/></svg><b id="gbStreak">0</b>&nbsp;day streak</span><span class="gb-item"><b id="gbSparks">0</b>&nbsp;Sparks</span><span class="gb-rank" id="gbRank">Newcomer</span></div>
+    <div id="sessionBox" hidden><span>Signed in as <b id="sessionName"></b></span><button class="btn ghost" id="signOutBtn">Sign out</button></div>
+    <button class="btn ghost" id="humanBtn">Talk to a human now</button>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-crest" aria-hidden="true">
+    <svg viewBox="0 0 96 104"><path d="M48 4 L88 16 V52 C88 78 70 94 48 100 C26 94 8 78 8 52 V16 Z" fill="#0F2040" stroke="#F26522" stroke-width="3"/><path d="M30 68 Q25 45 43 34 L39 23 L52 30 Q67 25 71 38 L62 40 Q71 52 60 63 Q47 75 34 71 Z" fill="#F26522"/><circle cx="57" cy="38" r="2.4" fill="#fff"/><path d="M63 57 q9 6 3 15 q-9 -2 -9 -11 Z" fill="#ffb347"/><text x="48" y="90" text-anchor="middle" font-family="Avenir Next, Segoe UI, sans-serif" font-size="11" font-weight="800" letter-spacing="2" fill="#ffffff">USV</text></svg>
+  </div>
+  <p class="hero-kicker">After correspondence, fax, and twenty years of message boards</p>
+  <h1>Online education, rebuilt as <span class="hl">a place.</span></h1>
+  <p class="lede">Not a message board. Not a filing cabinet of videos. A persistent campus where crews build real work in public, agents carry the processing, and humans keep the judgment. Come in and stand in it.</p>
+  <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" id="enterBtn1" type="button">Enter the Campus</button><button class="btn" id="tourBtn" type="button">Take the 90-second tour</button></div>
+  <div class="hero-facts">
+    <div class="fact"><span class="fact-num">285 of 477</span><span class="fact-label">USV students are exclusively online today (IPEDS 2024-25)</span></div>
+    <div class="fact"><span class="fact-num">4 spaces</span><span class="fact-label">One building: the Commons, the Classrooms, Faculty Row, the Cogswell Center</span></div>
+    <div class="fact"><span class="fact-num">24/7</span><span class="fact-label">The place is always open. The heartbeat is live.</span></div>
+  </div>
+</section>
+
+<main>
+  <section class="panel" id="campusPanel">
+    <div class="panel-head">
+      <h2>The Campus Floor</h2>
+      <p>Mirrored on USV's real home: the 52,000 square foot campus at 90 E. Tasman Drive in North San Jose, opened April 2026, with its studio labs, Dolby Atmos audio studio, Learning Resource Center, and the Cogswell Center for Innovation &amp; Entrepreneurship. Tap a room. See who is inside, what is pinned on the walls, the next live moment, and the agent on duty.</p>
+    </div>
+    <div class="campus-banner" role="img" aria-label="Illustration of the University of Silicon Valley campus building on Tasman Drive in San Jose, California, with palm trees, golden hills, and a light rail train">
+      <svg viewBox="0 0 1200 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" class="sky-a" stop-color="#bfe3f7"/><stop offset=".62" class="sky-b" stop-color="#fdeecb"/><stop offset="1" class="sky-c" stop-color="#fdeed3"/>
+          </linearGradient>
+          <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#9fd3e8"/><stop offset=".5" stop-color="#5f97bd"/><stop offset="1" stop-color="#3c6a8c"/>
+          </linearGradient>
+        </defs>
+        <rect width="1200" height="250" fill="url(#sky)"/>
+        <g class="sunG"><circle cx="1052" cy="42" r="26" fill="#ffcf5e"/><circle cx="1052" cy="42" r="40" fill="#ffcf5e" opacity=".28"/></g>
+        <path class="hillA" d="M0 118 Q 180 62 380 104 T 760 96 T 1200 108 L1200 250 L0 250 Z" fill="#d9b878"/>
+        <path class="hillB" d="M0 148 Q 220 104 460 138 T 900 132 T 1200 142 L1200 250 L0 250 Z" fill="#c2a05e"/>
+        <g fill="#8fa9bd" opacity=".55">
+          <rect x="60" y="96" width="46" height="66"/><rect x="118" y="82" width="34" height="80"/>
+          <rect x="986" y="88" width="40" height="74"/><rect x="1036" y="102" width="52" height="60"/>
+        </g>
+        <g>
+          <rect x="330" y="66" width="540" height="118" rx="6" fill="url(#glass)" stroke="#2e5570" stroke-width="2"/>
+          <g stroke="#dceef7" stroke-width="2" opacity=".65">
+            <line x1="375" y1="66" x2="375" y2="184"/><line x1="420" y1="66" x2="420" y2="184"/><line x1="465" y1="66" x2="465" y2="184"/>
+            <line x1="510" y1="66" x2="510" y2="184"/><line x1="555" y1="66" x2="555" y2="184"/><line x1="600" y1="66" x2="600" y2="184"/>
+            <line x1="645" y1="66" x2="645" y2="184"/><line x1="690" y1="66" x2="690" y2="184"/><line x1="735" y1="66" x2="735" y2="184"/>
+            <line x1="780" y1="66" x2="780" y2="184"/><line x1="825" y1="66" x2="825" y2="184"/>
+            <line x1="330" y1="106" x2="870" y2="106"/><line x1="330" y1="146" x2="870" y2="146"/>
+          </g>
+          <rect x="330" y="66" width="540" height="17" fill="#0F2040"/>
+          <text x="600" y="79" text-anchor="middle" font-family="Avenir Next, Segoe UI, sans-serif" font-size="12.5" font-weight="700" letter-spacing="2.5" fill="#ffffff">UNIVERSITY OF SILICON VALLEY</text>
+          <rect x="512" y="156" width="176" height="28" rx="3" fill="#0F2040" opacity=".88"/>
+          <text x="600" y="174" text-anchor="middle" font-family="Avenir Next, Segoe UI, sans-serif" font-size="11" letter-spacing="1.5" fill="#ffd9a8">90 E. TASMAN DR</text>
+          <rect x="540" y="146" width="120" height="10" fill="#F26522"/>
+          <line x1="600" y1="66" x2="600" y2="34" stroke="#0F2040" stroke-width="2.5"/>
+          <path d="M600 34 L646 40 L600 47 Z" fill="#F26522"/>
+          <text x="610" y="44" font-family="Avenir Next, Segoe UI, sans-serif" font-size="10.5" font-weight="800" fill="#0F2040">USV</text>
+        </g>
+        <g class="glassFx">
+          <rect class="glassTint" x="330" y="66" width="540" height="118" fill="#ff9a3c" opacity="0"/>
+          <g class="winLights" fill="#ffd98a" opacity="0">
+            <rect x="382" y="92" width="11" height="9"/><rect x="472" y="92" width="11" height="9"/><rect x="562" y="92" width="11" height="9"/><rect x="652" y="92" width="11" height="9"/><rect x="742" y="92" width="11" height="9"/><rect x="832" y="92" width="11" height="9"/>
+            <rect x="427" y="118" width="11" height="9"/><rect x="517" y="118" width="11" height="9"/><rect x="607" y="118" width="11" height="9"/><rect x="697" y="118" width="11" height="9"/><rect x="787" y="118" width="11" height="9"/>
+            <rect x="382" y="158" width="11" height="9"/><rect x="472" y="158" width="11" height="9"/><rect x="697" y="158" width="11" height="9"/><rect x="787" y="158" width="11" height="9"/>
+          </g>
+        </g>
+        <g stroke="#7a5c2e" stroke-width="5" fill="none" stroke-linecap="round">
+          <path d="M238 190 Q 232 140 244 104"/><path d="M180 190 Q 186 148 176 116"/>
+          <path d="M962 190 Q 956 142 968 108"/><path d="M1030 192 Q 1036 152 1026 120"/>
+        </g>
+        <g stroke="#3e7d3a" stroke-width="4.5" fill="none" stroke-linecap="round">
+          <path d="M244 104 Q 218 84 196 92"/><path d="M244 104 Q 244 78 264 72"/><path d="M244 104 Q 270 84 292 92"/><path d="M244 104 Q 226 96 214 108"/>
+          <path d="M176 116 Q 152 98 132 106"/><path d="M176 116 Q 178 92 196 86"/><path d="M176 116 Q 200 98 220 106"/>
+          <path d="M968 108 Q 942 88 920 96"/><path d="M968 108 Q 968 82 988 76"/><path d="M968 108 Q 994 88 1016 96"/>
+          <path d="M1026 120 Q 1004 102 984 108"/><path d="M1026 120 Q 1030 96 1048 90"/><path d="M1026 120 Q 1048 104 1066 110"/>
+        </g>
+        <rect y="196" width="1200" height="54" fill="#9aa3ad"/>
+        <rect y="196" width="1200" height="7" fill="#7d858f"/>
+        <g>
+          <rect x="96" y="176" width="330" height="34" rx="9" fill="#eef2f5" stroke="#5b6577" stroke-width="1.6"/>
+          <rect x="96" y="196" width="330" height="6" fill="#1f8a8a"/>
+          <g fill="#33475c"><rect x="110" y="184" width="34" height="11" rx="2"/><rect x="152" y="184" width="34" height="11" rx="2"/><rect x="194" y="184" width="34" height="11" rx="2"/><rect x="236" y="184" width="34" height="11" rx="2"/><rect x="278" y="184" width="34" height="11" rx="2"/><rect x="320" y="184" width="34" height="11" rx="2"/><rect x="362" y="184" width="34" height="11" rx="2"/></g>
+          <circle cx="140" cy="213" r="6" fill="#3c4450"/><circle cx="382" cy="213" r="6" fill="#3c4450"/>
+          <text x="112" y="170" font-family="Avenir Next, Segoe UI, sans-serif" font-size="11" font-weight="700" fill="#0F2040">VTA LIGHT RAIL · TASMAN</text>
+        </g>
+        <g>
+          <rect x="892" y="150" width="7" height="52" fill="#5b6577"/>
+          <rect x="848" y="140" width="96" height="24" rx="4" fill="#1d7a4f"/>
+          <text x="896" y="156" text-anchor="middle" font-family="Avenir Next, Segoe UI, sans-serif" font-size="11.5" font-weight="700" fill="#ffffff">Tasman Dr</text>
+        </g>
+        <text x="600" y="238" text-anchor="middle" font-family="Avenir Next, Segoe UI, sans-serif" font-size="12" letter-spacing="1.6" fill="#f4f6fa">NORTH SAN JOSE · CALIFORNIA</text>
+      </svg>
+    </div>
+    <div class="avatar-bar">
+      <div class="avatar-pick">
+        <div class="avatar-bar-title">Pick your avatar</div>
+        <div class="build-toggle" role="radiogroup" aria-label="Choose a look">
+          <button class="btn small on" id="buildMale" type="button">Male</button>
+          <button class="btn small" id="buildFemale" type="button">Female</button>
+          <span class="build-note">Plain tee and jeans for everyone. Wardrobe comes later.</span>
+        </div>
+        <div class="avatar-picker" id="avatarPicker" role="radiogroup" aria-label="Choose your avatar"></div>
+        <div class="photo-row">
+          <label class="btn small" for="photoInput" style="cursor:pointer">Upload your photo</label>
+          <input type="file" id="photoInput" accept="image/*" hidden>
+          <button class="btn small ghost" id="photoRemove" type="button" hidden>Use a drawn avatar</button>
+          <span class="photo-note">Or be yourself: your photo becomes your face on the floor. Square works best.</span>
+        </div>
+      </div>
+      <div class="my-controls">
+        <div class="avatar-bar-title">You, in the space</div>
+        <div class="control-row">
+          <button class="btn toggle" id="micBtn" aria-pressed="false">Mic: Off</button>
+          <button class="btn toggle" id="camBtn" aria-pressed="false">Camera: Off</button>
+        </div>
+        <div class="control-note" id="controlNote">Your mic and camera state show above your avatar, like everyone else's.</div>
+      </div>
+      <div class="light-controls">
+        <div class="avatar-bar-title">Campus light</div>
+        <div class="control-row" id="lightControls">
+          <button class="btn toggle" data-phase="morning">Morning</button>
+          <button class="btn toggle" data-phase="midday">Midday</button>
+          <button class="btn toggle" data-phase="golden">Golden Hour</button>
+          <button class="btn toggle" data-phase="evening">Evening</button>
+          <button class="btn toggle on" data-phase="auto">Auto</button>
+        </div>
+        <div class="control-note" id="lightNote">Auto runs a full California day on a demo cycle. The campus works at every hour, so the light does too.</div>
+      </div>
+    </div>
+    <div class="campus-wrap">
+      <div class="space2d" id="space2d" aria-label="2D campus space with avatars"><div class="light-overlay" id="lightOverlay"></div></div>
+      <aside class="room-detail" id="roomDetail" aria-live="polite"></aside>
+    </div>
+    <p class="space-hint">Students and faculty walk the floor as avatars. The icons above each head are their live mic and camera state. Gold rings are faculty. Click any person to see who they are, and click a room zone for what happens there.</p>
+    <div class="activity">
+      <div class="activity-head">Live in the campus <span class="sim-note">simulated activity, real design</span></div>
+      <ul id="activityFeed"></ul>
+    </div>
+  </section>
+
+  <section class="panel" id="momentumPanel" hidden>
+    <div class="panel-head">
+      <h2>Your Momentum: streaks, Sparks, and standing</h2>
+      <p>Gamification with a point. This campus runs on presence and real work, so that is what earns: showing up day after day, pinning real work, starting sessions, walking into offices, and asking humans for time. No points for clicking around. The currency is called Sparks, because everything here is trying to catch fire.</p>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-num" id="mStreak">0</div><div class="stat-label">Day streak</div></div>
+      <div class="stat-card"><div class="stat-num" id="mBest">0</div><div class="stat-label">Best streak</div></div>
+      <div class="stat-card"><div class="stat-num" id="mSparks">0</div><div class="stat-label">Lifetime Sparks</div></div>
+      <div class="stat-card"><div class="stat-num" id="mRank">Newcomer</div><div class="stat-label">Studio rank</div></div>
+    </div>
+    <div class="rank-progress"><div class="rank-bar"><div class="rank-fill" id="mRankFill"></div></div><div class="rank-next" id="mRankNext">Sign in and walk in: your first check-in starts the streak.</div></div>
+    <div class="sec-label">Badges</div>
+    <div class="badge-grid" id="badgeGrid"></div>
+    <div class="sec-label">This week's leaderboard (real accounts only)</div>
+    <div id="lbList"><p style="font-size:13.5px;color:var(--muted);margin-top:8px">The board wakes up when the first real Sparks land.</p></div>
+    <div class="sec-label">How Sparks are earned</div>
+    <ul class="earn-list">
+      <li><b>Walk in:</b> 10 Sparks a day for showing up. Streaks unlock badges at 3, 7, 14, and 30 days.</li>
+      <li><b>Do real work:</b> 5 Sparks for pinning a crew note, stocking a shelf, adding a board card, or writing a notebook page (up to 3 a day).</li>
+      <li><b>Gather:</b> 10 Sparks for starting a crew work session (1 a day).</li>
+      <li><b>Be present:</b> 5 Sparks for turning your camera on, stepping into a faculty office, or requesting a meeting with a human (each 1 a day).</li>
+      <li><b>Ranks:</b> Newcomer, Apprentice at 100, Journeyman at 300, Master Builder at 700, Studio Fellow at 1500.</li>
+    </ul>
+  </section>
+
+  <section class="panel" id="observatoryPanel">
+    <div class="panel-head">
+      <h2>The Observatory: leadership view</h2>
+      <p>The operating model, visible. Everything below is live platform data: who is here, what moved today, and every human request still waiting, with a clock on it. This is what a handful of standing humans actually watch while agents carry the processing.</p>
+    </div>
+    <div id="obsBody"><div class="obs-locked-state"><p class="obs-locked">The Observatory is the leadership view over the whole campus: who is here, what moved today, and every human request still waiting, each with a clock on it. It opens with a faculty or staff account.</p><button class="btn primary" id="obsSignIn" type="button">Sign in as faculty</button></div></div>
+    <div id="obsGrowth" hidden><div class="sec-label">The road this campus is on (official Operation Dragonfire targets, real IPEDS baseline)</div>
+    <div class="growth-bars">
+      <div class="gb-row"><span class="gb-lab">Today</span><span class="gb-track"><span class="gb-fill" style="width:3%"></span></span><span class="gb-val">477</span></div>
+      <div class="gb-row"><span class="gb-lab">Year 1</span><span class="gb-track"><span class="gb-fill" style="width:8%"></span></span><span class="gb-val">1,500</span></div>
+      <div class="gb-row"><span class="gb-lab">Year 2</span><span class="gb-track"><span class="gb-fill" style="width:18%"></span></span><span class="gb-val">3,600</span></div>
+      <div class="gb-row"><span class="gb-lab">Year 3</span><span class="gb-track"><span class="gb-fill" style="width:35%"></span></span><span class="gb-val">7,000</span></div>
+      <div class="gb-row"><span class="gb-lab">Year 4</span><span class="gb-track"><span class="gb-fill" style="width:60%"></span></span><span class="gb-val">12,000</span></div>
+      <div class="gb-row"><span class="gb-lab">Year 5</span><span class="gb-track"><span class="gb-fill" style="width:90%"></span></span><span class="gb-val">18,000</span></div>
+      <div class="gb-row"><span class="gb-lab">Year 6</span><span class="gb-track"><span class="gb-fill" style="width:100%"></span></span><span class="gb-val">20,000</span></div>
+    </div></div>
+  </section>
+
+  <section class="panel" id="ventureStudioPanel">
+    <div class="panel-head">
+      <h2>Industry Advisors: ten chartered experts</h2>
+      <p>One room, ten chairs, each held by a chartered advisor built on the public practice of a different industry: the patterns, the traps, and the questions that industry asks every founder. Walk up to a chair, describe your venture, and get pressure-tested in that industry's own language. These are synthetic advisors, not the real leaders, and they will tell you so. Judgment stays human; this room is for sharper questions before the humans weigh in.</p>
+    </div>
+    <div class="adv-grid" id="advGrid"></div>
+    <div id="advDetail" style="margin-top:16px"><p style="font-size:14px;color:var(--muted)">Pick an advisor above. Bring a venture, an almost-venture, or a bad idea you secretly love. The room works best on honest material.</p></div>
+  </section>
+
+  <section class="panel" id="classroomsPanel">
+    <div class="panel-head">
+      <h2>Classroom seats and the class board</h2>
+      <p>Mission Control is The Classroom, seen flat: the seats and the board of the room you can also walk into in 3D. Real rooms for class, not video tiles. Pick a themed classroom, take a seat, and watch the instructor's video on the big screen at the front. Seats are live: when a classmate sits down, you see their name in the chair. The instructor can take the stage and put a video on the screen for everyone at once. Screen sharing from the stage arrives with the streaming layer; the room, the seats, and the screen are ready for it. There is also a full 3D classroom on the campus floor now: enter the campus and use Go to, then The Classroom. The 3D classroom set is by Jonathan Granskog via Poly Pizza (CC-BY).</p>
+    </div>
+    <div class="class-tabs" id="classTabs"></div>
+    <div id="classView" style="margin-top:14px"></div>
+  </section>
+
+  <section class="panel" id="facultyRowPanel">
+    <div class="panel-head">
+      <h2>Faculty Row</h2>
+      <p>A hallway of faculty and staff offices, just off the Commons. Every faculty member who registers gets an office here, with their name on the door. Students walk the row, read the nameplate, and step in when the door is open. Sample offices for the founding faculty are shown; yours is added the moment you register as faculty or staff.</p>
+    </div>
+    <div class="hallway" id="hallway" aria-label="Faculty office hallway"></div>
+    <div class="office-detail" id="officeDetail" aria-live="polite"></div>
+  </section>
+
+  <section class="panel" id="deptPanel">
+    <div class="panel-head">
+      <h2>Departments</h2>
+      <p>Every department has a space here, not just the classrooms: admissions, the Registrar, career services, alumni, and the rest of the thirteen. Agents carry the processing inside each room; a named human holds the judgment. Pick a department to step in.</p>
+    </div>
+    <div class="dept-grid" id="deptGrid"></div>
+    <div class="office-detail" id="deptDetail" aria-live="polite"></div>
+  </section>
+
+  <section class="panel" id="studioRoomsPanel">
+    <div class="panel-head">
+      <h2>The Cogswell Center: crew studios</h2>
+      <p>Groups here are crews, and every crew holds a studio inside the Cogswell Center: a room of its own that a faculty member assigns, where the group meets, works, and leaves its board exactly as it was. No booking a generic breakout room that forgets you by morning. Pick a studio and step in.</p>
+    </div>
+    <div class="dept-grid" id="studioGrid"></div>
+    <div class="office-detail" id="studioDetail" aria-live="polite"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Crews and the Studio Board</h2>
+      <p>Group work is the operating system. Persistent crews, rotating roles, one co-owned artifact moving from Building to In Critique to Ready to Defend. Move a card yourself.</p>
+    </div>
+    <div class="crews" id="crewAtlas"></div>
+    <div class="board" id="studioBoard"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>The Heartbeat</h2>
+      <p>An asynchronous river with a synchronous pulse. Join a moment; the campus notices. Attendance shown is a typical day, not a live count.</p>
+    </div>
+    <div class="heartbeat" id="heartbeat"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Campus Events</h2>
+      <p>The real schedule, with live states. When something is on, the door is open.</p>
+    </div>
+    <div class="events" id="eventsBoard"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>A Day in the Place</h2>
+      <p>Three students, three lives. The campus bends around the life, never the other way around.</p>
+    </div>
+    <div class="persona-tabs" id="personaTabs"></div>
+    <div class="persona-day" id="personaDay"></div>
+  </section>
+
+  <section class="panel" id="galleryPanel">
+    <div class="panel-head">
+      <h2>The Gallery</h2>
+      <p>Work lives in public, with jury notes instead of grades. Employers and alumni walk this floor.</p>
+    </div>
+    <div class="gallery-filters" id="galleryFilters"></div>
+    <div class="gallery" id="gallery"></div>
+    <div class="in-critique">
+      <h3>In Critique</h3>
+      <p>The critique wall lives in the Cogswell Center now. Work gets pinned, seen, and argued with before it earns a defense. Advance a piece when the notes say it holds up.</p>
+      <div id="galleryCritique"></div>
+    </div>
+  </section>
+
+  <section class="panel split">
+    <div>
+      <h2>What the agents carry</h2>
+      <ul class="clean-list" id="agentList"></ul>
+    </div>
+    <div>
+      <h2>What humans keep</h2>
+      <ul class="clean-list human" id="humanList"></ul>
+    </div>
+  </section>
+
+  <section class="panel flip">
+    <h2>The flip</h2>
+    <div class="flip-grid">
+      <div class="flip-card old">
+        <h3>The LMS</h3>
+        <ul>
+          <li>Content delivered to isolated individuals</li>
+          <li>Discussion means post twice, reply twice</li>
+          <li>Grades in a private gradebook</li>
+          <li>A platform you log into and leave</li>
+          <li>Presence: none. Belonging: none.</li>
+        </ul>
+      </div>
+      <div class="flip-card new">
+        <h3>The Studio World</h3>
+        <ul>
+          <li>Crews building real work in a shared place</li>
+          <li>Group work is the structure, not an assignment type</li>
+          <li>Juries, defenses, and public galleries</li>
+          <li>A campus you inhabit, with a city attached</li>
+          <li>Presence, belonging, witness, stakes</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Beyond agentic: seven principles</h2>
+      <p>Agents are the engine. These are the car.</p>
+    </div>
+    <div class="principles" id="principles"></div>
+  </section>
+</main>
+
+<footer>
+  <p><span class="sys-status"><span class="sys-dot" id="sysDot"></span><span id="sysText">Campus systems: connecting...</span></span></p>
+  <p>The Studio World is a working prototype of an online campus for the University of Silicon Valley. The people here are real accounts; the campus activity feed is illustrative, and no real student records are stored. Faculty remain instructors of record, and the place is designed so regular, substantive faculty interaction is the default: agents support, they never substitute.</p>
+</footer>
+
+<div class="modal-backdrop" id="humanModal" hidden>
+  <div class="modal">
+    <button class="modal-x" id="humanX" type="button" aria-label="Close">×</button>
+    <h3>A human, not a bot.</h3>
+    <p>If you are thinking about leaving, changing programs, or just need a person: agents never argue you out of it. A human advisor gets your full context and calls you. That is the Maya Rule, and it is policy here.</p>
+    <p class="modal-line">Admissions and advising: (888) 370-7589 · Campus: 90 E. Tasman Dr, San Jose</p>
+    <button class="btn" id="humanClose">Back to the campus</button>
+  </div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+<div id="voiceAudio" hidden></div>
+<div id="roomChat">
+  <div class="rc-head">
+    <div><b>Room chat</b> <span class="rc-room" id="rcRoomName">The Commons</span></div>
+    <button class="btn small ghost" id="rcMin" type="button" aria-label="Minimize chat">–</button>
+  </div>
+  <div id="rcBody">
+    <div class="rc-voice" id="rcVoice">Voice is off. Turn your mic on and the people in this room can hear you.</div>
+    <div class="rc-roster" id="rcRoster"></div>
+    <div class="rc-msgs" id="rcMsgs"></div>
+    <form class="rc-form" id="rcForm">
+      <input id="rcInput" type="text" maxlength="300" placeholder="Talk to this room..." autocomplete="off">
+      <button class="btn small primary" type="submit">Send</button>
+    </form>
+    <div class="rc-note">Live only: chat reaches the people standing in this room, and nothing is stored.</div>
+  </div>
+</div>
+<div id="tourCard" hidden>
+  <div class="tour-step" id="tourStep">Step 1 of 10</div>
+  <div class="tour-title" id="tourTitle"></div>
+  <p class="tour-text" id="tourText"></p>
+  <div class="tour-btns"><button class="btn small" id="tourBack" type="button">Back</button><button class="btn small primary" id="tourNext" type="button">Next</button><button class="btn small ghost" id="tourEnd" type="button">End tour</button></div>
+</div>
+<div id="immersive" hidden>
+  <div id="immWorldWrap"><div id="immWorld"></div></div>
+  <div id="imm3d" hidden></div>
+  <div id="immVignette" aria-hidden="true"></div>
+  <div id="zoneTitle" hidden><div id="zoneTitleName"></div><div id="zoneTitleSub"></div></div>
+  <div id="immMapWrap" hidden><canvas id="immMap" width="360" height="230"></canvas><div id="immMapLabel">Campus map</div></div>
+  <div id="immHud">
+    <div class="imm-hud-left"><b>The Studio World</b><span id="immRoomLabel">The Commons</span></div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <div class="go-wrap"><button class="btn small" id="immGoBtn" type="button">Go to...</button><div id="immGoMenu" class="go-menu" hidden><button type="button" data-go="commons">The Commons<span>the heart of the building</span></button><button type="button" data-go="studioA">The Cogswell Center<span>crews \u00b7 boards \u00b7 defenses</span></button><button type="button" data-go="classroom">The Classroom<span>the 3D room \u00b7 rows and a board</span></button><button type="button" data-go="faculty">Faculty Row<span>offices + twins</span></button><button type="button" data-go="classrooms">Classroom Seats &amp; Board<span>2D seats \u00b7 the class board</span></button><button type="button" data-go="advisors">Industry Advisors<span>operators</span></button><button type="button" data-go="departments">Departments<span>every office</span></button><button type="button" data-go="observatory">The Observatory<span>leadership</span></button></div></div>
+      <button class="btn small" id="immHomeBtn" type="button">Back to the Commons</button>
+      <button class="btn small" id="immMicBtn" type="button">Mic: Off</button>
+      <button class="btn small" id="immCamBtn" type="button">Camera: Off</button>
+      <button class="btn small" id="immHelpBtn" type="button">How to move</button>
+      <button class="btn small" id="immViewBtn" type="button">Overview camera</button>
+      <button class="btn small" id="immModeBtn" type="button">2D map</button>
+      <button class="btn small primary" id="immExit" type="button">Exit campus</button>
+    </div>
+  </div>
+  <div id="immCard" hidden>
+    <div class="imm-card-title" id="immCardTitle"></div>
+    <p class="imm-card-body" id="immCardBody"></p>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn small primary" id="immCardEnter" type="button" style="display:none">Step inside</button>
+      <button class="btn small" id="immCardClose" type="button">Keep walking</button>
+    </div>
+  </div>
+  <div id="coachCard" hidden>
+    <div class="imm-card-title">First time inside? It is easy.</div>
+    <p class="imm-card-body">Walk with the W A S D keys or the arrow keys, or just click anywhere and you will walk there. On a phone or trackpad, hold the arrow pad in the corner. Drag to look around. Glowing doors lead into rooms, the Go to menu up top jumps anywhere, and Back to the Commons always brings you home. Walk up to any sofa or chair and press E to sit down; press E again to stand.</p>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn small primary" id="coachOk" type="button">Got it</button><button class="btn small" id="coachTour" type="button">Take the tour</button></div>
+  </div>
+  <div id="immSheet" hidden>
+    <div class="imm-sheet-head"><b id="immSheetTitle"></b><button class="btn small" id="immSheetBack" type="button">Back to the floor</button></div>
+    <div id="immSheetBody"></div>
+  </div>
+  <div id="immPad" aria-label="Walk">
+    <button type="button" class="pad-btn pad-up" data-pad="up" aria-label="Walk forward">&#9650;</button>
+    <button type="button" class="pad-btn pad-left" data-pad="left" aria-label="Walk left">&#9664;</button>
+    <button type="button" class="pad-btn pad-down" data-pad="down" aria-label="Walk back">&#9660;</button>
+    <button type="button" class="pad-btn pad-right" data-pad="right" aria-label="Walk right">&#9654;</button>
+  </div>
+  <div id="immHint">Walk: W A S D or arrow keys &nbsp;·&nbsp; Or click anywhere to walk there &nbsp;·&nbsp; Drag to look around &nbsp;·&nbsp; Hold Shift to hurry &nbsp;·&nbsp; Glowing doors lead inside &nbsp;·&nbsp; Walk up to a sofa or chair and press E to sit</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/shaders/FXAAShader.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://unpkg.com/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script>window.__swErrors=[];window.addEventListener("error",function(e){if(window.__swErrors.length<5)window.__swErrors.push(String(e.message||e.type));});</script>
+<script src="app.js"></script>
+<script>
+window.addEventListener("load", function () {
+  setTimeout(function () {
+    try {
+      if (window.__immAlive) return;
+      if (window.__swErrors && window.__swErrors.length) {
+        var b = document.createElement("div");
+        b.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:200;background:#93322e;color:#fff;padding:10px 14px;border-radius:10px;font:600 13px system-ui;max-width:80vw";
+        b.textContent = "Campus engine error: " + window.__swErrors[0];
+        document.body.appendChild(b);
+      }
+      var btn = document.getElementById("enterBtn1");
+      if (btn) btn.addEventListener("click", function () {
+        var imm = document.getElementById("immersive");
+        try { enterCampus(); } catch (e) {}
+        if (imm && imm.hidden) {
+          imm.hidden = false;
+          var w = document.getElementById("immWorldWrap"); if (w) w.style.display = "";
+          var d = document.getElementById("imm3d"); if (d) d.hidden = true;
+          document.body.style.overflow = "hidden";
+        }
+        if (!window.__immAlive) { try { immLoop(); } catch (e) {} }
+      });
+      var ex = document.getElementById("immExit");
+      if (ex) ex.addEventListener("click", function () {
+        try { exitCampus(); } catch (e) {}
+        var imm = document.getElementById("immersive");
+        if (imm && !imm.hidden) { imm.hidden = true; document.body.style.overflow = ""; window.__immOpen = false; }
+      });
+    } catch (e) {}
+  }, 900);
+});
+</script>
+</body>
+</html>
