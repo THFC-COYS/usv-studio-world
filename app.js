@@ -2237,7 +2237,7 @@ const IMM_ZONES = [
   { id: "simlab", name: "Simulation Lab", sub: "Practice against the machine", x: 760, y: 60, w: 680, h: 300, tint: "rgba(14,116,144,.34)" },
   { id: "studioB", name: "Game Dev Lab", sub: "Playtests and builds", x: 1520, y: 60, w: 620, h: 420, tint: "rgba(124,58,237,.32)" },
   { id: "commons", name: "The Commons", sub: "Where the campus meets", x: 850, y: 520, w: 500, h: 360, tint: "rgba(242,101,34,.20)" },
-  { id: "critique", name: "Critique Wall", sub: "Work in the open", x: 60, y: 560, w: 620, h: 420, tint: "rgba(29,158,117,.30)", spawn: { x: 370, y: 905 } },
+  { id: "critique", name: "Critique Wall", sub: "Work in the open", x: 60, y: 560, w: 620, h: 420, tint: "rgba(29,158,117,.30)", spawn: { x: 370, y: 935 } },
   { id: "defense", name: "Defense Room", sub: "Mastery is proved here", x: 1520, y: 560, w: 620, h: 420, tint: "rgba(163,45,45,.32)" },
   { id: "library", name: "Learning Resource Center", sub: "Sources, tutors, quiet", x: 760, y: 980, w: 320, h: 360, tint: "rgba(146,104,20,.34)" },
   { id: "gallery", name: "The Gallery", sub: "The audience is in the room", x: 1120, y: 980, w: 320, h: 360, tint: "rgba(180,120,10,.34)", sheet: "galleryPanel", sheetTitle: "The Gallery" },
@@ -2402,8 +2402,8 @@ function syncImmToggles() { const m = $("immMicBtn"), c = $("immCamBtn"); if (m)
 document.querySelectorAll(".pad-btn").forEach((b) => { const dir = b.dataset.pad; const on = (e) => { e.preventDefault(); PAD[dir] = true; const st = { up: [0, -34], down: [0, 34], left: [-34, 0], right: [34, 0] }[dir]; if (st && IMM.open) { IMM.tx = Math.max(50, Math.min(WORLD_W - 50, IMM.x + st[0])); IMM.ty = Math.max(50, Math.min(WORLD_H - 50, IMM.y + st[1])); } }; const off = () => { PAD[dir] = false; }; b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off); b.addEventListener("lostpointercapture", off); b.addEventListener("contextmenu", (e) => e.preventDefault()); });
 if ($("immHelpBtn")) $("immHelpBtn").addEventListener("click", () => { if ($("coachCard")) $("coachCard").hidden = false; });
 
-function loadK(name) { return new Promise((res, rej) => { const emb = window.GLB_MODELS && window.GLB_MODELS[name]; if (!emb) { rej(new Error("missing " + name)); return; } try { const bin = atob(emb); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); new GLTFLoader().parse(buf.buffer, "", (g) => res(g.scene), rej); } catch (e) { rej(e); } }); }
-function putK(name, x, y, z, ry, s) { loadK(name).then((sc) => { const c = sc.clone(); c.position.set(x, y, z); c.rotation.y = ry || 0; c.scale.setScalar(s || 2); c.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); T3.scene.add(c); }).catch(() => {}); }
+function loadK(name) { return new Promise((res, rej) => { const emb = window.GLB_MODELS && window.GLB_MODELS[name]; if (!emb) { rej(new Error("missing " + name)); return; } try { const bin = atob(emb); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); new THREE.GLTFLoader().parse(buf.buffer, "", (g) => res(g.scene), rej); } catch (e) { rej(e); } }); }
+function putK(name, x, y, z, ry, s) { loadK(name).then((sc) => { const c = sc.clone(); c.position.set(x, y, z); c.rotation.y = ry || 0; c.scale.setScalar(s || 2); c.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); T3.scene.add(c); }).catch((e) => { console.error("[SW] putK " + name, e); }); }
 function dressClassroom(z, floorY) {
   const cxU = ((z.x + z.w / 2) - 1100) / 20, czU = ((z.y + z.h / 2) - 700) / 20;
   try {
@@ -2441,7 +2441,7 @@ function setupClassroom() {
       const emb = window.GLB_CLASSROOM; if (!emb) { document.body.dataset.classroom = "no-asset"; return; }
       const bin = atob(emb); const buf = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-      new GLTFLoader().parse(buf.buffer, "", (gltf) => {
+      new THREE.GLTFLoader().parse(buf.buffer, "", (gltf) => {
         try {
           const sc = gltf.scene;
           sc.updateMatrixWorld(true);
@@ -2676,7 +2676,7 @@ function makeAvatar3(styleIdx, name, isYou, build, sub) {
   const female = build === "female";
   const effHair = female && st.hairStyle === "short" ? "long" : st.hairStyle;
   const grp = new THREE.Group();
-  const mat = (hex) => { const mm = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.85 }); mm.envMapIntensity = 0.55; return mm; };
+  const mat = (hex) => { const mm = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.85 }); mm.envMapIntensity = 0.38; return mm; };
   const skin = mat(st.skin), shirt = mat(st.shirt), hairM = mat(st.hair), dark = mat("#44536B");
   skin.roughness = 0.6; hairM.roughness = 0.62; try { if (typeof T3 !== "undefined" && T3.envMap) { skin.envMap = T3.envMap; skin.envMapIntensity = 0.35; } } catch (e) {} shirt.roughness = 0.95; shirt.bumpMap = avTex("fabric"); shirt.bumpScale = 0.02; dark.map = avTex("denim"); dark.roughness = 0.92;
   const legGeo = new THREE.CylinderGeometry(0.14, 0.115, 1.0, 10); legGeo.translate(0, -0.46, 0);
@@ -2805,7 +2805,7 @@ function scaleSceneEnv(root) {
   root.traverse((o) => {
     if (!o.isMesh || !o.material) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
-    mats.forEach((m) => { if (m && m.isMeshStandardMaterial && !m.envMap && !(m.userData && m.userData.__iblScaled)) { m.envMapIntensity = 0.55; m.userData = m.userData || {}; m.userData.__iblScaled = true; } });
+    mats.forEach((m) => { if (m && m.isMeshStandardMaterial && !m.envMap && !(m.userData && m.userData.__iblScaled)) { m.envMapIntensity = 0.38; m.userData = m.userData || {}; m.userData.__iblScaled = true; } });
   });
 }
 function initThree() {
