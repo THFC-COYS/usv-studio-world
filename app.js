@@ -2870,8 +2870,17 @@ function setAvatarName(av, name) {
   fresh.position.copy(av.label.position);
   av.grp.remove(av.label); av.grp.add(fresh); av.label = fresh;
 }
-function box3(w, h, d, color, x, y, z, parent) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
+/* Perf wave P6: box3 shares geometries (by size) and materials (by color) across its roughly 150 calls. Callers that mutate the returned material (map, roughness, envMap assignments) must pass fresh = true for a private pair */
+const __boxGeoCache = {}, __boxMatCache = {};
+function box3(w, h, d, color, x, y, z, parent, fresh) {
+  let geo, mat;
+  if (fresh) { geo = new THREE.BoxGeometry(w, h, d); mat = new THREE.MeshStandardMaterial({ color, roughness: 0.9 }); }
+  else {
+    const gk = w + "|" + h + "|" + d;
+    geo = __boxGeoCache[gk] || (__boxGeoCache[gk] = new THREE.BoxGeometry(w, h, d));
+    mat = __boxMatCache[color] || (__boxMatCache[color] = new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
+  }
+  const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z); (parent || T3.scene).add(m); return m;
 }
 function palm3(x, z, parent) {
@@ -2897,7 +2906,7 @@ function shrub3(x, z, parent) {
 }
 function desk3(x, z, rot, parent) {
   const g = new THREE.Group(); g.position.set(x, 0.3, z); g.rotation.y = rot || 0;
-  const dtp = box3(3.4, 0.18, 1.5, 0xA9805A, 0, 0.85, 0, g); if (window.__woodTex) dtp.material.map = window.__woodTex;
+  const dtp = box3(3.4, 0.18, 1.5, 0xA9805A, 0, 0.85, 0, g, true); if (window.__woodTex) dtp.material.map = window.__woodTex;
   const monM = new THREE.MeshStandardMaterial({ color: 0x11141a, emissive: 0x9FD8FF, emissiveIntensity: 0.4, roughness: 0.5 });
   const mon1 = box3(0.9, 0.7, 0.08, 0x33475c, -0.7, 1.45, -0.4, g); mon1.material = monM;
   const mon2 = box3(0.9, 0.7, 0.08, 0x33475c, 0.8, 1.45, -0.4, g); mon2.material = monM;
@@ -3018,7 +3027,7 @@ function initThree() {
   woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; window.__woodTex = woodTex; T3.woodTex = woodTex;
   IMM_ZONES.forEach((z) => {
     const cx = w2uX(z.x + z.w / 2), cz = w2uZ(z.y + z.h / 2), w = z.w / 20, d = z.h / 20, col = ZONE3_COLORS[z.id];
-    const pad3 = box3(w, 0.5, d, ZONE3_FLOORS[z.id], cx, 0.25, cz); pad3.receiveShadow = true; const ft = floorTex.clone(); ft.needsUpdate = true; ft.repeat.set(Math.max(1, Math.round(w / 4)), Math.max(1, Math.round(d / 4))); pad3.material.map = ft; pad3.material.roughness = 0.92; pad3.material.envMap = T3.envMap; pad3.material.envMapIntensity = 0.25;
+    const pad3 = box3(w, 0.5, d, ZONE3_FLOORS[z.id], cx, 0.25, cz, null, true); pad3.receiveShadow = true; const ft = floorTex.clone(); ft.needsUpdate = true; ft.repeat.set(Math.max(1, Math.round(w / 4)), Math.max(1, Math.round(d / 4))); pad3.material.map = ft; pad3.material.roughness = 0.92; pad3.material.envMap = T3.envMap; pad3.material.envMapIntensity = 0.25;
     box3(w + 0.8, 0.28, d + 0.8, SW3.slate, cx, 0.1, cz);
     const wallM = new THREE.MeshStandardMaterial({ color: SW3.wall, roughness: 0.96, bumpMap: avTex("fabric"), bumpScale: 0.008 });
     const mkWall = (ww, xx, zz, alongZ) => { const m = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? 0.3 : ww, 3.1, alongZ ? ww : 0.3), wallM); m.position.set(xx, 1.8, zz); T3.scene.add(m); };
@@ -3030,8 +3039,8 @@ function initThree() {
     if (z.id === "commons") {
       const med = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.4, 36), new THREE.MeshBasicMaterial({ color: 0xF26522, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
       med.rotation.x = -Math.PI / 2; med.position.set(cx, 0.53, cz); T3.scene.add(med);
-      const bn1 = box3(4.6, 0.9, 1.6, SW3.wood, cx - 8, 0.95, cz + 4, T3.scene); bn1.material.map = woodTex;
-      const bn2 = box3(4.6, 0.9, 1.6, SW3.wood, cx + 8, 0.95, cz + 4, T3.scene); bn2.material.map = woodTex;
+      const bn1 = box3(4.6, 0.9, 1.6, SW3.wood, cx - 8, 0.95, cz + 4, T3.scene, true); bn1.material.map = woodTex;
+      const bn2 = box3(4.6, 0.9, 1.6, SW3.wood, cx + 8, 0.95, cz + 4, T3.scene, true); bn2.material.map = woodTex;
       palm3(cx - 12, cz - 5); palm3(cx + 12, cz - 5);
       // Night wave B3: Commons architecture: baseboards, a warm slatted focal wall on the north face, framed entries, and a light pergola grid under the canopy
       const bbM = new THREE.MeshStandardMaterial({ color: SW3.wallTrim, roughness: 0.8 });
@@ -3064,8 +3073,8 @@ function initThree() {
     if (z.id === "studioB") palm3(cx + w / 2 - 3, cz - d / 2 + 3);
     if (z.id === "simlab") { box3(7, 1.6, 2.2, 0x33475c, cx - 6, 1.1, cz); box3(7, 1.6, 2.2, 0x33475c, cx + 6, 1.1, cz); }
     if (z.id === "critique") { box3(4.4, 3.0, 0.25, 0xf4f6fa, cx - 6, 1.8, cz - 2); shrub3(cx + 5, cz + 2); }
-    if (z.id === "defense") { const dt0 = box3(10, 0.35, 3.2, SW3.woodDark, cx, 1.15, cz); dt0.material.map = woodTex; for (let i = -2; i <= 2; i++) { box3(1.1, 0.9, 1.1, SW3.slate, cx + i * 2.1, 0.75, cz - 2.6); box3(1.1, 0.9, 1.1, SW3.slate, cx + i * 2.1, 0.75, cz + 2.6); } }
-    if (z.id === "library") { for (let i = 0; i < 3; i++) { const sh3 = box3(4.6, 3.1, 0.9, SW3.wood, cx - 6 + i * 6, 1.8, cz - 3); sh3.material.map = woodTex; } }
+    /* Wave C3 completion: the Defense zone-build table slab and slate podiums are retired too (the dressing-pass table went in C3); the Quaternius desks and chairs placed by the GLB wave are the room's only board table now */
+    if (z.id === "library") { for (let i = 0; i < 3; i++) { const sh3 = box3(4.6, 3.1, 0.9, SW3.wood, cx - 6 + i * 6, 1.8, cz - 3, null, true); sh3.material.map = woodTex; } }
     if (z.id === "gallery") { const glassM = new THREE.MeshStandardMaterial({ color: SW3.glass, transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.1, envMap: T3.envMap, envMapIntensity: 1.2 }); [-5, 5].forEach((ox) => { const gp = new THREE.Mesh(new THREE.BoxGeometry(5, 3.4, 0.18), glassM); gp.position.set(cx + ox, 2.0, cz - 4); T3.scene.add(gp); }); box3(1.2, 1.5, 1.2, 0xd9dee8, cx, 1.0, cz + 3); }
   });
   // Dressing: the rooms look worked in, not staged
@@ -3269,14 +3278,14 @@ function initThree() {
       const rugTex = (() => { const cv = document.createElement("canvas"); cv.width = cv.height = 256; const g = cv.getContext("2d"); g.fillStyle = "#C0A583"; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 900; i++) { g.fillStyle = "rgba(90,60,30,0.05)"; g.fillRect(Math.random() * 256, Math.random() * 256, 1.6, 1.6); } [[118, 5], [100, 3], [62, 3]].forEach(([rr, lw]) => { g.strokeStyle = "rgba(122,84,44,0.28)"; g.lineWidth = lw; g.beginPath(); g.arc(128, 128, rr, 0, 7); g.stroke(); }); g.fillStyle = "rgba(255,246,230,0.20)"; for (let k = 0; k < 16; k++) { const an = k / 16 * Math.PI * 2, dx = 128 + Math.cos(an) * 81, dy = 128 + Math.sin(an) * 81; g.save(); g.translate(dx, dy); g.rotate(an + Math.PI / 4); g.fillRect(-3, -3, 6, 6); g.restore(); } return new THREE.CanvasTexture(cv); })();
       const rug = new THREE.Mesh(new THREE.CircleGeometry(5.6, 26), new THREE.MeshStandardMaterial({ map: rugTex, roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(z.cx, 0.53, z.cz); T3.scene.add(rug);
       [[-6.5, 2.5, 0.5], [6.5, 2.5, -0.5], [0, -6.8, 0]].forEach(([ox, oz, ry], ci) => { const g = new THREE.Group(); g.position.set(z.cx + ox, 0.5, z.cz + oz); g.rotation.y = ry; T3.scene.add(g);
-        const sf1 = box3(3.6, 0.65, 1.35, SW3.slate, 0, 0.45, 0, g); const sf2 = box3(3.6, 1.15, 0.38, SW3.slate, 0, 0.85, -0.55, g);
+        const sf1 = box3(3.6, 0.65, 1.35, SW3.slate, 0, 0.45, 0, g, true); const sf2 = box3(3.6, 1.15, 0.38, SW3.slate, 0, 0.85, -0.55, g, true);
         [sf1, sf2].forEach((m) => { m.material.bumpMap = avTex("fabric"); m.material.bumpScale = 0.03; m.material.roughness = 1.0; });
-        box3(3.1, 0.16, 1.0, ci === 0 ? 0xf26522 : SW3.fabric, 0, 0.82, 0.05, g); const ct = box3(2.0, 0.44, 1.0, SW3.wood, 0, 0.24, 1.72, g); ct.material.map = woodTex; });
+        box3(3.1, 0.16, 1.0, ci === 0 ? 0xf26522 : SW3.fabric, 0, 0.82, 0.05, g); const ct = box3(2.0, 0.44, 1.0, SW3.wood, 0, 0.24, 1.72, g, true); ct.material.map = woodTex; });
     }
     // Venture Studio dressed as the Cogswell Center: sticky-note wall and standing desks
     { const z = zc("studioA");
       const wall = new THREE.Mesh(new THREE.PlaneGeometry(z.w * 0.66, 3.1), new THREE.MeshStandardMaterial({ map: stickyTex, roughness: 0.95 })); wall.position.set(z.cx, 1.95, z.n + 0.32); T3.scene.add(wall);
-      for (let i = 0; i < 4; i++) { const x = z.cx - 9 + i * 6; box3(2.7, 0.12, 1.15, 0xf2f4f7, x, 1.06, z.cz + 2.5); const eb = box3(2.7, 0.14, 1.15, SW3.wood, x, 0.97, z.cz + 2.5); eb.material.map = woodTex; glow(1.15, 0.68, 0.06, 0x9fd8ff, x, 1.62, z.cz + 2.05); }
+      for (let i = 0; i < 4; i++) { const x = z.cx - 9 + i * 6; box3(2.7, 0.12, 1.15, 0xf2f4f7, x, 1.06, z.cz + 2.5); const eb = box3(2.7, 0.14, 1.15, SW3.wood, x, 0.97, z.cz + 2.5, null, true); eb.material.map = woodTex; glow(1.15, 0.68, 0.06, 0x9fd8ff, x, 1.62, z.cz + 2.05); }
     }
     // Game Dev Lab: rows of glowing PC stations and a playtest screen
     { const z = zc("studioB");
@@ -3297,7 +3306,7 @@ function initThree() {
     // Critique Wall: the pinboard and the long critique table
     { const z = zc("critique");
       const pin = new THREE.Mesh(new THREE.PlaneGeometry(z.h * 0.7, 3.0), new THREE.MeshStandardMaterial({ map: stickyTex, roughness: 0.95 })); pin.rotation.y = Math.PI / 2; pin.position.set(z.wE + 0.16, 1.9, z.cz); T3.scene.add(pin);
-      const ct2 = box3(7.2, 0.16, 1.7, SW3.wood, z.cx, 0.95, z.cz); ct2.material.map = woodTex;
+      const ct2 = box3(7.2, 0.16, 1.7, SW3.wood, z.cx, 0.95, z.cz, null, true); ct2.material.map = woodTex;
       for (let i = 0; i < 6; i++) { box3(0.52, 0.55, 0.52, SW3.fabric, z.cx - 3 + i * 1.25, 0.8, z.cz + 1.7); box3(0.54, 0.06, 0.54, SW3.wood, z.cx - 3 + i * 1.25, 1.1, z.cz + 1.7); }
     }
     // Defense Room: board table, chairs, presentation screen, seal
@@ -3310,8 +3319,8 @@ function initThree() {
     }
     // Learning Resource Center: reading tables, lamps, help desk
     { const z = zc("library");
-      [-3.4, 3.4].forEach((oz) => { const rt = box3(4.6, 0.15, 1.9, SW3.wood, z.cx, 0.95, z.cz + oz); rt.material.map = woodTex; [-1.5, 1.5].forEach((ox) => { box3(0.07, 0.55, 0.07, SW3.metal, z.cx + ox, 1.3, z.cz + oz); const lg = glow(0.2, 0.2, 0.2, 0xffd9a0, z.cx + ox, 1.65, z.cz + oz); lg.material.emissiveIntensity = 0.7; }); });
-      box3(3.8, 1.1, 1.05, SW3.wall, z.cx, 0.55, z.s - 1.2); const hd = box3(3.9, 0.1, 1.15, SW3.wood, z.cx, 1.13, z.s - 1.2); hd.material.map = woodTex;
+      [-3.4, 3.4].forEach((oz) => { const rt = box3(4.6, 0.15, 1.9, SW3.wood, z.cx, 0.95, z.cz + oz, null, true); rt.material.map = woodTex; [-1.5, 1.5].forEach((ox) => { box3(0.07, 0.55, 0.07, SW3.metal, z.cx + ox, 1.3, z.cz + oz); const lg = glow(0.2, 0.2, 0.2, 0xffd9a0, z.cx + ox, 1.65, z.cz + oz); lg.material.emissiveIntensity = 0.7; }); });
+      box3(3.8, 1.1, 1.05, SW3.wall, z.cx, 0.55, z.s - 1.2); const hd = box3(3.9, 0.1, 1.15, SW3.wood, z.cx, 1.13, z.s - 1.2, null, true); hd.material.map = woodTex;
     }
     // The Gallery: plinths, glowing work, pools of light
     { const z = zc("gallery");
@@ -3365,12 +3374,12 @@ function initThree() {
     /* --- Commons --- */
     { const z = zc("commons"); trimRoom(z, trimList, true);
       carpet(z.cx - 6.5, z.cz + 2.5, 5.6, 3.8, 0xB7A67F, 0.5); carpet(z.cx + 6.5, z.cz + 2.5, 5.6, 3.8, 0xB7A67F, -0.5); carpet(z.cx, z.cz - 6.8, 5.6, 3.8, 0xB7A67F, 0);
-      const bar = box3(6, 1.05, 0.9, SW3.wall, z.cx - 6.5, 1.02, z.n + 1.1); const top = box3(6.2, 0.08, 1.05, SW3.wood, z.cx - 6.5, 1.58, z.n + 1.1); top.material.map = T3.woodTex; top.material.needsUpdate = true;
+      const bar = box3(6, 1.05, 0.9, SW3.wall, z.cx - 6.5, 1.02, z.n + 1.1); const top = box3(6.2, 0.08, 1.05, SW3.wood, z.cx - 6.5, 1.58, z.n + 1.1, null, true); top.material.map = T3.woodTex; top.material.needsUpdate = true;
       [-8.5, -6.5, -4.5].forEach((off) => { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.75, 12), new THREE.MeshStandardMaterial({ color: SW3.slate, roughness: 0.7 })); st.position.set(z.cx + off, 0.87, z.n + 2.2); st.castShadow = true; T3.scene.add(st); });
       glowD(1.5, 0.9, 0.06, 0xCFE4F7, z.cx - 7.5, 2.6, z.n + 0.22).material.emissiveIntensity = 1.0; glowD(1.5, 0.9, 0.06, 0xCFE4F7, z.cx - 5.5, 2.6, z.n + 0.22).material.emissiveIntensity = 1.0;
       for (let i = 0; i < 5; i++) mug(z.cx - 8.6 + i * 1.0, 1.62, z.n + 1.1, i);
       [-3.5, 0, 3.5].forEach((off) => { const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6), darkMat); cord.position.set(z.cx + off, 8.1, z.cz); T3.scene.add(cord); const shade = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.5, 14), new THREE.MeshStandardMaterial({ color: SW3.metal, roughness: 0.4, metalness: 0.6 })); shade.position.set(z.cx + off, 6.8, z.cz); T3.scene.add(shade); const disc = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xFFD9A0, emissiveIntensity: 0.9 })); disc.rotation.x = Math.PI / 2; disc.position.set(z.cx + off, 6.58, z.cz); T3.scene.add(disc); });
-      const bf = box3(3.6, 2.2, 0.08, SW3.woodDark, z.cx + 7.5, 2.0, z.n + 0.2); bf.material.map = T3.woodTex; bf.material.needsUpdate = true;
+      const bf = box3(3.6, 2.2, 0.08, SW3.woodDark, z.cx + 7.5, 2.0, z.n + 0.2, null, true); bf.material.map = T3.woodTex; bf.material.needsUpdate = true;
       const bp = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.0), new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.9 })); bp.position.set(z.cx + 7.5, 2.0, z.n + 0.26); T3.scene.add(bp);
       patch(z.cx - 3, z.s - 3.4, 7, 5.5); patch(z.cx + 4, z.s - 2.6, 6, 4.5);
       sign("commons", "The Commons"); threshold("commons", false); }
@@ -3421,8 +3430,8 @@ function initThree() {
       for (let x = z.cx - z.w / 2 + 1.2; x < z.cx + z.w / 2 - 0.8; x += 1.05) pushT(walnutList, x, 2.3, z.n + 0.55, 0.3, 3.6, 0.1);
       const glow2 = new THREE.Mesh(new THREE.PlaneGeometry(z.w - 2, 3.4), new THREE.MeshBasicMaterial({ color: 0xFF9A3C, transparent: true, opacity: 1.0 })); glow2.position.set(z.cx, 2.3, z.n + 0.42); T3.scene.add(glow2);
       const defLight = new THREE.PointLight(0xFF9A3C, 5, 8, 1.6); defLight.position.set(z.cx, 2.4, z.n + 1.1); T3.scene.add(defLight);
-      const cred = box3(8, 0.95, 0.6, SW3.woodDark, z.cx, 0.98, z.s - 1.1); cred.material.map = T3.woodTex; cred.material.needsUpdate = true;
-      const ctop = box3(8.3, 0.07, 0.75, SW3.woodDark, z.cx, 1.49, z.s - 1.1); ctop.material.map = T3.woodTex; ctop.material.needsUpdate = true;
+      const cred = box3(8, 0.95, 0.6, SW3.woodDark, z.cx, 0.98, z.s - 1.1, null, true); cred.material.map = T3.woodTex; cred.material.needsUpdate = true;
+      const ctop = box3(8.3, 0.07, 0.75, SW3.woodDark, z.cx, 1.49, z.s - 1.1, null, true); ctop.material.map = T3.woodTex; ctop.material.needsUpdate = true;
       [-3, 0, 3].forEach((off, si) => { for (let b = 0; b < 2 + (si % 2); b++) box3(0.5, 0.07, 0.36, [0x7A4A3A, 0x2E4A6B, 0x51624A][(si + b) % 3], z.cx + off, 1.56 + b * 0.075, z.s - 1.1); });
       const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.24, 10), new THREE.MeshStandardMaterial({ color: SW3.wallTrim, roughness: 0.9 })); pot.position.set(z.cx + 2.2, 1.65, z.s - 1.1); T3.scene.add(pot);
       const pl = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshStandardMaterial({ color: SW3.plant, roughness: 1, flatShading: true })); pl.position.set(z.cx + 2.2, 1.95, z.s - 1.1); T3.scene.add(pl);
@@ -3444,7 +3453,7 @@ function initThree() {
       const labelTex = canvasTex(256, 176, (g, w, h) => { g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, w, h); g.fillStyle = "#1A2233"; g.font = "800 30px system-ui"; g.fillText("Student Work", 20, 48); g.fillStyle = "#F26522"; g.fillRect(20, 66, 60, 6); g.fillStyle = "#5A6577"; g.font = "600 21px system-ui"; g.fillText("AI Integrator cohort", 20, 108); g.fillText("Mixed media, live build", 20, 140); });
       const labelMat = new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.9 });
       [[z.cx - 5 + 2.75, z.cz - 4 + 0.3], [z.cx + 5 - 2.75 - 0.8, z.cz - 4 + 0.3]].forEach((lp) => { const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.58), labelMat); lb.position.set(lp[0], 1.7, lp[1]); T3.scene.add(lb); });
-      const bt = box3(3.4, 0.12, 0.95, SW3.wood, z.cx, 0.98, z.cz + 3.6); bt.material.map = T3.woodTex; bt.material.needsUpdate = true;
+      const bt = box3(3.4, 0.12, 0.95, SW3.wood, z.cx, 0.98, z.cz + 3.6, null, true); bt.material.map = T3.woodTex; bt.material.needsUpdate = true;
       [-1.4, 1.4].forEach((off) => box3(0.12, 0.42, 0.8, SW3.metal, z.cx + off, 0.71, z.cz + 3.6));
       const inlay = new THREE.Mesh(new THREE.PlaneGeometry(2.4, z.h * 0.78), new THREE.MeshStandardMaterial({ color: 0xE2DED4, roughness: 0.9 })); inlay.rotation.x = -Math.PI / 2; inlay.position.set(z.cx, 0.515, z.cz); inlay.receiveShadow = true; T3.scene.add(inlay);
       patch(z.cx + 2, z.s - 2.6, 5, 4);
@@ -3667,15 +3676,7 @@ function threeLoop(t) {
   const wantExp = over2 ? L3.expO : L3.expW;
   if (Math.abs(T3.renderer.toneMappingExposure - wantExp) > 0.005) T3.renderer.toneMappingExposure += (wantExp - T3.renderer.toneMappingExposure) * lk;
   if (T3.bloom) { const wb2 = over2 ? L3.bloomO : L3.bloomW; if (Math.abs(T3.bloom.strength - wb2) > 0.005) T3.bloom.strength += (wb2 - T3.bloom.strength) * lk; }
-  if (T3.zoneLabels && T3.frame % 10 === 0) {
-    const px = T3.youAv ? T3.youAv.grp.position.x : 0, pz = T3.youAv ? T3.youAv.grp.position.z : 0;
-    T3.zoneLabels.forEach((s) => {
-      let op = 0.45;
-      if (over2) op = 0.35;
-      else { const dx = Math.max(0, Math.abs(px - s.position.x) - (s.userData.hw || 0)), dz = Math.max(0, Math.abs(pz - s.position.z) - (s.userData.hd || 0)); if (Math.hypot(dx, dz) <= 12) op = 1; }
-      s.material.opacity = op;
-    });
-  }
+  /* Zone pill fading lives further down threeLoop, next to the portal curtains: one rule only (look spec 4.2), so the two never fight over the same opacity */
   setAvatar3Photo(T3.youAv, you.photo || null);
   const moving = !!IMM.moving && !IMM.sitting;
   if (IMM.sitting) { T3.youAv.grp.rotation.y = IMM.sitting.ry; sitPose(T3.youAv, true); }
@@ -3716,7 +3717,8 @@ function threeLoop(t) {
     av.grp.position.y = 0.5 + (Math.hypot(dx, dz) > 0.25 ? Math.abs(Math.sin(av.phase)) * 0.045 : 0);
   });
   T3.portals.forEach((p, i) => { if (IMM.dwellIdx === i) { p.curtain.material.opacity = 0.13 + ((IMM.dwellMs || 0) / 1700) * 0.52; return; } const pulse = 1.05 + Math.sin(t / 480 + i) * 0.45; p.curtain.material.opacity = 0.11 + (pulse - 0.6) * 0.075; });
-  if (T3.frame % 15 === 0 && T3.zoneLabels) T3.zoneLabels.forEach((l) => { const d = T3.camera.position.distanceTo(l.position); l.material.opacity = d < 11 ? 0.12 : d > 22 ? 1 : 0.12 + (d - 11) / 11 * 0.88; });
+  /* Look spec 4.2 fade rule, the single writer of zone pill opacity: full when the player is inside the pad or within 12 units of it, 45 percent otherwise, 35 percent in Overview (the minimap carries names there). This replaces the older camera-distance fade, which fought the spec rule frame by frame */
+  if (T3.frame % 15 === 0 && T3.zoneLabels) { const px2 = T3.youAv ? T3.youAv.grp.position.x : 0, pz2 = T3.youAv ? T3.youAv.grp.position.z : 0, over3 = IMM.view !== "walk"; T3.zoneLabels.forEach((l) => { let op = 0.45; if (over3) op = 0.35; else { const dx2 = Math.max(0, Math.abs(px2 - l.position.x) - (l.userData.hw || 0)), dz2 = Math.max(0, Math.abs(pz2 - l.position.z) - (l.userData.hd || 0)); if (Math.hypot(dx2, dz2) <= 12) op = 1; } l.material.opacity = op; }); }
   if (T3.clouds) T3.clouds.forEach((c, i) => { c.position.x += (0.01 + i * 0.0013) * dt * 60; if (c.position.x > 320) c.position.x = -320; });
   if (T3.rings) T3.rings.forEach((r) => { const s = ((t / 1700 + r.off) % 1); r.m.scale.setScalar(0.4 + s * 2.7); r.m.material.opacity = 0.5 * (1 - s); });
   if (T3.flags) T3.flags.forEach((f, i) => { f.rotation.y = Math.sin(t / 650 + i * 1.7) * 0.3; });
