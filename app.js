@@ -994,7 +994,7 @@ function applySession(session) {
 let presenceChannel = null, presenceTimer = null;
 const remotePeople = {}, seenRemote = {};
 function myPresenceState() {
-  return { name: you.name, role: you.role || "Student", style: you.style || 0, build: you.build || "male", photo: you.photo || null, mic: !!you.mic, cam: !!you.cam, speaking: !!you.speaking, x: Math.round((you.x || 50) * 10) / 10, y: Math.round((you.y || 50) * 10) / 10 };
+  return { name: you.name, role: you.role || "Student", style: you.style || 0, build: you.build || "male", photo: you.photo || null, mic: !!you.mic, cam: !!you.cam, speaking: !!you.speaking, sit: (typeof IMM !== "undefined" && IMM.sitting) ? 1 : 0, sy: (typeof IMM !== "undefined" && IMM.sitting) ? IMM.sitting.hip : 0, x: Math.round((you.x || 50) * 10) / 10, y: Math.round((you.y || 50) * 10) / 10 };
 }
 function myPresenceKey() { return currentSession ? currentSession.user.id : rcKey; }
 function renderRemote() {
@@ -1021,6 +1021,7 @@ function renderRemote() {
     if ((s.photo || null) !== (p.photo || null)) { p.photo = s.photo || null; p.el.querySelector(".avatar-body").innerHTML = avatarHTML(p); p.el.dataset.photo = p.photo || ""; }
     if ((s.build || "male") !== (p.build || "male")) { p.build = s.build || "male"; p.el.dataset.build = p.build; p.el.querySelector(".avatar-body").innerHTML = avatarHTML(p); }
     p.speaking = !!s.speaking; p.el.dataset.speaking = p.speaking ? "1" : "";
+    p.el.dataset.sit = s.sit ? "1" : ""; p.el.dataset.sitY = s.sy || "";
     p.el.querySelector(".pname").textContent = s.name;
     p.el.style.left = (s.x || 50) + "%"; p.el.style.top = (s.y || 50) + "%";
     refreshBadges(p);
@@ -2232,7 +2233,7 @@ immWorld.addEventListener("click", (e) => {
 });
 const immKeys = {};
 const PAD = { up: false, down: false, left: false, right: false };
-document.addEventListener("keydown", (e) => { if (!IMM.open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; immKeys[k] = true; immKeys[e.key] = true; if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault(); });
+document.addEventListener("keydown", (e) => { if (!IMM.open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; immKeys[k] = true; immKeys[e.key] = true; if (k === "e") toggleSit(); if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " "].includes(e.key)) e.preventDefault(); });
 document.addEventListener("keyup", (e) => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; immKeys[k] = false; immKeys[e.key] = false; });
 function immZoneAt(x, y) { return IMM_ZONES.find((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) || null; }
 function updateImmCard(z) {
@@ -2370,6 +2371,32 @@ document.addEventListener("keydown", (e) => {
 });
 if ($("enterBtn1")) $("enterBtn1").addEventListener("click", enterCampus);
 if ($("immExit")) $("immExit").addEventListener("click", exitCampus);
+function wallHit(x, y) {
+  for (const z of IMM_ZONES) {
+    if (x > z.x - 6 && x < z.x + z.w + 6 && Math.abs(y - z.y) < 12) return true;
+    if (y > z.y - 6 && y < z.y + z.h * 0.55 + 12 && (Math.abs(x - z.x) < 12 || Math.abs(x - (z.x + z.w)) < 12)) return true;
+  }
+  return false;
+}
+let sitHintEl = null;
+function syncSitHint() {
+  if (!sitHintEl) { sitHintEl = document.createElement("button"); sitHintEl.id = "sitHint"; sitHintEl.style.cssText = "position:fixed;left:50%;bottom:108px;transform:translateX(-50%);z-index:60;background:rgba(15,25,45,.88);color:#fff;border:1px solid rgba(255,255,255,.25);padding:9px 18px;border-radius:999px;font:600 14px system-ui;cursor:pointer;backdrop-filter:blur(6px)"; sitHintEl.addEventListener("click", () => toggleSit()); document.body.appendChild(sitHintEl); }
+  if (!IMM.open) { sitHintEl.hidden = true; return; }
+  if (IMM.sitting) { sitHintEl.hidden = false; sitHintEl.textContent = "Stand up (E)"; }
+  else if (IMM.nearSeat) { sitHintEl.hidden = false; sitHintEl.textContent = "Sit here (E)"; }
+  else sitHintEl.hidden = true;
+}
+function standUp() { if (IMM.sitting) { IMM.sitting = null; if (typeof T3 !== "undefined" && T3.youAv) sitPose(T3.youAv, false); you.el.classList.remove("sitting"); syncSitHint(); } }
+function toggleSit() {
+  if (IMM.sitting) { standUp(); return; }
+  const st = IMM.nearSeat; if (!st) return;
+  IMM.x = IMM.tx = st.x * 20 + 1100; IMM.y = IMM.ty = st.z * 20 + 700;
+  IMM.dirX = Math.sin(st.ry); IMM.dirY = Math.cos(st.ry);
+  IMM.sitting = st; IMM.moving = false;
+  you.el.classList.add("sitting");
+  if (typeof T3 !== "undefined" && T3.youAv) sitPose(T3.youAv, true);
+  syncSitHint();
+}
 function immLoop(now) {
   window.__immAlive = true;
   if (IMM.open) {
@@ -2384,15 +2411,24 @@ function immLoop(now) {
       let mx, my;
       if (IMM.mode === "3d" && typeof T3 !== "undefined" && T3.yaw !== undefined) { const yaw = T3.yaw; mx = (-Math.sin(yaw)) * fwd + Math.cos(yaw) * rgt; my = (-Math.cos(yaw)) * fwd + (-Math.sin(yaw)) * rgt; }
       else { mx = rgt; my = -fwd; }
+      if (IMM.sitting) standUp();
       const len = Math.hypot(mx, my) || 1, sp = (immKeys.Shift ? 10.2 : 6) * dtF;
-      IMM.x = Math.max(40, Math.min(WORLD_W - 40, IMM.x + (mx / len) * sp)); IMM.y = Math.max(40, Math.min(WORLD_H - 40, IMM.y + (my / len) * sp)); IMM.tx = IMM.x; IMM.ty = IMM.y;
+      const nx = Math.max(40, Math.min(WORLD_W - 40, IMM.x + (mx / len) * sp)), ny = Math.max(40, Math.min(WORLD_H - 40, IMM.y + (my / len) * sp));
+      if (!wallHit(nx, IMM.y)) IMM.x = nx;
+      if (!wallHit(IMM.x, ny)) IMM.y = ny;
+      IMM.tx = IMM.x; IMM.ty = IMM.y;
       IMM.moving = true; IMM.dirX = mx / len; IMM.dirY = my / len;
     }
     const dx = IMM.tx - IMM.x, dy = IMM.ty - IMM.y, dist = Math.hypot(dx, dy);
     IMM.sprinting = !!(immKeys.Shift && dist > 4);
     if (dist > 4) {
+      if (IMM.sitting) standUp();
       const s = Math.min(dist, Math.max(1.4, Math.min(5.6, dist * 0.16)) * dtF);
-      IMM.x += (dx / dist) * s; IMM.y += (dy / dist) * s;
+      const ox = IMM.x, oy = IMM.y;
+      const nx = IMM.x + (dx / dist) * s, ny = IMM.y + (dy / dist) * s;
+      if (!wallHit(nx, IMM.y)) IMM.x = nx;
+      if (!wallHit(IMM.x, ny)) IMM.y = ny;
+      if (Math.hypot(IMM.x - ox, IMM.y - oy) < 0.4) { IMM.stallN = (IMM.stallN || 0) + 1; if (IMM.stallN > 80) { IMM.tx = IMM.x; IMM.ty = IMM.y; IMM.stallN = 0; } } else IMM.stallN = 0;
       you.el.classList.add("walking");
       IMM.moving = true; IMM.dirX = dx / dist; IMM.dirY = dy / dist;
     } else { you.el.classList.remove("walking"); if (!(fwd || rgt)) IMM.moving = false; }
@@ -2403,6 +2439,8 @@ function immLoop(now) {
     const ck = 1 - Math.pow(1 - 0.09, dtF); IMM.camX += (dcx - IMM.camX) * ck; IMM.camY += (dcy - IMM.camY) * ck;
     if (IMM.mode !== "3d") immWorld.style.transform = "translate(" + (-IMM.camX) + "px," + (-IMM.camY) + "px)";
     you.x = (IMM.x / WORLD_W) * 100; you.y = (IMM.y / WORLD_H) * 100;
+    if (typeof T3 !== "undefined" && T3.seats) { let ns = null; for (const st of T3.seats) { if (Math.hypot(st.x * 20 + 1100 - IMM.x, st.z * 20 + 700 - IMM.y) < 34) { ns = st; break; } } IMM.nearSeat = ns; }
+    syncSitHint();
     const z = immZoneAt(IMM.x, IMM.y + 40);
     if ((z ? z.id : null) !== IMM.zone) updateImmCard(z);
     const fx = IMM.x, fy = IMM.y + 40;
@@ -2553,7 +2591,7 @@ function makeAvatar3(styleIdx, name, isYou, build, sub) {
   const micB = badgeSprite("mic", false); micB.position.set(-0.68, 3.02, 0); grp.add(micB);
   const camB = badgeSprite("cam", false); camB.position.set(0.68, 3.02, 0); grp.add(camB);
   grp.traverse((o) => { if (o.isMesh && o.geometry.type !== "CircleGeometry" && o.geometry.type !== "RingGeometry") o.castShadow = true; });
-  return { grp, legL, legR, armL, armR, eyeL, eyeR, label, micB, camB, phase: Math.random() * 6, micOn: null, camOn: null, name: name || "" };
+  return { grp, legL, legR, armL, armR, shoeL, shoeR, soleL, soleR, eyeL, eyeR, label, micB, camB, phase: Math.random() * 6, micOn: null, camOn: null, name: name || "" };
 }
 function rebuildYou3() {
   if (typeof T3 === "undefined" || !T3.youAv || !T3.scene) return;
@@ -3134,6 +3172,30 @@ function initThree() {
     buildInst(walnutList, walnutMat);
     buildInst(darkTrimList, new THREE.MeshStandardMaterial({ color: 0x2A3040, roughness: 0.85 }));
   } catch (e) { /* density only: the campus stands without it */ }
+  /* ===== Seat registry (sitting) ===== */
+  try {
+    const zcS = (id) => { const z = IMM_ZONES.find((zz) => zz.id === id); return { cx: w2uX(z.x + z.w / 2), cz: w2uZ(z.y + z.h / 2), w: z.w / 20, h: z.h / 20, n: w2uZ(z.y), s: w2uZ(z.y + z.h), wE: w2uX(z.x), eE: w2uX(z.x + z.w) }; };
+    const S = [];
+    const C = zcS("commons");
+    [[-6.5, 2.5, 0.5], [6.5, 2.5, -0.5], [0, -6.8, 0]].forEach(([ox, oz, ry]) => {
+      S.push({ x: C.cx + ox, z: C.cz + oz + 0.15, ry, hip: 0.93 });
+      S.push({ x: C.cx + ox + 2.7 * Math.cos(ry) + 1.1 * Math.sin(ry), z: C.cz + oz - 2.7 * Math.sin(ry) + 1.1 * Math.cos(ry), ry: ry - 0.7, hip: 0.93 });
+    });
+    S.push({ x: C.cx - 7, z: C.s - 1.8, ry: Math.PI, hip: 1.0 }, { x: C.cx + 7, z: C.s - 1.8, ry: Math.PI, hip: 1.0 });
+    const L = zcS("library");
+    S.push({ x: L.cx - 5.5, z: L.s - 2.5, ry: Math.PI, hip: 0.93 }, { x: L.cx + 5.5, z: L.s - 2.5, ry: Math.PI, hip: 0.93 });
+    const SL = zcS("simlab");
+    for (let i = 0; i < 4; i++) S.push({ x: SL.cx - 3.3 + i * 2.2, z: SL.cz + 5.6, ry: Math.PI, hip: 1.2 });
+    const D = zcS("defense");
+    [-3.2, 0, 3.2].forEach((ox) => { S.push({ x: D.cx + ox, z: D.cz - 2.1, ry: 0, hip: 1.08 }); S.push({ x: D.cx + ox, z: D.cz + 2.1, ry: Math.PI, hip: 1.08 }); });
+    const G = zcS("gallery");
+    S.push({ x: G.cx - 0.8, z: G.cz + 3.6, ry: Math.PI, hip: 1.06 }, { x: G.cx + 0.8, z: G.cz + 3.6, ry: Math.PI, hip: 1.06 });
+    const V = zcS("studioA");
+    [[-7, 2], [6, 3], [0, -4]].forEach(([ox, oz]) => S.push({ x: V.cx + ox, z: V.cz + oz + 1.15, ry: Math.PI, hip: 0.95 }));
+    const GD = zcS("studioB");
+    [-3.6, 3.6].forEach((oz) => { for (let i = 0; i < 4; i++) S.push({ x: GD.cx - 8.4 + i * 5.6, z: GD.cz + oz + (oz < 0 ? -1.15 : 1.15), ry: oz < 0 ? 0 : Math.PI, hip: 0.95 }); });
+    T3.seats = S;
+  } catch (e) { /* seats are an upgrade: walking stands without them */ }
   /* ===== GLB asset pass: real modeled assets (CC0: Kenney kits + Quaternius) ===== */
   try {
     if (THREE.GLTFLoader) {
@@ -3218,6 +3280,20 @@ function resizeThree() {
   if (T3.composer) { T3.composer.setSize(w, h); if (T3.fxaa) { const pr = T3.renderer.getPixelRatio(); T3.fxaa.material.uniforms["resolution"].value.set(1 / (w * pr), 1 / (h * pr)); } }
 }
 function angLerp(cur, target, k) { let d = (target - cur) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return cur + d * k; }
+function sitPose(av, on) {
+  if (!av || !av.legL) return;
+  if (on) {
+    av.legL.rotation.x = -1.1; av.legR.rotation.x = -1.1;
+    av.armL.rotation.x = -0.35; av.armR.rotation.x = -0.35;
+    if (av.shoeL) { av.shoeL.position.set(-0.2, 0.52, 0.95); av.shoeL.rotation.x = -0.35; av.shoeR.position.set(0.2, 0.52, 0.95); av.shoeR.rotation.x = -0.35; }
+    if (av.soleL) { av.soleL.position.set(-0.2, 0.50, 0.95); av.soleL.rotation.x = -0.35; av.soleR.position.set(0.2, 0.50, 0.95); av.soleR.rotation.x = -0.35; }
+    av.grp.scale.y = 1;
+  } else {
+    av.legL.rotation.x = 0; av.legR.rotation.x = 0; av.armL.rotation.x = 0; av.armR.rotation.x = 0;
+    if (av.shoeL) { av.shoeL.position.set(-0.2, 0.07, 0.08); av.shoeL.rotation.x = 0; av.shoeR.position.set(0.2, 0.07, 0.08); av.shoeR.rotation.x = 0; }
+    if (av.soleL) { av.soleL.position.set(-0.2, 0.045, 0.08); av.soleL.rotation.x = 0; av.soleR.position.set(0.2, 0.045, 0.08); av.soleR.rotation.x = 0; }
+  }
+}
 function swingWalk(av, moving, dt) {
   av.phase += dt * (moving ? 9 : 1.2);
   const s = moving ? Math.sin(av.phase) * 0.48 : 0;
@@ -3236,10 +3312,11 @@ function threeLoop(t) {
   T3.frame++;
   const yx = w2uX(IMM.x), yz = w2uZ(IMM.y);
   setAvatar3Photo(T3.youAv, you.photo || null);
-  const moving = !!IMM.moving;
-  if (moving) T3.youAv.grp.rotation.y = angLerp(T3.youAv.grp.rotation.y, Math.atan2(IMM.dirX || 0, IMM.dirY || 0), lerpK(0.16, dt));
-  swingWalk(T3.youAv, moving, dt);
-  T3.youAv.grp.position.set(yx, 0.5 + (moving ? Math.abs(Math.sin(T3.youAv.phase)) * 0.045 : 0), yz);
+  const moving = !!IMM.moving && !IMM.sitting;
+  if (IMM.sitting) { T3.youAv.grp.rotation.y = IMM.sitting.ry; sitPose(T3.youAv, true); }
+  else if (moving) T3.youAv.grp.rotation.y = angLerp(T3.youAv.grp.rotation.y, Math.atan2(IMM.dirX || 0, IMM.dirY || 0), lerpK(0.16, dt));
+  if (!IMM.sitting) swingWalk(T3.youAv, moving, dt);
+  T3.youAv.grp.position.set(yx, IMM.sitting ? IMM.sitting.hip - 1.0 : 0.5 + (moving ? Math.abs(Math.sin(T3.youAv.phase)) * 0.045 : 0), yz);
   setAvatarName(T3.youAv, you.name || "You");
   setBadge(T3.youAv, "mic", !!you.mic, !!you.speaking);
   setBadge(T3.youAv, "cam", !!you.cam);
@@ -3263,10 +3340,12 @@ function threeLoop(t) {
     });
     T3.remoteMeshes.forEach((av, el) => { if (!seen.has(el)) { T3.scene.remove(av.grp); T3.remoteMeshes.delete(el); } });
   }
-  T3.remoteMeshes.forEach((av) => {
+  T3.remoteMeshes.forEach((av, el) => {
     if (av.tx === undefined) return;
     const dx = av.tx - av.grp.position.x, dz = av.tz - av.grp.position.z;
     const rk = lerpK(0.1, dt); av.grp.position.x += dx * rk; av.grp.position.z += dz * rk;
+    if (el.dataset.sit === "1") { sitPose(av, true); av.wasSit = true; av.grp.position.y = (parseFloat(el.dataset.sitY) || 0.95) - 1.0; return; }
+    if (av.wasSit) { sitPose(av, false); av.wasSit = false; }
     if (Math.hypot(dx, dz) > 0.3) av.grp.rotation.y = angLerp(av.grp.rotation.y, Math.atan2(dx, dz), lerpK(0.15, dt));
     swingWalk(av, Math.hypot(dx, dz) > 0.25, dt);
     av.grp.position.y = 0.5 + (Math.hypot(dx, dz) > 0.25 ? Math.abs(Math.sin(av.phase)) * 0.045 : 0);
