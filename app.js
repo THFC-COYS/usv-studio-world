@@ -1367,6 +1367,20 @@ async function renderOfficeDB(o, el) {
   });
   const enterBtn = $("enterBtn");
   if (enterBtn) enterBtn.addEventListener("click", () => {
+    /* Fix wave 2026-11-29 (GAP 2): inside the immersive campus, Step inside is a real step, not a state toggle. Greg's office steps into the modeled room; any other office lands the visitor at its named door on Faculty Row. The 2D page toggle below is unchanged */
+    if (IMM.open) {
+      closeSheet();
+      if (IMM.sitting) standUp();
+      if (normName(o.name) === "greg lucas") {
+        if (typeof T3 !== "undefined" && T3.officeReady) { IMM.x = IMM.tx = 1904; IMM.y = IMM.ty = 1203; IMM.dirX = 0; IMM.dirY = -1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("Prof. Greg Lucas's office. The twin demo stands by the desk."); }
+        else showToast("The modeled office is still loading. Give it a moment and step in again.");
+        return;
+      }
+      const rec = ((typeof T3 !== "undefined" && T3.hallDoors) || []).find((d) => d.office && normName(d.name) === normName(o.name));
+      if (rec) { IMM.x = IMM.tx = rec.immX; IMM.y = IMM.ty = rec.immY; IMM.dirX = rec.immX > 1682 ? 1 : -1; IMM.dirY = 0; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast(o.name + "'s door, Faculty Row. Press E to open the office."); return; }
+      showToast(o.name + "'s office is on Faculty Row, in the immersive campus.");
+      return;
+    }
     visitingOffice = visitingOffice === o ? null : o;
     if (visitingOffice === o) { award("office_visit", 5, 1); unlock("neighbor"); }
     logEvent("You", visitingOffice ? "stepped into " + o.name + "'s office" : "left " + o.name + "'s office");
@@ -2294,8 +2308,9 @@ IMM_PORTALS.forEach((p) => {
 immWorld.addEventListener("click", (e) => {
   if (e.target.closest(".person")) return;
   const wr = immWorld.getBoundingClientRect();
-  IMM.tx = Math.max(50, Math.min(WORLD_W - 50, e.clientX - wr.left));
-  IMM.ty = Math.max(50, Math.min(WORLD_H - 50, e.clientY - wr.top));
+  const sc = IMM.mapScale || 1;
+  IMM.tx = Math.max(50, Math.min(WORLD_W - 50, (e.clientX - wr.left) / sc));
+  IMM.ty = Math.max(50, Math.min(WORLD_H - 50, (e.clientY - wr.top) / sc));
 });
 const immKeys = {};
 const PAD = { up: false, down: false, left: false, right: false };
@@ -2558,10 +2573,12 @@ function setupClassroom() {
 
 const GO_JOBS = { commons: "The heart of the building. Meet, linger, see who is around.", studioA: "Crews build in public. Boards, critique, defenses.", observatory: "Leadership view. A human on call.", faculty: "Offices, office hours, digital twins.", classrooms: "The 2D seat map and class board for ENT 595.", classroom: "Mission Control, in 3D. Rows, a board, a teacher desk.", advisors: "Operators who have done it.", departments: "Every department, a named human in charge." };
 const GO_NAMES = { commons: "The Commons", studioA: "The Cogswell Center", observatory: "The Observatory", faculty: "Faculty Row", classrooms: "Classroom Seats & Board", classroom: "The Classroom", advisors: "Industry Advisors", departments: "Departments" };
+/* Fix wave 2026-11-29 (GAP 4): teleports set IMM.dir, but the walk camera only lerps T3.yaw toward it while the avatar is moving, so a standing arrival kept the previous heading: Go to The Classroom landed facing the USV sign wall south of the room instead of the whiteboard. Snap the yaw to the facing at teleport time */
+function snapYawToDir() { try { if (typeof T3 !== "undefined" && T3.yaw !== undefined) T3.yaw = Math.atan2(IMM.dirX || 0, IMM.dirY || 0) + Math.PI; } catch (err) {} }
 function goToPlace(v) {
   if (IMM.sitting) standUp();
   const z = IMM_ZONES.find((zz) => zz.id === v);
-  if (z) { const cx = z.spawn ? z.spawn.x : z.x + z.w / 2, cy = z.spawn ? z.spawn.y : z.y + z.h / 2; if (z.face) { IMM.dirX = z.face.x; IMM.dirY = z.face.y; } IMM.x = cx; IMM.y = cy; IMM.tx = cx; IMM.ty = cy; try { T3.camSnap = true; } catch (err) {} showToast(GO_NAMES[v] + ". " + (GO_JOBS[v] || "")); return; }
+  if (z) { const cx = z.spawn ? z.spawn.x : z.x + z.w / 2, cy = z.spawn ? z.spawn.y : z.y + z.h / 2; if (z.face) { IMM.dirX = z.face.x; IMM.dirY = z.face.y; snapYawToDir(); } IMM.x = cx; IMM.y = cy; IMM.tx = cx; IMM.ty = cy; try { T3.camSnap = true; } catch (err) {} showToast(GO_NAMES[v] + ". " + (GO_JOBS[v] || "")); return; }
   const p = IMM_PORTALS.find((pp) => pp.id === v);
   if (p) { IMM.x = IMM.tx = p.x + p.w / 2; IMM.y = IMM.ty = p.y + p.h / 2; try { T3.camSnap = true; } catch (err) {} openSheet(p.sheet, p.title); showToast(GO_NAMES[v] + ". " + (GO_JOBS[v] || "")); }
 }
@@ -2584,8 +2601,8 @@ function wallHit(x, y) {
     if (x > z.x - 6 && x < z.x + z.w + 6 && Math.abs(y - z.y) < 12) return true;
     if (y > z.y - 6 && y < z.y + z.h * 0.55 + 12 && (Math.abs(x - z.x) < 12 || Math.abs(x - (z.x + z.w)) < 12)) return true;
   }
-  /* Faculty Row wave: extra wall segments (corridor sides, Greg's office box) in IMM px, registered by buildHallway */
-  const hw = window.__swHallWalls || [];
+  /* Faculty Row wave: extra wall segments (corridor sides, Greg's office box) in IMM px, registered by buildHallway. Fix wave 2026-11-29: room shells registered by their builders (the Cogswell board room) ride in __swExtraWalls and collide the same way */
+  const hw = (window.__swHallWalls || []).concat(window.__swExtraWalls || []);
   for (const s of hw) {
     const dx = s.x2 - s.x1, dy = s.y2 - s.y1, L2 = dx * dx + dy * dy || 1;
     let t = ((x - s.x1) * dx + (y - s.y1) * dy) / L2; t = Math.max(0, Math.min(1, t));
@@ -2607,14 +2624,19 @@ function syncDoorHint() {
   if (!doorHintEl) { doorHintEl = document.createElement("button"); doorHintEl.id = "doorHint"; doorHintEl.style.cssText = "position:fixed;left:50%;bottom:152px;transform:translateX(-50%);z-index:999;background:rgba(15,25,45,.88);color:#fff;border:1px solid rgba(255,255,255,.25);padding:9px 18px;border-radius:999px;font:600 14px system-ui;cursor:pointer;backdrop-filter:blur(6px)"; doorHintEl.addEventListener("click", () => { if (IMM.nearDoor) openHallDoor(IMM.nearDoor); }); document.body.appendChild(doorHintEl); }
   if (!IMM.open || !IMM.nearDoor) { doorHintEl.style.display = "none"; return; }
   doorHintEl.style.display = "block";
-  doorHintEl.textContent = IMM.nearDoor.exit ? "Step back into the hall (E)" : IMM.nearDoor.twin ? "Meet the twin (E)" : IMM.nearDoor.greg ? "Step into the office (E)" : "Open " + IMM.nearDoor.name + "'s office (E)";
+  doorHintEl.textContent = IMM.nearDoor.exit ? "Step back into the hall (E)" : IMM.nearDoor.twin ? "Meet the twin (E)" : IMM.nearDoor.boardIn ? "Step into the Board Room (E)" : IMM.nearDoor.boardOut ? "Step out of the Board Room (E)" : IMM.nearDoor.convIn ? "Enter the Convening Room (E)" : IMM.nearDoor.convOut ? "Leave the Convening Room (E)" : IMM.nearDoor.greg ? "Step into the office (E)" : "Open " + IMM.nearDoor.name + "'s office (E)";
 }
 function openHallDoor(d) {
   if (!d) return;
   if (IMM.sitting) standUp();
-  if (d.exit) { IMM.x = IMM.tx = 1682; IMM.y = IMM.ty = 1032; IMM.dirX = -1; IMM.dirY = 0; try { T3.camSnap = true; } catch (err) {} showToast("Faculty Row. Every door on the hall is an office."); return; }
+  if (d.exit) { IMM.x = IMM.tx = 1682; IMM.y = IMM.ty = 1032; IMM.dirX = -1; IMM.dirY = 0; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("Faculty Row. Every door on the hall is an office."); return; }
   if (d.twin) { const g = hallOffices().find((o) => normName(o.name) === "greg lucas"); if (g) { openSheet("facultyRowPanel", "Faculty Row"); renderOffice(g, null); } return; }
-  if (d.greg && typeof T3 !== "undefined" && T3.officeReady) { IMM.x = IMM.tx = 1904; IMM.y = IMM.ty = 1203; IMM.dirX = 0; IMM.dirY = -1; try { T3.camSnap = true; } catch (err) {} showToast("Prof. Greg Lucas's office. The twin demo stands by the desk."); return; }
+  if (d.greg && typeof T3 !== "undefined" && T3.officeReady) { IMM.x = IMM.tx = 1904; IMM.y = IMM.ty = 1203; IMM.dirX = 0; IMM.dirY = -1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("Prof. Greg Lucas's office. The twin demo stands by the desk."); return; }
+  /* Fix wave 2026-11-29: the Board Room and Convening Room step-through records (registered by their builders) */
+  if (d.boardIn) { IMM.x = IMM.tx = 370; IMM.y = IMM.ty = 244; IMM.dirX = 0; IMM.dirY = -1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("The Board Room. Defenses are witnessed at this table."); return; }
+  if (d.boardOut) { IMM.x = IMM.tx = 370; IMM.y = IMM.ty = 302; IMM.dirX = 0; IMM.dirY = 1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("The Cogswell Center. The crew stations are just south."); return; }
+  if (d.convIn) { IMM.x = IMM.tx = 950; IMM.y = IMM.ty = 330; IMM.dirX = 0; IMM.dirY = -1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("The Convening Room. The whole cohort, in the round."); return; }
+  if (d.convOut) { IMM.x = IMM.tx = 950; IMM.y = IMM.ty = 478; IMM.dirX = 0; IMM.dirY = 1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("Back outside the Convening Room. The Commons is just south."); return; }
   if (d.greg) showToast("The modeled office is still loading. The office panel has everything in the meantime.");
   if (d.office) { openSheet("facultyRowPanel", "Faculty Row"); renderOffice(d.office, null); }
 }
@@ -2670,11 +2692,19 @@ function immLoop(now) {
     const dcx = Math.max(0, Math.min(Math.max(0, WORLD_W - vw), IMM.x - vw / 2));
     const dcy = Math.max(0, Math.min(Math.max(0, WORLD_H - vh), IMM.y - vh / 2));
     const ck = 1 - Math.pow(1 - 0.09, dtF); IMM.camX += (dcx - IMM.camX) * ck; IMM.camY += (dcy - IMM.camY) * ck;
-    if (IMM.mode !== "3d") immWorld.style.transform = "translate(" + (-IMM.camX) + "px," + (-IMM.camY) + "px)";
+    if (IMM.mode !== "3d") {
+      /* Fix wave 2026-11-29 (GAP 5): the 2D map used to follow the avatar across a 2200 by 1400 world, so at a 1920 by 999 viewport the corner spaces clipped: the Cogswell Center above the fold and Faculty Row under the room-chat panel, unclickable. The 2D map now fits the whole campus in the viewport at once, reserving the room-chat panel's strip on wide screens, so all four spaces are fully visible and clickable. IMM.mapScale converts clicks back to world coordinates */
+      const vw2 = immWrap.clientWidth || window.innerWidth, vh2 = immWrap.clientHeight || window.innerHeight;
+      const chatW = vw2 > 900 ? 352 : 0;
+      const s = Math.min((vw2 - chatW) / WORLD_W, vh2 / WORLD_H);
+      const ox = (vw2 - chatW - WORLD_W * s) / 2, oy = (vh2 - WORLD_H * s) / 2;
+      IMM.mapScale = s;
+      immWorld.style.transform = "translate(" + ox + "px," + oy + "px) scale(" + s + ")";
+    }
     you.x = (IMM.x / WORLD_W) * 100; you.y = (IMM.y / WORLD_H) * 100;
     if (typeof T3 !== "undefined" && T3.seats) { let ns = null; for (const st of T3.seats) { if (Math.hypot(st.x * 20 + 1100 - IMM.x, st.z * 20 + 700 - IMM.y) < 60) { ns = st; break; } } IMM.nearSeat = ns; }
     syncSitHint();
-    if (typeof T3 !== "undefined" && T3.hallDoors) { let nd = null; for (const dr of T3.hallDoors) { if (Math.hypot(dr.immX - IMM.x, dr.immY - IMM.y) < 64) { nd = dr; break; } } IMM.nearDoor = nd; }
+    if (typeof T3 !== "undefined" && T3.hallDoors) { let nd = null, bd = 64; for (const dr of T3.hallDoors) { const dd = Math.hypot(dr.immX - IMM.x, dr.immY - IMM.y); if (dd < bd) { bd = dd; nd = dr; } } IMM.nearDoor = nd; }
     syncDoorHint();
     const z = immZoneAt(IMM.x, IMM.y + 40);
     if ((z ? z.id : null) !== IMM.zone) updateImmCard(z);
@@ -3406,7 +3436,7 @@ async function putKit(key, x, y, z, ry, parent) {
 function buildHallDoors() {
   if (!T3.hallBuilt) return;
   const token = (T3.hallToken = (T3.hallToken || 0) + 1);
-  const preserved = (T3.hallDoors || []).filter((d) => d.exit || d.twin);
+  const preserved = (T3.hallDoors || []).filter((d) => d.exit || d.twin || d.keep);
   if (T3.hallDoorGroup) T3.scene.remove(T3.hallDoorGroup);
   const grp = new THREE.Group(); T3.hallDoorGroup = grp; T3.scene.add(grp);
   T3.hallDoors = preserved.slice(); T3.hallDoorHit = [];
@@ -3513,11 +3543,33 @@ function buildBoardRoom() {
     new THREE.GLTFLoader().parse(bin.buffer, "", (gltf) => {
       try {
         const m = gltf.scene; m.scale.setScalar(2);
+        /* Fix wave 2026-11-29 (GAP 1): the R2 census had the glass partition on the wrong edge. Measured from the source model, the glass (material "glass") sits on the native MINUS z edge and the door, handle, and screen sit on the PLUS z edge, so as placed the room showed the crew stations its solid back wall and could not be found as a room. Rotate pi about Y: glass faces south to the crew stations, the screen lands on the inside north wall. The bbox is measured after the rotation, so the runtime recentering below is unaffected */
+        m.rotation.y = Math.PI;
         const bb = new THREE.Box3().setFromObject(m); const ctr = bb.getCenter(new THREE.Vector3());
         const z = IMM_ZONES.find((zz) => zz.id === "studioA"); const cx = w2uX(z.x + z.w / 2), n = w2uZ(z.y);
         m.position.set(cx - ctr.x, 0.5 - bb.min.y, (n + 5.56) - ctr.z);
         m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         T3.scene.add(m); if (window.__swHealth) window.__swHealth.boardRoom = "built";
+        /* The room gets a face and a door: a signage plate and LED line over the glass, collision around the shell with a doorway gap in the glass, and step-through records (click or E) so the room opens like every other door on campus */
+        const halfW = (bb.max.x - bb.min.x) / 2, halfD = (bb.max.z - bb.min.z) / 2, czT = n + 5.56, bzS = czT + halfD;
+        const ix0 = Math.round((cx - halfW) * 20 + 1100), ix1 = Math.round((cx + halfW) * 20 + 1100), iy0 = Math.round((czT - halfD) * 20 + 700), iy1 = Math.round(bzS * 20 + 700), icx = Math.round(cx * 20 + 1100);
+        (window.__swExtraWalls = window.__swExtraWalls || []).push(
+          { x1: ix0, y1: iy0, x2: ix1, y2: iy0 },
+          { x1: ix0, y1: iy0, x2: ix0, y2: iy1 },
+          { x1: ix1, y1: iy0, x2: ix1, y2: iy1 },
+          { x1: ix0, y1: iy1, x2: icx - 32, y2: iy1 },
+          { x1: icx + 32, y1: iy1, x2: ix1, y2: iy1 }
+        );
+        const inRec = { keep: 1, boardIn: 1, name: "Board Room", immX: icx, immY: Math.round((bzS + 1.0) * 20 + 700) };
+        const outRec = { keep: 1, boardOut: 1, name: "Board Room", immX: icx, immY: Math.round((bzS - 0.9) * 20 + 700) };
+        (T3.hallDoors = T3.hallDoors || []).push(inRec, outRec);
+        const plate = hallPlate("Board Room", "Cogswell Center · board meetings and defenses", 2.6);
+        plate.position.set(cx, 3.15, bzS + 0.08); T3.scene.add(plate);
+        const stripM = new THREE.MeshStandardMaterial({ color: 0x0B1B33, emissive: SW3.led, emissiveIntensity: 0, roughness: 0.4 }); (T3.ledMats = T3.ledMats || []).push(stripM);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.07, 0.07), stripM); strip.position.set(cx, 2.9, bzS + 0.06); T3.scene.add(strip);
+        plate.userData.hallDoor = inRec; strip.userData.hallDoor = inRec;
+        (T3.hallFixedHit = T3.hallFixedHit || []).push(plate, strip);
+        if (window.__swHealth) window.__swHealth.boardRoomEntry = "built";
       } catch (e) { swFail("build:boardroom-place", e); }
     }, (e) => swFail("build:boardroom-parse", e));
   };
@@ -3537,6 +3589,19 @@ function buildConvening() {
         m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         T3.scene.add(m);
         const lab = labelSprite("The Convening Room", "Attached to the Cogswell Center"); lab.position.set(-7.5, 11.2, -24.5); lab.userData.hw = 12; lab.userData.hd = 12; T3.scene.add(lab); (T3.zoneLabels = T3.zoneLabels || []).push(lab);
+        /* Fix wave 2026-11-29 (GAP 3): the merged bowl's only opening is on its far north side, so the room could not be entered from the campus. The model itself stays untouched; the demo path gets a south door facing the Commons: a framed portal with a light curtain, a threshold step, signage, and a step-through record pair like every other door on campus */
+        const convInRec = { keep: 1, convIn: 1, name: "The Convening Room", immX: 950, immY: 492 };
+        const convOutRec = { keep: 1, convOut: 1, name: "The Convening Room", immX: 950, immY: 348 };
+        (T3.hallDoors = T3.hallDoors || []).push(convInRec, convOutRec);
+        const pz = -24.5 + 12.2;
+        const postM = new THREE.MeshStandardMaterial({ color: SW3.metalDark, metalness: 0.55, roughness: 0.42, envMap: T3.envMap, envMapIntensity: 0.7 });
+        [-1.55, 1.55].forEach((off) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.5, 0.3), postM); p.position.set(-7.5 + off, 0.24 + 1.75, pz); p.castShadow = true; p.userData.hallDoor = convInRec; T3.scene.add(p); (T3.hallFixedHit = T3.hallFixedHit || []).push(p); });
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.32, 0.32), postM); lintel.position.set(-7.5, 3.95, pz); lintel.userData.hallDoor = convInRec; T3.scene.add(lintel); (T3.hallFixedHit = T3.hallFixedHit || []).push(lintel);
+        const curtain = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 3.4), new THREE.MeshBasicMaterial({ color: SW3.led, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false })); curtain.position.set(-7.5, 1.95, pz); curtain.userData.hallDoor = convInRec; T3.scene.add(curtain); (T3.hallFixedHit = T3.hallFixedHit || []).push(curtain);
+        const step = box3(3.8, 0.16, 1.2, SW3.plinth, -7.5, 0.32, pz + 0.85, null, true); step.receiveShadow = true;
+        const cPlate = hallPlate("The Convening Room", "Enter · attached to the Cogswell Center", 2.2); cPlate.position.set(-7.5, 4.6, pz + 0.05); cPlate.userData.hallDoor = convInRec; T3.scene.add(cPlate); (T3.hallFixedHit = T3.hallFixedHit || []).push(cPlate);
+        const xPlate = hallPlate("Convening Room", "Exit to the Commons", 1.6); xPlate.position.set(-7.5, 3.3, pz - 0.25); xPlate.rotation.y = Math.PI; xPlate.userData.hallDoor = convOutRec; T3.scene.add(xPlate); (T3.hallFixedHit = T3.hallFixedHit || []).push(xPlate);
+        if (window.__swHealth) window.__swHealth.conveningDoor = "built";
         if (window.__swHealth) window.__swHealth.convening = "built";
       } catch (e) { swFail("build:convening-place", e); }
     }, (e) => swFail("build:convening-parse", e));
@@ -3672,8 +3737,11 @@ function threeLoop(t) {
     const wantFov = (!T3.overview && IMM.sprinting) ? 61 : 55;
     if (Math.abs(T3.camera.fov - wantFov) > 0.05) { T3.camera.fov += (wantFov - T3.camera.fov) * 0.08; T3.camera.updateProjectionMatrix(); }
     const camPos = new THREE.Vector3(yx + Math.sin(T3.yaw) * cp * T3.dist, sp * T3.dist + 1.6, yz + Math.cos(T3.yaw) * cp * T3.dist);
-    if (T3.camSnap) { T3.camera.position.copy(camPos); T3.camTarget.set(yx, 1.6, yz); T3.camSnap = false; }
-    else { T3.camera.position.lerp(camPos, lerpK(0.075, dt)); T3.camTarget.lerp(new THREE.Vector3(yx, 1.6, yz), lerpK(0.12, dt)); }
+    const camTgt = new THREE.Vector3(yx, 1.6, yz);
+    /* Fix wave 2026-11-29 (GAP 2): Greg's office is a 3.2 by 4.3 unit room, so the follow camera (11 to 46 units out) can never get inside it: stepping in showed the wall's back, never the wood interior. While the avatar is in the office box, a fixed room camera in the south-east corner takes over, framing the desk, the shelves, the portrait wall, and the twin demo slot */
+    if (IMM.x > 1856 && IMM.x < 1944 && IMM.y > 1122 && IMM.y < 1232) { camPos.set(41.35, 3.25, 25.5); camTgt.set(40.35, 1.05, 22.35); }
+    if (T3.camSnap) { T3.camera.position.copy(camPos); T3.camTarget.copy(camTgt); T3.camSnap = false; }
+    else { T3.camera.position.lerp(camPos, lerpK(0.075, dt)); T3.camTarget.lerp(camTgt, lerpK(0.12, dt)); }
   } else {
     T3.camera.position.lerp(new THREE.Vector3(0, 108, 42), lerpK(0.05, dt));
     T3.camTarget.lerp(new THREE.Vector3(0, 0, 0), lerpK(0.07, dt));
