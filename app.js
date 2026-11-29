@@ -3028,6 +3028,12 @@ function initThree() {
   floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
   const woodTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#A9805A"; g.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { g.strokeStyle = "rgba(70,45,20,0.10)"; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const y0 = Math.random() * h; g.moveTo(0, y0); for (let x = 0; x <= w; x += 16) g.lineTo(x, y0 + Math.sin(x / 30 + i) * 2); g.stroke(); } for (let i = 0; i < 5; i++) { g.fillStyle = "rgba(60,38,16,0.16)"; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 7, 4, 0.4, 0, 7); g.fill(); } });
   woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; window.__woodTex = woodTex; T3.woodTex = woodTex;
+  /* Wave R2: ONE BUILDING. A single panel-lined floor plate under the four spaces, with light-guide strips on the circulation cross through the Commons. The rooms sit on the plate; there are no grounds left, only building. */
+  const plateTex = floorTex.clone(); plateTex.needsUpdate = true; plateTex.repeat.set(26, 18);
+  const plate = box3(108, 0.24, 76, 0xDEDACE, 0, 0.12, 0, null, true); plate.material.map = plateTex; plate.material.roughness = 0.95; plate.material.envMap = T3.envMap; plate.material.envMapIntensity = 0.25; plate.receiveShadow = true;
+  const spineM = new THREE.MeshStandardMaterial({ color: 0x0B1B33, emissive: SW3.led, emissiveIntensity: 0, roughness: 0.4 }); (T3.ledMats = T3.ledMats || []).push(spineM);
+  const spineX = new THREE.Mesh(new THREE.BoxGeometry(104, 0.03, 0.5), spineM); spineX.position.set(0, 0.26, 0); T3.scene.add(spineX);
+  const spineZ = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.03, 72), spineM); spineZ.position.set(0, 0.26, 0); T3.scene.add(spineZ);
   IMM_ZONES.forEach((z) => {
     const cx = w2uX(z.x + z.w / 2), cz = w2uZ(z.y + z.h / 2), w = z.w / 20, d = z.h / 20, col = ZONE3_COLORS[z.id];
     const pad3 = box3(w, 0.5, d, ZONE3_FLOORS[z.id], cx, 0.25, cz, null, true); pad3.receiveShadow = true; const ft = floorTex.clone(); ft.needsUpdate = true; ft.repeat.set(Math.max(1, Math.round(w / 4)), Math.max(1, Math.round(d / 4))); pad3.material.map = ft; pad3.material.roughness = 0.92; pad3.material.envMap = T3.envMap; pad3.material.envMapIntensity = 0.25;
@@ -3097,8 +3103,6 @@ function initThree() {
   const artTexB = canvasTex(384, 288, (g, w, h) => { g.fillStyle = "#0F2040"; g.fillRect(0, 0, w, h); g.strokeStyle = "#39d98a"; g.lineWidth = 5; g.beginPath(); for (let x = 0; x <= w; x += 8) { const y = h / 2 + Math.sin(x / 34) * 52 * Math.sin(x / 130); x === 0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); g.fillStyle = "#e3a008"; g.font = "800 30px system-ui"; g.fillText("SIGNAL / NOISE", 28, 48); });
   const ledStripMat = new THREE.MeshStandardMaterial({ color: 0x0B1B33, emissive: SW3.led, emissiveIntensity: 2.3, roughness: 0.4 });
   const zoneC = (id) => { const z = IMM_ZONES.find((x) => x.id === id); return { cx: w2uX(z.x + z.w / 2), cz: w2uZ(z.y + z.h / 2), w: z.w / 20, d: z.h / 20 }; };
-  { const s = zoneC("studioA");
-    screenPlane(9.5, 4.6, boardTex, s.cx + s.w / 2 - 0.45, 2.9, s.cz, -Math.PI / 2); }
   { const s = zoneC("commons");
     screenPlane(4.2, 2.7, artTexA, s.cx - 10.2, 2.05, s.cz - s.d / 2 + 0.18, 0);
     screenPlane(4.2, 2.7, artTexB, s.cx + 10.2, 2.05, s.cz - s.d / 2 + 0.18, 0); }
@@ -3196,7 +3200,7 @@ function initThree() {
     } catch (e) { swFail("dress:commons", e); }
     // The Cogswell Center: sticky-note critique wall (the work wall) and standing crew desks
     try { const z = zc("studioA");
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(z.w * 0.66, 3.1), new THREE.MeshStandardMaterial({ map: stickyTex, roughness: 0.95 })); wall.position.set(z.cx, 1.95, z.n + 0.32); T3.scene.add(wall);
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(z.h * 0.62, 3.1), new THREE.MeshStandardMaterial({ map: stickyTex, roughness: 0.95 })); wall.rotation.y = Math.PI / 2; wall.position.set(z.wE + 0.32, 1.95, z.cz); T3.scene.add(wall);
       for (let i = 0; i < 4; i++) { const x = z.cx - 9 + i * 6; box3(2.7, 0.12, 1.15, 0xf2f4f7, x, 1.06, z.cz + 2.5); const eb = box3(2.7, 0.14, 1.15, SW3.wood, x, 0.97, z.cz + 2.5, null, true); eb.material.map = woodTex; glow(1.15, 0.68, 0.06, 0x9fd8ff, x, 1.62, z.cz + 2.05); }
     } catch (e) { swFail("dress:studioA", e); }
   } catch (e) { swFail("build:dressing", e); /* dressing only: the campus stands without it */ }
@@ -3265,6 +3269,7 @@ function initThree() {
       S.push({ x: C.cx + ox + 2.7 * Math.cos(ry) + 1.1 * Math.sin(ry), z: C.cz + oz - 2.7 * Math.sin(ry) + 1.1 * Math.cos(ry), ry: ry - 0.7, hip: 0.93 });
     });
     S.push({ x: C.cx - 7, z: C.s - 1.8, ry: Math.PI, hip: 1.0 }, { x: C.cx + 7, z: C.s - 1.8, ry: Math.PI, hip: 1.0 });
+    S.push({ x: C.cx - 10.6, z: C.cz + 6, ry: -Math.PI / 2, hip: 1.0 }, { x: C.cx - 8.6, z: C.cz + 6, ry: Math.PI / 2, hip: 1.0 });
     T3.seats = S;
   } catch (e) { swFail("build:seats", e); /* seats are an upgrade: walking stands without them */ }
   /* ===== GLB asset pass: real modeled assets (CC0: Kenney kits + Quaternius) ===== */
@@ -3293,6 +3298,10 @@ function initThree() {
       place("floor-lamp.glb", Z.commons.cx - 10.8, 0.5, Z.commons.cz - 6.5, 0, 2); place("floor-lamp.glb", Z.commons.cx + 10.8, 0.5, Z.commons.cz - 6.5, 0, 2);
       place("bench.glb", Z.commons.cx - 7, 0.5, Z.commons.s - 1.8, Math.PI, 2); place("bench.glb", Z.commons.cx + 7, 0.5, Z.commons.s - 1.8, Math.PI, 2);
       place("round-table.glb", Z.commons.cx, 0.5, Z.commons.cz - 4.4, 0, 2.6);
+      // Wave R2: the reading corner folds into the Commons west wall: two bookcases, a table, two chairs (the LRC, kept close)
+      place("q-bookcase.glb", Z.commons.wE + 0.75, 0.5, Z.commons.cz + 4.6, Math.PI / 2, 0.56); place("q-bookcase.glb", Z.commons.wE + 0.75, 0.5, Z.commons.cz + 7.4, Math.PI / 2, 0.56);
+      place("k2-table.glb", Z.commons.cx - 9.6, 0.5, Z.commons.cz + 6, 0, 2);
+      place("q-chair.glb", Z.commons.cx - 10.6, 0.5, Z.commons.cz + 6, -Math.PI / 2, 0.54); place("q-chair.glb", Z.commons.cx - 8.6, 0.5, Z.commons.cz + 6, Math.PI / 2, 0.54);
     }
   } catch (e) { swFail("build:glbwave1", e); /* modeled assets are an upgrade layer: the primitives stand without them */ }
   /* ===== GLB wave 2: kitchenette, screens, reading table, grounds ===== */
@@ -3349,6 +3358,8 @@ function initThree() {
   window.addEventListener("resize", resizeThree);
   try { scaleSceneEnv(T3.scene); } catch (e) {}
   try { buildHallway(); } catch (e) { swFail("build:hallway", e); }
+  try { buildBoardRoom(); } catch (e) { swFail("build:boardroom", e); }
+  try { buildConvening(); } catch (e) { swFail("build:convening", e); }
   T3.ready = true;
   requestAnimationFrame(threeLoop);
 }
@@ -3493,6 +3504,45 @@ function buildHallway() {
   else { const s = document.createElement("script"); s.src = "assets-hallway.js"; s.onload = () => { try { buildHallStructure(); } catch (e) { swFail("build:hallway", e); } }; s.onerror = () => swFail("build:hallway-asset", new Error("assets-hallway.js")); document.head.appendChild(s); }
   if (window.GLB_OFFICE) { try { buildGregOffice(); } catch (e) { swFail("build:office", e); } }
   else { const s2 = document.createElement("script"); s2.src = "assets-office.js"; s2.onload = () => { const s3 = document.createElement("script"); s3.src = "assets-office2.js"; s3.onload = () => { try { buildGregOffice(); } catch (e) { swFail("build:office", e); } }; s3.onerror = () => swFail("build:office-asset", new Error("assets-office2.js")); document.head.appendChild(s3); }; s2.onerror = () => swFail("build:office-asset", new Error("assets-office.js")); document.head.appendChild(s2); }
+}
+function buildBoardRoom() {
+  if (T3.boardRoomBuilt) return; T3.boardRoomBuilt = true;
+  const place = () => {
+    const bin = Uint8Array.from(atob(window.GLB_CONF), (c) => c.charCodeAt(0));
+    if (!(bin[0] === 0x67 && bin[1] === 0x6c && bin[2] === 0x54 && bin[3] === 0x46)) { swFail("build:boardroom", new Error("bad glb")); return; }
+    new THREE.GLTFLoader().parse(bin.buffer, "", (gltf) => {
+      try {
+        const m = gltf.scene; m.scale.setScalar(2);
+        const bb = new THREE.Box3().setFromObject(m); const ctr = bb.getCenter(new THREE.Vector3());
+        const z = IMM_ZONES.find((zz) => zz.id === "studioA"); const cx = w2uX(z.x + z.w / 2), n = w2uZ(z.y);
+        m.position.set(cx - ctr.x, 0.5 - bb.min.y, (n + 5.56) - ctr.z);
+        m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        T3.scene.add(m); if (window.__swHealth) window.__swHealth.boardRoom = "built";
+      } catch (e) { swFail("build:boardroom-place", e); }
+    }, (e) => swFail("build:boardroom-parse", e));
+  };
+  if (window.GLB_CONF) { try { place(); } catch (e) { swFail("build:boardroom", e); } }
+  else { const s = document.createElement("script"); s.src = "assets-cogswell.js"; s.onload = () => { const s2 = document.createElement("script"); s2.src = "assets-cogswell2.js"; s2.onload = () => { try { place(); } catch (e) { swFail("build:boardroom", e); } }; s2.onerror = () => swFail("build:boardroom-asset", new Error("assets-cogswell2.js")); document.head.appendChild(s2); }; s.onerror = () => swFail("build:boardroom-asset", new Error("assets-cogswell.js")); document.head.appendChild(s); }
+}
+function buildConvening() {
+  if (T3.conveningBuilt) return; T3.conveningBuilt = true;
+  const place = () => {
+    const bin = Uint8Array.from(atob(window.GLB_AUD), (c) => c.charCodeAt(0));
+    if (!(bin[0] === 0x67 && bin[1] === 0x6c && bin[2] === 0x54 && bin[3] === 0x46)) { swFail("build:convening", new Error("bad glb")); return; }
+    new THREE.GLTFLoader().parse(bin.buffer, "", (gltf) => {
+      try {
+        const m = gltf.scene;
+        const bb = new THREE.Box3().setFromObject(m); const ctr = bb.getCenter(new THREE.Vector3());
+        m.position.set(-7.5 - ctr.x, 0.24 - bb.min.y, -24.5 - ctr.z);
+        m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        T3.scene.add(m);
+        const lab = labelSprite("The Convening Room", "Attached to the Cogswell Center"); lab.position.set(-7.5, 11.2, -24.5); lab.userData.hw = 12; lab.userData.hd = 12; T3.scene.add(lab); (T3.zoneLabels = T3.zoneLabels || []).push(lab);
+        if (window.__swHealth) window.__swHealth.convening = "built";
+      } catch (e) { swFail("build:convening-place", e); }
+    }, (e) => swFail("build:convening-parse", e));
+  };
+  if (window.GLB_AUD) { try { place(); } catch (e) { swFail("build:convening", e); } }
+  else { const s = document.createElement("script"); s.src = "assets-auditorium.js"; s.onload = () => { try { place(); } catch (e) { swFail("build:convening", e); } }; s.onerror = () => swFail("build:convening-asset", new Error("assets-auditorium.js")); document.head.appendChild(s); }
 }
 function resizeThree() {
   if (!T3.ready) return;
