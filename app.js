@@ -1373,6 +1373,7 @@ async function renderOfficeDB(o, el) {
       if (IMM.sitting) standUp();
       if (normName(o.name) === "greg lucas") {
         if (typeof T3 !== "undefined" && T3.officeReady) { IMM.x = IMM.tx = 1904; IMM.y = IMM.ty = 1203; IMM.dirX = 0; IMM.dirY = -1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("Prof. Greg Lucas's office. The twin demo stands by the desk."); }
+        else if (typeof T3 !== "undefined" && T3.officeState === "failed") showToast("The modeled office failed to load in this browser. The office panel has everything in the meantime.");
         else showToast("The modeled office is still loading. Give it a moment and step in again.");
         return;
       }
@@ -2326,7 +2327,11 @@ function updateImmCard(z) {
   $("immCardTitle").textContent = z.name;
   $("immCardBody").textContent = ROOMS[z.id].body;
   const enter = $("immCardEnter");
-  if (z.sheet) { enter.style.display = ""; enter.textContent = z.id === "classroom" ? "Class board" : z.id === "faculty" ? "Office directory" : "Step inside"; enter.onclick = () => openSheet(z.sheet, z.sheetTitle); }
+  if (z.sheet) { enter.style.display = ""; enter.textContent = z.id === "classroom" ? "Class board" : z.id === "faculty" ? "Office directory" : "Step inside"; enter.onclick = () => {
+    /* Fix wave 2 2026-11-29 (FAIL 1): the Cogswell card's Step inside opened the crew-studios sheet instead of the room it names. When the board room is built, the button steps the visitor into it; the crew sheet stays reachable from the zone portal and the panels */
+    if (z.id === "studioA" && typeof T3 !== "undefined" && T3.boardInPos) { if (IMM.sitting) standUp(); IMM.x = IMM.tx = T3.boardInPos.x; IMM.y = IMM.ty = T3.boardInPos.y; IMM.dirX = 0; IMM.dirY = -1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("The Board Room. Defenses are witnessed at this table."); return; }
+    openSheet(z.sheet, z.sheetTitle);
+  }; }
   else enter.style.display = "none";
   $("immCard").hidden = false;
 }
@@ -2633,11 +2638,12 @@ function openHallDoor(d) {
   if (d.twin) { const g = hallOffices().find((o) => normName(o.name) === "greg lucas"); if (g) { openSheet("facultyRowPanel", "Faculty Row"); renderOffice(g, null); } return; }
   if (d.greg && typeof T3 !== "undefined" && T3.officeReady) { IMM.x = IMM.tx = 1904; IMM.y = IMM.ty = 1203; IMM.dirX = 0; IMM.dirY = -1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("Prof. Greg Lucas's office. The twin demo stands by the desk."); return; }
   /* Fix wave 2026-11-29: the Board Room and Convening Room step-through records (registered by their builders) */
-  if (d.boardIn) { IMM.x = IMM.tx = 370; IMM.y = IMM.ty = 244; IMM.dirX = 0; IMM.dirY = -1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("The Board Room. Defenses are witnessed at this table."); return; }
-  if (d.boardOut) { IMM.x = IMM.tx = 370; IMM.y = IMM.ty = 302; IMM.dirX = 0; IMM.dirY = 1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("The Cogswell Center. The crew stations are just south."); return; }
+  if (d.boardIn) { const bp = (typeof T3 !== "undefined" && T3.boardInPos) || { x: 370, y: 244 }; IMM.x = IMM.tx = bp.x; IMM.y = IMM.ty = bp.y; IMM.dirX = 0; IMM.dirY = -1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("The Board Room. Defenses are witnessed at this table."); return; }
+  /* Fix wave 2 2026-11-29 (FAIL 1): stepping out lands on the door record's own anchor and faces back toward the room, so the follow camera settles on the open floor south of the glass instead of inside the room against the Cogswell sign */
+  if (d.boardOut) { const bp = (typeof T3 !== "undefined" && T3.boardOutPos) || { x: 370, y: 302 }; IMM.x = IMM.tx = bp.x; IMM.y = IMM.ty = bp.y; IMM.dirX = 0; IMM.dirY = -1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("The Cogswell Center. The crew stations are just south."); return; }
   if (d.convIn) { IMM.x = IMM.tx = 950; IMM.y = IMM.ty = 330; IMM.dirX = 0; IMM.dirY = -1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("The Convening Room. The whole cohort, in the round."); return; }
   if (d.convOut) { IMM.x = IMM.tx = 950; IMM.y = IMM.ty = 478; IMM.dirX = 0; IMM.dirY = 1; snapYawToDir(); try { T3.camSnap = true; } catch (err) {} showToast("Back outside the Convening Room. The Commons is just south."); return; }
-  if (d.greg) showToast("The modeled office is still loading. The office panel has everything in the meantime.");
+  if (d.greg) showToast((typeof T3 !== "undefined" && T3.officeState === "failed") ? "The modeled office failed to load in this browser. The office panel has everything in the meantime." : "The modeled office is still loading. The office panel has everything in the meantime.");
   if (d.office) { openSheet("facultyRowPanel", "Faculty Row"); renderOffice(d.office, null); }
 }
 function standUp() { if (IMM.sitting) { IMM.sitting = null; if (typeof T3 !== "undefined" && T3.youAv) sitPose(T3.youAv, false); you.el.classList.remove("sitting"); syncSitHint(); } }
@@ -2696,8 +2702,10 @@ function immLoop(now) {
       /* Fix wave 2026-11-29 (GAP 5): the 2D map used to follow the avatar across a 2200 by 1400 world, so at a 1920 by 999 viewport the corner spaces clipped: the Cogswell Center above the fold and Faculty Row under the room-chat panel, unclickable. The 2D map now fits the whole campus in the viewport at once, reserving the room-chat panel's strip on wide screens, so all four spaces are fully visible and clickable. IMM.mapScale converts clicks back to world coordinates */
       const vw2 = immWrap.clientWidth || window.innerWidth, vh2 = immWrap.clientHeight || window.innerHeight;
       const chatW = vw2 > 900 ? 352 : 0;
-      const s = Math.min((vw2 - chatW) / WORLD_W, vh2 / WORLD_H);
-      const ox = (vw2 - chatW - WORLD_W * s) / 2, oy = (vh2 - WORLD_H * s) / 2;
+      /* Fix wave 2 2026-11-29 (FAIL 3): wave 1 fit the map to the full viewport height, so the world's bottom row (the Classroom and Faculty Row lower halves, the Departments portal strip) sat underneath the bottom chrome: the auto-opened room card at bottom-left covered most of the Classroom card, and the hint pill crossed Faculty Row and the Departments portal and ate their clicks. The fit now reserves a top strip for the HUD and a bottom dock for the room card (docked into it by the body.imm-2d CSS) and the hint pill, so every card and portal lands in clear, clickable space */
+      const topIn = 64, botIn = vw2 > 900 ? 232 : 110;
+      const s = Math.min((vw2 - chatW) / WORLD_W, (vh2 - topIn - botIn) / WORLD_H);
+      const ox = (vw2 - chatW - WORLD_W * s) / 2, oy = topIn + (vh2 - topIn - botIn - WORLD_H * s) / 2;
       IMM.mapScale = s;
       immWorld.style.transform = "translate(" + ox + "px," + oy + "px) scale(" + s + ")";
     }
@@ -2750,6 +2758,7 @@ function applyImmMode() {
   $("imm3d").hidden = !is3d;
   $("immModeBtn").textContent = is3d ? "2D map" : "3D campus";
   $("immViewBtn").style.display = is3d ? "" : "none";
+  document.body.classList.toggle("imm-2d", !is3d);
   if (is3d) {
     try { initThree(); resizeThree(); if (!T3.ready) throw new Error("3D scene did not start"); }
     catch (e) {
@@ -2758,6 +2767,7 @@ function applyImmMode() {
       $("imm3d").hidden = true;
       $("immViewBtn").style.display = "none";
       $("immModeBtn").textContent = "3D campus";
+      document.body.classList.add("imm-2d");
       showToast("The 3D view could not start in this browser, so here is the 2D campus instead.");
     }
   }
@@ -3478,6 +3488,8 @@ function buildHallStructure() {
   const y0 = 0.5;
   window.__swHallWalls = [
     { x1: 1646, y1: 1010, x2: 1646, y2: 1380 }, { x1: 1718, y1: 1010, x2: 1718, y2: 1380 },
+    /* Fix wave 2 2026-11-29 (FAIL 2): the corridor's north cap carries visible wall panels (z 15.9) but had no collision segment, so a walker at the north end passed straight through the cap onto the pad beside the hall. This segment matches the panels */
+    { x1: 1646, y1: 1018, x2: 1718, y2: 1018 },
     { x1: 1864, y1: 1130, x2: 1936, y2: 1130 }, { x1: 1864, y1: 1224, x2: 1936, y2: 1224 },
     { x1: 1864, y1: 1130, x2: 1864, y2: 1224 }, { x1: 1936, y1: 1130, x2: 1936, y2: 1224 },
   ];
@@ -3496,9 +3508,18 @@ function buildHallStructure() {
 }
 function buildGregOffice() {
   if (T3.officeBuilt) return; T3.officeBuilt = true;
-  const bin = Uint8Array.from(atob(window.GLB_OFFICE), (c) => c.charCodeAt(0));
-  if (!(bin[0] === 0x67 && bin[1] === 0x6c && bin[2] === 0x54 && bin[3] === 0x46)) { swFail("build:office", new Error("office asset is not a GLB")); return; }
+  if (!window.GLB_OFFICE) { T3.officeState = "failed"; swFail("build:office", new Error("GLB_OFFICE missing when buildGregOffice ran")); return; }
+  T3.officeState = "decoding";
+  let bin;
+  try { bin = Uint8Array.from(atob(window.GLB_OFFICE), (c) => c.charCodeAt(0)); } catch (e) { T3.officeState = "failed"; swFail("build:office", e); return; }
+  if (!(bin[0] === 0x67 && bin[1] === 0x6c && bin[2] === 0x54 && bin[3] === 0x46)) { T3.officeState = "failed"; swFail("build:office", new Error("office asset is not a GLB")); return; }
+  /* Fix wave 2 2026-11-29 (FAIL 2, root cause): the shipped office GLB's header length field overstated its true byte count by 44 (declared 5356628, actual 5356584; the asset files themselves are now repaired). three r128's GLTFBinaryExtension walks chunks until the DECLARED length, so it iterated once past the real end of the buffer and threw RangeError inside parse; that error reached only __swHealth, T3.officeReady never set, and every Step inside answered "still loading" for as long as anyone waited. This guard corrects any future header lie in memory before parse, and the state machine plus watchdog below make any repeat loud instead of eternal */
+  const declaredLen = (bin[8] | (bin[9] << 8) | (bin[10] << 16) | (bin[11] << 24)) >>> 0;
+  if (declaredLen !== bin.length) { new DataView(bin.buffer, bin.byteOffset, bin.byteLength).setUint32(8, bin.length, true); if (window.__swHealth) window.__swHealth.officeHeaderFix = "declared " + declaredLen + " -> actual " + bin.length; }
+  T3.officeState = "parsing";
+  setTimeout(() => { if (!T3.officeReady && T3.officeState === "parsing") { T3.officeState = "failed"; swFail("build:office-timeout", new Error("office parse produced neither success nor error within 30s")); } }, 30000);
   new THREE.GLTFLoader().parse(bin.buffer, "", (gltf) => {
+    try {
     const m = gltf.scene;
     m.scale.setScalar(HALL.officeScale);
     m.position.set(HALL.officePos.x, 0.5, HALL.officePos.z);
@@ -3527,7 +3548,9 @@ function buildGregOffice() {
       }, undefined, (e) => swFail("build:portrait", e));
     }
     if (window.__swHealth) window.__swHealth.office = "built";
-  }, (e) => swFail("build:office", e));
+    T3.officeState = "ready";
+    } catch (e) { T3.officeState = "failed"; swFail("build:office-place", e); }
+  }, (e) => { T3.officeState = "failed"; swFail("build:office", e); });
 }
 function buildHallway() {
   if (window.HALL_KIT) { try { buildHallStructure(); } catch (e) { swFail("build:hallway", e); } }
@@ -3563,6 +3586,12 @@ function buildBoardRoom() {
         const inRec = { keep: 1, boardIn: 1, name: "Board Room", immX: icx, immY: Math.round((bzS + 1.0) * 20 + 700) };
         const outRec = { keep: 1, boardOut: 1, name: "Board Room", immX: icx, immY: Math.round((bzS - 0.9) * 20 + 700) };
         (T3.hallDoors = T3.hallDoors || []).push(inRec, outRec);
+        /* Fix wave 2 2026-11-29 (FAIL 1): register the room's footprint, its true step-through landing points, and a fixed interior camera. Wave 1 teleported the avatar inside but left the follow camera (17 units out) outside the roof, so stepping in showed the block exterior and stepping out parked the camera inside the room against the zone sign; its destinations were also hard-coded in openHallDoor instead of read from these records */
+        T3.boardBox = { x0: ix0, x1: ix1, y0: iy0, y1: iy1 };
+        T3.boardInPos = { x: icx, y: outRec.immY };
+        T3.boardOutPos = { x: icx, y: inRec.immY };
+        T3.boardCamPos = new THREE.Vector3(cx + halfW - 2.6, 2.35, bzS - 1.5);
+        T3.boardCamTgt = new THREE.Vector3(cx - 2.5, 0.8, (czT - halfD) + 2.2);
         const plate = hallPlate("Board Room", "Cogswell Center · board meetings and defenses", 2.6);
         plate.position.set(cx, 3.15, bzS + 0.08); T3.scene.add(plate);
         const stripM = new THREE.MeshStandardMaterial({ color: 0x0B1B33, emissive: SW3.led, emissiveIntensity: 0, roughness: 0.4 }); (T3.ledMats = T3.ledMats || []).push(stripM);
@@ -3597,7 +3626,10 @@ function buildConvening() {
         const postM = new THREE.MeshStandardMaterial({ color: SW3.metalDark, metalness: 0.55, roughness: 0.42, envMap: T3.envMap, envMapIntensity: 0.7 });
         [-1.55, 1.55].forEach((off) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.5, 0.3), postM); p.position.set(-7.5 + off, 0.24 + 1.75, pz); p.castShadow = true; p.userData.hallDoor = convInRec; T3.scene.add(p); (T3.hallFixedHit = T3.hallFixedHit || []).push(p); });
         const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.32, 0.32), postM); lintel.position.set(-7.5, 3.95, pz); lintel.userData.hallDoor = convInRec; T3.scene.add(lintel); (T3.hallFixedHit = T3.hallFixedHit || []).push(lintel);
-        const curtain = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 3.4), new THREE.MeshBasicMaterial({ color: SW3.led, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false })); curtain.position.set(-7.5, 1.95, pz); curtain.userData.hallDoor = convInRec; T3.scene.add(curtain); (T3.hallFixedHit = T3.hallFixedHit || []).push(curtain);
+        /* Fix wave 2 2026-11-29 (minor): at 0.15 opacity the curtain washed out to invisibility against the bowl (the walk confirmed an empty, dark frame from both sides). A stronger sheet plus an LED line under the lintel, driven by the LIGHT3 rig like every other strip on campus, so the portal reads as a lit threshold */
+        const curtain = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 3.4), new THREE.MeshBasicMaterial({ color: SW3.led, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false })); curtain.position.set(-7.5, 1.95, pz); curtain.renderOrder = 10; curtain.userData.hallDoor = convInRec; T3.scene.add(curtain); (T3.hallFixedHit = T3.hallFixedHit || []).push(curtain);
+        const convStripM = new THREE.MeshStandardMaterial({ color: 0x0B1B33, emissive: SW3.led, emissiveIntensity: 0, roughness: 0.4 }); (T3.ledMats = T3.ledMats || []).push(convStripM);
+        const convStrip = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.07, 0.07), convStripM); convStrip.position.set(-7.5, 3.76, pz); T3.scene.add(convStrip);
         const step = box3(3.8, 0.16, 1.2, SW3.plinth, -7.5, 0.32, pz + 0.85, null, true); step.receiveShadow = true;
         const cPlate = hallPlate("The Convening Room", "Enter · attached to the Cogswell Center", 2.2); cPlate.position.set(-7.5, 4.6, pz + 0.05); cPlate.userData.hallDoor = convInRec; T3.scene.add(cPlate); (T3.hallFixedHit = T3.hallFixedHit || []).push(cPlate);
         const xPlate = hallPlate("Convening Room", "Exit to the Commons", 1.6); xPlate.position.set(-7.5, 3.3, pz - 0.25); xPlate.rotation.y = Math.PI; xPlate.userData.hallDoor = convOutRec; T3.scene.add(xPlate); (T3.hallFixedHit = T3.hallFixedHit || []).push(xPlate);
@@ -3740,6 +3772,8 @@ function threeLoop(t) {
     const camTgt = new THREE.Vector3(yx, 1.6, yz);
     /* Fix wave 2026-11-29 (GAP 2): Greg's office is a 3.2 by 4.3 unit room, so the follow camera (11 to 46 units out) can never get inside it: stepping in showed the wall's back, never the wood interior. While the avatar is in the office box, a fixed room camera in the south-east corner takes over, framing the desk, the shelves, the portrait wall, and the twin demo slot */
     if (IMM.x > 1856 && IMM.x < 1944 && IMM.y > 1122 && IMM.y < 1232) { camPos.set(41.35, 3.25, 25.5); camTgt.set(40.35, 1.05, 22.35); }
+    /* Fix wave 2 2026-11-29 (FAIL 1): the same interior-camera treatment for the Cogswell board room: while the avatar is inside its footprint, a fixed camera in the south-east corner frames the table and the screen wall, because the follow camera can never fit inside the room */
+    if (T3.boardBox && IMM.x > T3.boardBox.x0 && IMM.x < T3.boardBox.x1 && IMM.y > T3.boardBox.y0 && IMM.y < T3.boardBox.y1) { camPos.copy(T3.boardCamPos); camTgt.copy(T3.boardCamTgt); }
     if (T3.camSnap) { T3.camera.position.copy(camPos); T3.camTarget.copy(camTgt); T3.camSnap = false; }
     else { T3.camera.position.lerp(camPos, lerpK(0.075, dt)); T3.camTarget.lerp(camTgt, lerpK(0.12, dt)); }
   } else {
