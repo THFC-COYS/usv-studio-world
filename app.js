@@ -2923,6 +2923,31 @@ function initThree() {
       const bn1 = box3(4.6, 0.9, 1.6, SW3.wood, cx - 8, 0.95, cz + 4, T3.scene); bn1.material.map = woodTex;
       const bn2 = box3(4.6, 0.9, 1.6, SW3.wood, cx + 8, 0.95, cz + 4, T3.scene); bn2.material.map = woodTex;
       palm3(cx - 12, cz - 5); palm3(cx + 12, cz - 5);
+      // Night wave B3: Commons architecture: baseboards, a warm slatted focal wall on the north face, framed entries, and a light pergola grid under the canopy
+      const bbM = new THREE.MeshStandardMaterial({ color: SW3.wallTrim, roughness: 0.8 });
+      const bbN = new THREE.Mesh(new THREE.BoxGeometry(w - 0.4, 0.3, 0.07), bbM); bbN.position.set(cx, 0.66, cz - d / 2 + 0.19); T3.scene.add(bbN);
+      [-1, 1].forEach((sd) => { const bbS = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.3, d * 0.55), bbM); bbS.position.set(cx + sd * (w / 2 - 0.19), 0.66, cz - d * 0.22); T3.scene.add(bbS); });
+      const backM = new THREE.MeshStandardMaterial({ color: 0x2A3242, roughness: 0.7 });
+      const backP = new THREE.Mesh(new THREE.BoxGeometry(14.6, 3.0, 0.1), backM); backP.position.set(cx, 1.78, cz - d / 2 + 0.22); backP.receiveShadow = true; T3.scene.add(backP);
+      const slatG = new THREE.BoxGeometry(0.55, 3.0, 0.09);
+      const slatM = new THREE.MeshStandardMaterial({ color: SW3.wood, roughness: 0.6 }); slatM.map = woodTex;
+      for (let i = 0; i < 11; i++) { const sl = new THREE.Mesh(slatG, slatM); sl.position.set(cx - 6.5 + i * 1.3, 1.78, cz - d / 2 + 0.3); sl.castShadow = true; T3.scene.add(sl); }
+      const glowM = new THREE.MeshStandardMaterial({ color: 0x11141a, emissive: 0xffb347, emissiveIntensity: 0.8, roughness: 0.6 });
+      const glowS = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.07, 0.05), glowM); glowS.position.set(cx, 0.56, cz - d / 2 + 0.3); T3.scene.add(glowS);
+      const postG = new THREE.BoxGeometry(0.3, 3.1, 0.3);
+      const postM = new THREE.MeshStandardMaterial({ color: SW3.woodDark, roughness: 0.55 }); postM.map = woodTex;
+      const frameAt = (fx, fz, alongZ, span) => {
+        [-1, 1].forEach((sd) => { const p = new THREE.Mesh(postG, postM); p.position.set(fx + (alongZ ? 0 : sd * span / 2), 1.8, fz + (alongZ ? sd * span / 2 : 0)); p.castShadow = true; T3.scene.add(p); });
+        const lin = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? 0.34 : span + 0.34, 0.36, alongZ ? span + 0.34 : 0.34), postM);
+        lin.position.set(fx, 3.42, fz); lin.castShadow = true; T3.scene.add(lin);
+      };
+      frameAt(cx, cz + d / 2 - 0.15, false, 11);
+      frameAt(cx - w / 2 + 0.15, cz + d * 0.28, true, 5.4);
+      frameAt(cx + w / 2 - 0.15, cz + d * 0.28, true, 5.4);
+      const pgM = new THREE.MeshStandardMaterial({ color: SW3.wall, roughness: 0.55 });
+      const pgX = new THREE.BoxGeometry(24.4, 0.3, 0.34), pgZ = new THREE.BoxGeometry(0.34, 0.3, 16.4);
+      [-6, -3, 0, 3, 6].forEach((pz) => { const bm2 = new THREE.Mesh(pgX, pgM); bm2.position.set(cx, 8.55, cz + pz); bm2.castShadow = true; T3.scene.add(bm2); });
+      [-9, -3, 3, 9].forEach((px) => { const bm3 = new THREE.Mesh(pgZ, pgM); bm3.position.set(cx + px, 8.9, cz); bm3.castShadow = true; T3.scene.add(bm3); });
     }
     if (z.id === "studioA" || z.id === "studioB") { desk3(cx - 7, cz + 2, 0.2); desk3(cx + 6, cz + 3, -0.3); desk3(cx, cz - 4, 3.14); }
     if (z.id === "studioA") shrub3(cx + w / 2 - 3, cz - d / 2 + 3);
