@@ -2221,7 +2221,7 @@ IMM_PORTALS.forEach((p) => {
   if (p.w < p.h) d.style.writingMode = "vertical-rl";
   d.textContent = p.name;
   d.title = "Enter " + p.name;
-  d.addEventListener("click", (e) => { e.stopPropagation(); IMM.tx = p.x + p.w / 2; IMM.ty = p.y + p.h / 2; openSheet(p.sheet, p.title); });
+  d.addEventListener("click", (e) => { e.stopPropagation(); IMM.tx = p.x + p.w / 2; IMM.ty = p.y + p.h / 2; IMM.dwellLatch = p.id; openSheet(p.sheet, p.title); });
   immWorld.appendChild(d);
 });
 immWorld.addEventListener("click", (e) => {
@@ -2370,9 +2370,10 @@ document.addEventListener("keydown", (e) => {
 });
 if ($("enterBtn1")) $("enterBtn1").addEventListener("click", enterCampus);
 if ($("immExit")) $("immExit").addEventListener("click", exitCampus);
-function immLoop() {
+function immLoop(now) {
   window.__immAlive = true;
   if (IMM.open) {
+    const dtF = Math.max(0.25, Math.min(3, (((now || performance.now()) - (IMM.lastT || (now || performance.now()))) / 16.667) || 1)); IMM.lastT = now || performance.now();
     IMM.frame++;
     let fwd = 0, rgt = 0;
     if (immKeys.ArrowUp || immKeys.w || PAD.up) fwd += 1;
@@ -2383,32 +2384,34 @@ function immLoop() {
       let mx, my;
       if (IMM.mode === "3d" && typeof T3 !== "undefined" && T3.yaw !== undefined) { const yaw = T3.yaw; mx = (-Math.sin(yaw)) * fwd + Math.cos(yaw) * rgt; my = (-Math.cos(yaw)) * fwd + (-Math.sin(yaw)) * rgt; }
       else { mx = rgt; my = -fwd; }
-      const len = Math.hypot(mx, my) || 1, sp = immKeys.Shift ? 10.2 : 6;
+      const len = Math.hypot(mx, my) || 1, sp = (immKeys.Shift ? 10.2 : 6) * dtF;
       IMM.x = Math.max(40, Math.min(WORLD_W - 40, IMM.x + (mx / len) * sp)); IMM.y = Math.max(40, Math.min(WORLD_H - 40, IMM.y + (my / len) * sp)); IMM.tx = IMM.x; IMM.ty = IMM.y;
+      IMM.moving = true; IMM.dirX = mx / len; IMM.dirY = my / len;
     }
     const dx = IMM.tx - IMM.x, dy = IMM.ty - IMM.y, dist = Math.hypot(dx, dy);
     IMM.sprinting = !!(immKeys.Shift && dist > 4);
     if (dist > 4) {
-      const s = Math.min(dist, 5.6);
+      const s = Math.min(dist, Math.max(1.4, Math.min(5.6, dist * 0.16)) * dtF);
       IMM.x += (dx / dist) * s; IMM.y += (dy / dist) * s;
       you.el.classList.add("walking");
-    } else you.el.classList.remove("walking");
+      IMM.moving = true; IMM.dirX = dx / dist; IMM.dirY = dy / dist;
+    } else { you.el.classList.remove("walking"); if (!(fwd || rgt)) IMM.moving = false; }
     if (IMM.mode !== "3d") { you.el.style.left = IMM.x + "px"; you.el.style.top = IMM.y + "px"; you.el.style.zIndex = 9; }
     const vw = immWrap.clientWidth, vh = immWrap.clientHeight;
     const dcx = Math.max(0, Math.min(Math.max(0, WORLD_W - vw), IMM.x - vw / 2));
     const dcy = Math.max(0, Math.min(Math.max(0, WORLD_H - vh), IMM.y - vh / 2));
-    IMM.camX += (dcx - IMM.camX) * 0.09; IMM.camY += (dcy - IMM.camY) * 0.09;
+    const ck = 1 - Math.pow(1 - 0.09, dtF); IMM.camX += (dcx - IMM.camX) * ck; IMM.camY += (dcy - IMM.camY) * ck;
     if (IMM.mode !== "3d") immWorld.style.transform = "translate(" + (-IMM.camX) + "px," + (-IMM.camY) + "px)";
     you.x = (IMM.x / WORLD_W) * 100; you.y = (IMM.y / WORLD_H) * 100;
-    const z = immZoneAt(IMM.x, IMM.y);
+    const z = immZoneAt(IMM.x, IMM.y + 40);
     if ((z ? z.id : null) !== IMM.zone) updateImmCard(z);
     const fx = IMM.x, fy = IMM.y + 40;
     const p = IMM_PORTALS.find((p) => fx >= p.x - 26 && fx <= p.x + p.w + 26 && fy >= p.y - 26 && fy <= p.y + p.h + 26);
-    if (p && $("immSheet").hidden) {
-      if (IMM.dwellId === p.id) { IMM.dwellIdx = IMM_PORTALS.indexOf(p); if (++IMM.dwellT > 100) { openSheet(p.sheet, p.title); IMM.dwellId = null; IMM.dwellT = 0; IMM.dwellIdx = -1; } }
-      else { IMM.dwellId = p.id; IMM.dwellT = 0; }
-      if (p.el) p.el.style.boxShadow = "0 0 " + Math.round(10 + IMM.dwellT * 0.4) + "px rgba(242,101,34,.9)";
-    } else { IMM.dwellId = null; IMM.dwellT = 0; IMM.dwellIdx = -1; IMM_PORTALS.forEach((q) => { if (q.el && q.el.style.boxShadow) q.el.style.boxShadow = ""; }); }
+    if (p && $("immSheet").hidden && IMM.dwellLatch !== p.id) {
+      if (IMM.dwellId === p.id) { IMM.dwellIdx = IMM_PORTALS.indexOf(p); IMM.dwellMs = (IMM.dwellMs || 0) + dtF * 16.667; IMM.dwellT = IMM.dwellMs / 16.667; if (IMM.dwellMs > 1700) { openSheet(p.sheet, p.title); IMM.dwellLatch = p.id; IMM.dwellId = null; IMM.dwellMs = 0; IMM.dwellT = 0; IMM.dwellIdx = -1; } }
+      else { IMM.dwellId = p.id; IMM.dwellMs = 0; IMM.dwellT = 0; }
+      if (p.el) p.el.style.boxShadow = "0 0 " + Math.round(10 + ((IMM.dwellMs || 0) / 1700) * 40) + "px rgba(242,101,34,.9)";
+    } else { IMM.dwellId = null; IMM.dwellMs = 0; IMM.dwellT = 0; IMM.dwellIdx = -1; if (!p) IMM.dwellLatch = null; IMM_PORTALS.forEach((q) => { if (q.el && q.el.style.boxShadow) q.el.style.boxShadow = ""; }); }
     if (IMM.frame % 90 === 0) {
       document.querySelectorAll("#space2d .person.remote").forEach((el) => immWorld.appendChild(el));
       const tally = {};
@@ -3053,6 +3056,7 @@ function swingWalk(av, moving, dt) {
   av.armL.rotation.x = -s * 0.55; av.armR.rotation.x = s * 0.55;
   av.grp.scale.y = moving ? 1 : 1 + Math.sin(av.phase * 2) * 0.006;
 }
+function lerpK(k60, dt) { return 1 - Math.pow(1 - k60, dt * 60); }
 function threeLoop(t) {
   requestAnimationFrame(threeLoop);
   if (!T3.ready || !IMM.open || IMM.mode !== "3d") return;
@@ -3062,8 +3066,8 @@ function threeLoop(t) {
   T3.frame++;
   const yx = w2uX(IMM.x), yz = w2uZ(IMM.y);
   setAvatar3Photo(T3.youAv, you.photo || null);
-  const moving = Math.hypot(IMM.tx - IMM.x, IMM.ty - IMM.y) > 6;
-  if (moving) T3.youAv.grp.rotation.y = angLerp(T3.youAv.grp.rotation.y, Math.atan2(IMM.tx - IMM.x, IMM.ty - IMM.y), 0.16);
+  const moving = !!IMM.moving;
+  if (moving) T3.youAv.grp.rotation.y = angLerp(T3.youAv.grp.rotation.y, Math.atan2(IMM.dirX || 0, IMM.dirY || 0), lerpK(0.16, dt));
   swingWalk(T3.youAv, moving, dt);
   T3.youAv.grp.position.set(yx, 0.5 + (moving ? Math.abs(Math.sin(T3.youAv.phase)) * 0.045 : 0), yz);
   setAvatarName(T3.youAv, you.name || "You");
@@ -3092,31 +3096,31 @@ function threeLoop(t) {
   T3.remoteMeshes.forEach((av) => {
     if (av.tx === undefined) return;
     const dx = av.tx - av.grp.position.x, dz = av.tz - av.grp.position.z;
-    av.grp.position.x += dx * 0.1; av.grp.position.z += dz * 0.1;
-    if (Math.hypot(dx, dz) > 0.3) av.grp.rotation.y = angLerp(av.grp.rotation.y, Math.atan2(dx, dz), 0.15);
+    const rk = lerpK(0.1, dt); av.grp.position.x += dx * rk; av.grp.position.z += dz * rk;
+    if (Math.hypot(dx, dz) > 0.3) av.grp.rotation.y = angLerp(av.grp.rotation.y, Math.atan2(dx, dz), lerpK(0.15, dt));
     swingWalk(av, Math.hypot(dx, dz) > 0.25, dt);
     av.grp.position.y = 0.5 + (Math.hypot(dx, dz) > 0.25 ? Math.abs(Math.sin(av.phase)) * 0.045 : 0);
   });
-  T3.portals.forEach((p, i) => { if (IMM.dwellIdx === i) { p.curtain.material.opacity = 0.13 + (IMM.dwellT / 100) * 0.52; return; } const pulse = 1.05 + Math.sin(t / 480 + i) * 0.45; p.curtain.material.opacity = 0.11 + (pulse - 0.6) * 0.075; });
+  T3.portals.forEach((p, i) => { if (IMM.dwellIdx === i) { p.curtain.material.opacity = 0.13 + ((IMM.dwellMs || 0) / 1700) * 0.52; return; } const pulse = 1.05 + Math.sin(t / 480 + i) * 0.45; p.curtain.material.opacity = 0.11 + (pulse - 0.6) * 0.075; });
   if (T3.frame % 15 === 0 && T3.zoneLabels) T3.zoneLabels.forEach((l) => { const d = T3.camera.position.distanceTo(l.position); l.material.opacity = d < 11 ? 0.12 : d > 22 ? 1 : 0.12 + (d - 11) / 11 * 0.88; });
-  if (T3.clouds) T3.clouds.forEach((c, i) => { c.position.x += 0.01 + i * 0.0013; if (c.position.x > 320) c.position.x = -320; });
+  if (T3.clouds) T3.clouds.forEach((c, i) => { c.position.x += (0.01 + i * 0.0013) * dt * 60; if (c.position.x > 320) c.position.x = -320; });
   if (T3.rings) T3.rings.forEach((r) => { const s = ((t / 1700 + r.off) % 1); r.m.scale.setScalar(0.4 + s * 2.7); r.m.material.opacity = 0.5 * (1 - s); });
   if (T3.flags) T3.flags.forEach((f, i) => { f.rotation.y = Math.sin(t / 650 + i * 1.7) * 0.3; });
   if (T3.motes) { T3.motes.rotation.y = t * 0.000012; T3.motes.position.y = Math.sin(t / 2600) * 0.6; }
   if (T3.tram) T3.tram.position.x = Math.sin(t / 11000) * 135;
   if (IMM.view === "walk") {
     if (moving && performance.now() - (T3.lastOrbit || 0) > 2500) {
-      T3.yaw = angLerp(T3.yaw, Math.atan2(IMM.tx - IMM.x, IMM.ty - IMM.y) + Math.PI, 0.035);
+      T3.yaw = angLerp(T3.yaw, Math.atan2(IMM.dirX || 0, IMM.dirY || 0) + Math.PI, lerpK(0.035, dt));
     }
     const cp = Math.cos(T3.pitch), sp = Math.sin(T3.pitch);
     const wantFov = (!T3.overview && IMM.sprinting) ? 61 : 55;
     if (Math.abs(T3.camera.fov - wantFov) > 0.05) { T3.camera.fov += (wantFov - T3.camera.fov) * 0.08; T3.camera.updateProjectionMatrix(); }
     const camPos = new THREE.Vector3(yx + Math.sin(T3.yaw) * cp * T3.dist, sp * T3.dist + 1.6, yz + Math.cos(T3.yaw) * cp * T3.dist);
     if (T3.camSnap) { T3.camera.position.copy(camPos); T3.camTarget.set(yx, 1.6, yz); T3.camSnap = false; }
-    else { T3.camera.position.lerp(camPos, 0.075); T3.camTarget.lerp(new THREE.Vector3(yx, 1.6, yz), 0.12); }
+    else { T3.camera.position.lerp(camPos, lerpK(0.075, dt)); T3.camTarget.lerp(new THREE.Vector3(yx, 1.6, yz), lerpK(0.12, dt)); }
   } else {
-    T3.camera.position.lerp(new THREE.Vector3(0, 108, 42), 0.05);
-    T3.camTarget.lerp(new THREE.Vector3(0, 0, 0), 0.07);
+    T3.camera.position.lerp(new THREE.Vector3(0, 108, 42), lerpK(0.05, dt));
+    T3.camTarget.lerp(new THREE.Vector3(0, 0, 0), lerpK(0.07, dt));
   }
   T3.camera.lookAt(T3.camTarget);
   if (T3.composer) T3.composer.render(); else T3.renderer.render(T3.scene, T3.camera);
