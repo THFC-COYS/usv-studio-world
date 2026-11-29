@@ -2039,8 +2039,9 @@ function renderClassroom() {
     else showToast("That post did not save. Try again.");
     renderClassroom();
   });
-  view.querySelectorAll("[data-classfile]").forEach((b) => b.addEventListener("click", () => {
+  view.querySelectorAll("[data-classfile]").forEach((b) => b.addEventListener("click", async () => {
     const name = b.dataset.classfile;
+    try { await ensureMaterials(); } catch (e) { console.error("[SW] materials lazy load", e); }
     const b64 = window.CLASS_FILES && window.CLASS_FILES[name];
     if (!b64) { showToast("That file is not on the shelf yet."); return; }
     const bin = atob(b64); const buf = new Uint8Array(bin.length);
@@ -2402,7 +2403,13 @@ function syncImmToggles() { const m = $("immMicBtn"), c = $("immCamBtn"); if (m)
 document.querySelectorAll(".pad-btn").forEach((b) => { const dir = b.dataset.pad; const on = (e) => { e.preventDefault(); PAD[dir] = true; const st = { up: [0, -34], down: [0, 34], left: [-34, 0], right: [34, 0] }[dir]; if (st && IMM.open) { IMM.tx = Math.max(50, Math.min(WORLD_W - 50, IMM.x + st[0])); IMM.ty = Math.max(50, Math.min(WORLD_H - 50, IMM.y + st[1])); } }; const off = () => { PAD[dir] = false; }; b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off); b.addEventListener("lostpointercapture", off); b.addEventListener("contextmenu", (e) => e.preventDefault()); });
 if ($("immHelpBtn")) $("immHelpBtn").addEventListener("click", () => { if ($("coachCard")) $("coachCard").hidden = false; });
 
-function loadK(name) { return new Promise((res, rej) => { const emb = window.GLB_MODELS && window.GLB_MODELS[name]; if (!emb) { rej(new Error("missing " + name)); return; } try { const bin = atob(emb); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); new THREE.GLTFLoader().parse(buf.buffer, "", (g) => res(g.scene), rej); } catch (e) { rej(e); } }); }
+/* Night wave B4 (perf plan P1): the three big embedded-asset files load lazily, each gated on one shared injection promise, instead of riding in as eager script tags */
+const __lazyAssets = {};
+function lazyAsset(src) { if (!__lazyAssets[src]) __lazyAssets[src] = new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = () => res(); s.onerror = () => rej(new Error("lazy asset failed: " + src)); document.head.appendChild(s); }); return __lazyAssets[src]; }
+function ensureModels() { return lazyAsset("assets-models.js"); }
+function ensurePilot() { return lazyAsset("assets-pilot.js"); }
+function ensureMaterials() { return lazyAsset("assets-materials.js"); }
+function loadK(name) { return ensureModels().then(() => new Promise((res, rej) => { const emb = window.GLB_MODELS && window.GLB_MODELS[name]; if (!emb) { rej(new Error("missing " + name)); return; } try { const bin = atob(emb); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); new THREE.GLTFLoader().parse(buf.buffer, "", (g) => res(g.scene), rej); } catch (e) { rej(e); } })); }
 function putK(name, x, y, z, ry, s) { loadK(name).then((sc) => { const c = sc.clone(); c.position.set(x, y, z); c.rotation.y = ry || 0; c.scale.setScalar(s || 2); c.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); T3.scene.add(c); }).catch((e) => { console.error("[SW] putK " + name, e); }); }
 function dressClassroom(z, floorY) {
   const cxU = ((z.x + z.w / 2) - 1100) / 20, czU = ((z.y + z.h / 2) - 700) / 20;
@@ -3378,7 +3385,7 @@ function initThree() {
       const loader = new THREE.GLTFLoader();
       const cache = {};
       const decodeGLB = (b64) => { const bin = atob(b64); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return buf.buffer; };
-    const loadG = (name) => { if (!cache[name]) cache[name] = new Promise((res, rej) => { const emb = (window.GLB_MODELS && window.GLB_MODELS[name]) || (name === "avatar-pilot.glb" ? window.GLB_PILOT : null); if (emb) { try { loader.parse(decodeGLB(emb), "", res, rej); } catch (e) { rej(e); } } else loader.load("assets/" + name, res, undefined, rej); }); return cache[name]; };
+    const loadG = (name) => { if (!cache[name]) cache[name] = Promise.all([ensureModels(), ensurePilot()]).then(() => new Promise((res, rej) => { const emb = (window.GLB_MODELS && window.GLB_MODELS[name]) || (name === "avatar-pilot.glb" ? window.GLB_PILOT : null); if (emb) { try { loader.parse(decodeGLB(emb), "", res, rej); } catch (e) { rej(e); } } else loader.load("assets/" + name, res, undefined, rej); })); return cache[name]; };
       const dress = (m) => { m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return m; };
       const place = (name, x, y, z, ry, s) => loadG(name).then((gltf) => { const m = dress(gltf.scene.clone(true)); m.position.set(x, y, z); m.rotation.y = ry || 0; m.scale.setScalar(s || 2); T3.scene.add(m); return m; }).catch(() => {});
       const Z = {}; ["commons", "studioA", "studioB", "library", "gallery"].forEach((id) => Z[id] = zcG(id));
@@ -3418,7 +3425,7 @@ function initThree() {
       const loader2 = new THREE.GLTFLoader();
       const dec2 = (b64) => { const bin = atob(b64); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return buf.buffer; };
       const cache2 = {};
-      const load2 = (name) => { if (!cache2[name]) cache2[name] = new Promise((res, rej) => { const emb = window.GLB_MODELS && window.GLB_MODELS[name]; if (emb) { try { loader2.parse(dec2(emb), "", res, rej); } catch (e) { rej(e); } } else rej(new Error("not embedded")); }); return cache2[name]; };
+      const load2 = (name) => { if (!cache2[name]) cache2[name] = ensureModels().then(() => new Promise((res, rej) => { const emb = window.GLB_MODELS && window.GLB_MODELS[name]; if (emb) { try { loader2.parse(dec2(emb), "", res, rej); } catch (e) { rej(e); } } else rej(new Error("not embedded")); })); return cache2[name]; };
       const place2 = (name, x, y, z, ry, s) => load2(name).then((gltf) => { const m = gltf.scene.clone(true); m.position.set(x, y, z); m.rotation.y = ry || 0; m.scale.setScalar(s || 2); m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); T3.scene.add(m); return m; }).catch(() => {});
       place2("k2-kitchenFridge.glb", C.cx + 0.4, 0.5, C.n + 0.85, 0, 2);
       place2("k2-kitchenCabinet.glb", C.cx + 2.1, 0.5, C.n + 0.8, 0, 2); place2("k2-kitchenCabinet.glb", C.cx + 3.8, 0.5, C.n + 0.8, 0, 2);
