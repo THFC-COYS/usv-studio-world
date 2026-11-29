@@ -55,6 +55,7 @@ const ROOMS = {
   library: { sub: "The personal shelf", body: "USV's Learning Resource Center, rebuilt as a place: not a database login, but a reading room where each student's shelf is curated by their tutor and their faculty, one click from the studio floor.", pinned: ["Market data terminals", "Exemplar defenses from prior cohorts", "Citation and evidence help desk"], next: "Research clinic, Tuesday 2:00 PM PT", agent: "Shelf Curator (builds each student's reading shelf)" },
   gallery: { sub: "The audience is in the room", body: "Finished and in-progress work, public by default. Employers, alumni, and other cohorts walk this floor. Quality stops needing to be policed when the audience is real.", pinned: ["This term's public outcome record", "Employer walk-throughs every Friday", "Alumni picks of the week"], next: "Employer gallery walk, Friday 11:00 AM PT", agent: "Gallery Guide (routes employer interest to crews)" },
   classroom: { sub: "Mission Control · ENT 595", body: "The Founder Residency meets here: rows facing the board, a teacher desk, and the week's rhythm on the wall. Content lives with the tutor all week; this room is where humans gather to be mentored and witnessed. The class board, with the syllabus, the lecture, and the hints, opens from the button on this card.", pinned: ["Topic 4: The Operating Report", "Tue Board Meeting · Thu Build Lab", "Operating Report due Sunday, 11:59 PM PT"], next: "Board Meeting, Tuesday 6:30 PM PT", agent: "Class Steward (keeps the board, the seats, and the rhythm)" },
+  faculty: { sub: "Offices, office hours, digital twins", body: "A real hallway: doors on both sides, a name plate on every door, and an office behind each one. Walk up to a door and open it for that office's board, shelf, and chartered digital twin. Greg's office at the north end is a real room: step in and meet the twin demo standing by the desk.", pinned: ["Doors open the office panels", "Greg's office: the twin demo, in the room", "Office hours on every plate"], next: "Office hours: Mondays and Fridays, 11 AM to 12 PM PT", agent: "Receptionist (routes you to the right door, books the human)" },
 };
 
 /* ---------- People ---------- */
@@ -660,6 +661,7 @@ function officeEl(o, idx) {
   return b;
 }
 function renderHallway() {
+  if (window.__swHallRefresh) { try { window.__swHallRefresh(); } catch (e) {} }
   const hw = $("hallway"); hw.innerHTML = "";
   OFFICES.forEach((o, i) => hw.appendChild(officeEl(o, i)));
   if (myOffice) hw.appendChild(officeEl(myOffice, OFFICES.length));
@@ -2286,6 +2288,7 @@ const IMM_ZONES = [
   { id: "library", name: "Learning Resource Center", sub: "Sources, tutors, quiet", x: 760, y: 980, w: 320, h: 360, tint: "rgba(146,104,20,.34)" },
   { id: "gallery", name: "The Gallery", sub: "The audience is in the room", x: 1120, y: 980, w: 320, h: 360, tint: "rgba(180,120,10,.34)", sheet: "galleryPanel", sheetTitle: "The Gallery" },
   { id: "classroom", name: "The Classroom", sub: "Mission Control in 3D · ENT 595", x: 90, y: 1010, w: 620, h: 320, tint: "rgba(37,99,235,.30)", spawn: { x: 400, y: 1245 }, face: { x: 0, y: -1 }, sheet: "classroomsPanel", sheetTitle: "Classroom Seats & Board" },
+  { id: "faculty", name: "Faculty Row", sub: "Offices, office hours, digital twins", x: 1620, y: 1000, w: 440, h: 390, tint: "rgba(31,58,95,.34)", spawn: { x: 1682, y: 1352 }, face: { x: 0, y: -1 }, sheet: "facultyRowPanel", sheetTitle: "Faculty Row" },
 ];
 const IMM_PORTALS = [
   { id: "faculty", name: "Faculty Row", x: 1020, y: 8, w: 180, h: 54, sheet: "facultyRowPanel", title: "Faculty Row" },
@@ -2337,7 +2340,7 @@ function updateImmCard(z) {
   $("immCardTitle").textContent = z.name;
   $("immCardBody").textContent = ROOMS[z.id].body;
   const enter = $("immCardEnter");
-  if (z.sheet) { enter.style.display = ""; enter.textContent = z.id === "classroom" ? "Class board" : "Step inside"; enter.onclick = () => openSheet(z.sheet, z.sheetTitle); }
+  if (z.sheet) { enter.style.display = ""; enter.textContent = z.id === "classroom" ? "Class board" : z.id === "faculty" ? "Office directory" : "Step inside"; enter.onclick = () => openSheet(z.sheet, z.sheetTitle); }
   else enter.style.display = "none";
   $("immCard").hidden = false;
 }
@@ -2610,6 +2613,14 @@ function wallHit(x, y) {
     if (x > z.x - 6 && x < z.x + z.w + 6 && Math.abs(y - z.y) < 12) return true;
     if (y > z.y - 6 && y < z.y + z.h * 0.55 + 12 && (Math.abs(x - z.x) < 12 || Math.abs(x - (z.x + z.w)) < 12)) return true;
   }
+  /* Faculty Row wave: extra wall segments (corridor sides, Greg's office box) in IMM px, registered by buildHallway */
+  const hw = window.__swHallWalls || [];
+  for (const s of hw) {
+    const dx = s.x2 - s.x1, dy = s.y2 - s.y1, L2 = dx * dx + dy * dy || 1;
+    let t = ((x - s.x1) * dx + (y - s.y1) * dy) / L2; t = Math.max(0, Math.min(1, t));
+    const px = s.x1 + t * dx, py = s.y1 + t * dy;
+    if (Math.hypot(x - px, y - py) < 10) return true;
+  }
   return false;
 }
 let sitHintEl = null;
@@ -2620,8 +2631,25 @@ function syncSitHint() {
   else if (IMM.nearSeat) { sitHintEl.style.display = "block"; sitHintEl.textContent = "Sit here (E)"; }
   else sitHintEl.style.display = "none";
 }
+let doorHintEl = null;
+function syncDoorHint() {
+  if (!doorHintEl) { doorHintEl = document.createElement("button"); doorHintEl.id = "doorHint"; doorHintEl.style.cssText = "position:fixed;left:50%;bottom:152px;transform:translateX(-50%);z-index:999;background:rgba(15,25,45,.88);color:#fff;border:1px solid rgba(255,255,255,.25);padding:9px 18px;border-radius:999px;font:600 14px system-ui;cursor:pointer;backdrop-filter:blur(6px)"; doorHintEl.addEventListener("click", () => { if (IMM.nearDoor) openHallDoor(IMM.nearDoor); }); document.body.appendChild(doorHintEl); }
+  if (!IMM.open || !IMM.nearDoor) { doorHintEl.style.display = "none"; return; }
+  doorHintEl.style.display = "block";
+  doorHintEl.textContent = IMM.nearDoor.exit ? "Step back into the hall (E)" : IMM.nearDoor.twin ? "Meet the twin (E)" : IMM.nearDoor.greg ? "Step into the office (E)" : "Open " + IMM.nearDoor.name + "'s office (E)";
+}
+function openHallDoor(d) {
+  if (!d) return;
+  if (IMM.sitting) standUp();
+  if (d.exit) { IMM.x = IMM.tx = 1682; IMM.y = IMM.ty = 1032; IMM.dirX = -1; IMM.dirY = 0; try { T3.camSnap = true; } catch (err) {} showToast("Faculty Row. Every door on the hall is an office."); return; }
+  if (d.twin) { const g = hallOffices().find((o) => normName(o.name) === "greg lucas"); if (g) { openSheet("facultyRowPanel", "Faculty Row"); renderOffice(g, null); } return; }
+  if (d.greg && typeof T3 !== "undefined" && T3.officeReady) { IMM.x = IMM.tx = 1904; IMM.y = IMM.ty = 1203; IMM.dirX = 0; IMM.dirY = -1; try { T3.camSnap = true; } catch (err) {} showToast("Prof. Greg Lucas's office. The twin demo stands by the desk."); return; }
+  if (d.greg) showToast("The modeled office is still loading. The office panel has everything in the meantime.");
+  if (d.office) { openSheet("facultyRowPanel", "Faculty Row"); renderOffice(d.office, null); }
+}
 function standUp() { if (IMM.sitting) { IMM.sitting = null; if (typeof T3 !== "undefined" && T3.youAv) sitPose(T3.youAv, false); you.el.classList.remove("sitting"); syncSitHint(); } }
 function toggleSit() {
+  if (!IMM.sitting && IMM.nearDoor) { openHallDoor(IMM.nearDoor); return; }
   if (IMM.sitting) { standUp(); return; }
   const st = IMM.nearSeat; if (!st) return;
   IMM.x = IMM.tx = st.x * 20 + 1100; IMM.y = IMM.ty = st.z * 20 + 700;
@@ -2675,12 +2703,14 @@ function immLoop(now) {
     you.x = (IMM.x / WORLD_W) * 100; you.y = (IMM.y / WORLD_H) * 100;
     if (typeof T3 !== "undefined" && T3.seats) { let ns = null; for (const st of T3.seats) { if (Math.hypot(st.x * 20 + 1100 - IMM.x, st.z * 20 + 700 - IMM.y) < 60) { ns = st; break; } } IMM.nearSeat = ns; }
     syncSitHint();
+    if (typeof T3 !== "undefined" && T3.hallDoors) { let nd = null; for (const dr of T3.hallDoors) { if (Math.hypot(dr.immX - IMM.x, dr.immY - IMM.y) < 64) { nd = dr; break; } } IMM.nearDoor = nd; }
+    syncDoorHint();
     const z = immZoneAt(IMM.x, IMM.y + 40);
     if ((z ? z.id : null) !== IMM.zone) updateImmCard(z);
     const fx = IMM.x, fy = IMM.y + 40;
     const p = IMM_PORTALS.find((p) => fx >= p.x - 26 && fx <= p.x + p.w + 26 && fy >= p.y - 26 && fy <= p.y + p.h + 26);
     if (p && $("immSheet").hidden && IMM.dwellLatch !== p.id) {
-      if (IMM.dwellId === p.id) { IMM.dwellIdx = IMM_PORTALS.indexOf(p); IMM.dwellMs = (IMM.dwellMs || 0) + dtF * 16.667; IMM.dwellT = IMM.dwellMs / 16.667; if (IMM.dwellMs > 1700) { openSheet(p.sheet, p.title); IMM.dwellLatch = p.id; IMM.dwellId = null; IMM.dwellMs = 0; IMM.dwellT = 0; IMM.dwellIdx = -1; } }
+      if (IMM.dwellId === p.id) { IMM.dwellIdx = IMM_PORTALS.indexOf(p); IMM.dwellMs = (IMM.dwellMs || 0) + dtF * 16.667; IMM.dwellT = IMM.dwellMs / 16.667; if (IMM.dwellMs > 1700) { if (p.id === "faculty") goToPlace("faculty"); else openSheet(p.sheet, p.title); IMM.dwellLatch = p.id; IMM.dwellId = null; IMM.dwellMs = 0; IMM.dwellT = 0; IMM.dwellIdx = -1; } }
       else { IMM.dwellId = p.id; IMM.dwellMs = 0; IMM.dwellT = 0; }
       if (p.el) p.el.style.boxShadow = "0 0 " + Math.round(10 + ((IMM.dwellMs || 0) / 1700) * 40) + "px rgba(242,101,34,.9)";
     } else { IMM.dwellId = null; IMM.dwellMs = 0; IMM.dwellT = 0; IMM.dwellIdx = -1; if (!p) IMM.dwellLatch = null; IMM_PORTALS.forEach((q) => { if (q.el && q.el.style.boxShadow) q.el.style.boxShadow = ""; }); }
@@ -2704,10 +2734,10 @@ const PERF_MOBILE = (window.matchMedia && window.matchMedia("(pointer: coarse)")
 const PR_CAP = PERF_MOBILE ? 1.25 : 1.5;
 IMM.view = "walk";
 const T3 = { ready: false, remoteMeshes: new Map(), frame: 0 };
-const ZONE3_COLORS = { studioA: 0x2b4c8c, simlab: 0x12708c, studioB: 0x6d3fc4, commons: 0x9a5a24, critique: 0x1d8a68, defense: 0x93322e, library: 0x8a6a1c, gallery: 0xa8780f };
+const ZONE3_COLORS = { studioA: 0x2b4c8c, simlab: 0x12708c, studioB: 0x6d3fc4, commons: 0x9a5a24, critique: 0x1d8a68, defense: 0x93322e, library: 0x8a6a1c, gallery: 0xa8780f, classroom: 0x2563eb, faculty: 0x1f3a5f };
 /* Wave C2 (look spec Section 1): the value ladder. Floors step down from white, the trim ring is slate, text colors live in the navy family or orangeText only */
 const SW3 = { wall: 0xF4F2ED, wallFeature: 0xE9E2D2, wallTrim: 0xE3DED2, plinth: 0xB9B2A4, ground: 0x9AA78F, led: 0x2E7CF6, wood: 0xA9805A, woodDark: 0x6E5136, fabric: 0xD8D3C8, slate: 0x46536B, navy: 0x0F2040, navyText: 0x16294F, bodyText: 0x33475E, orange: 0xF26522, orangeText: 0x9A3F0E, gold: 0xE3A008, metal: 0x9AA7B4, metalDark: 0x5B6672, glass: 0xBFD9EA, plant: 0x4E7A45 };
-const ZONE3_FLOORS = { studioA: 0xDCE0E5, studioB: 0xD9D5E2, simlab: 0x2E3440, commons: 0xE4DCCB, critique: 0xE7DFCE, defense: 0xDEDBD4, library: 0xE1D9C6, gallery: 0xEBE8E1, classroom: 0xE3DED2 };
+const ZONE3_FLOORS = { studioA: 0xDCE0E5, studioB: 0xD9D5E2, simlab: 0x2E3440, commons: 0xE4DCCB, critique: 0xE7DFCE, defense: 0xDEDBD4, library: 0xE1D9C6, gallery: 0xEBE8E1, classroom: 0xE3DED2, faculty: 0xD9CFBB };
 function w2uX(px) { return (px - 1100) / 20; }
 function w2uZ(py) { return (py - 700) / 20; }
 function applyImmMode() {
@@ -3601,6 +3631,8 @@ function initThree() {
     const r = cvs.getBoundingClientRect();
     const nx = ((e.clientX - r.left) / r.width) * 2 - 1, ny = -((e.clientY - r.top) / r.height) * 2 + 1;
     T3.ray.setFromCamera({ x: nx, y: ny }, T3.camera);
+    const hitList = (T3.hallDoorHit || []).concat(T3.hallFixedHit || []);
+    if (hitList.length) { const hits = T3.ray.intersectObjects(hitList, false); if (hits.length && hits[0].object.userData.hallDoor) { openHallDoor(hits[0].object.userData.hallDoor); return; } }
     const pt = new THREE.Vector3();
     if (T3.ray.ray.intersectPlane(T3.floorPlane, pt)) {
       IMM.tx = Math.max(50, Math.min(WORLD_W - 50, pt.x * 20 + 1100));
@@ -3610,8 +3642,151 @@ function initThree() {
   cvs.addEventListener("wheel", (e) => { e.preventDefault(); T3.dist = Math.max(11, Math.min(46, T3.dist + e.deltaY * 0.03)); T3.lastOrbit = performance.now(); }, { passive: false });
   window.addEventListener("resize", resizeThree);
   try { scaleSceneEnv(T3.scene); } catch (e) {}
+  try { buildHallway(); } catch (e) { swFail("build:hallway", e); }
   T3.ready = true;
   requestAnimationFrame(threeLoop);
+}
+/* ===== Faculty Row wave: the enterable hallway + Greg's office interior =====
+   Greg's request (Nov 29, live use): clicking Faculty Row in 3D puts him in an actual hallway with doors on both sides, faculty names on the doors, and that hallway is the space he enters to reach the information.
+   Corridor: the CC0 university kit (3dassets.dev). Greg's office: the Martel vintage office GLB (CC-BY), the one hero office, not cloned. The Rooze hallway GLB was censused and rejected for this role: it is a whole office floorplate merged by material, with no separable corridor (see the night log). Doors come from the same OFFICES data as the 2D row, deduped by normalized name; door interaction reuses the existing office panel, and Greg's door steps into the modeled office. */
+const HALL = { cx: 29.1, wallW: 27.3, wallE: 30.9, bays: 15, bay0: 16.6, officePos: { x: 40, z: 23.7 }, officeScale: 1.6 };
+const normName = (n) => String(n || "").replace(/^(Prof\.|Dr\.)\s+/i, "").trim().toLowerCase();
+function hallOffices() {
+  const seen = new Set(); const out = [];
+  OFFICES.concat(myOffice ? [myOffice] : []).forEach((o) => { const k = normName(o.name); if (!seen.has(k)) { seen.add(k); out.push(o); } });
+  return out;
+}
+function hallPlate(name, sub, wide) {
+  const cv = document.createElement("canvas"); cv.width = 512; cv.height = 144;
+  const g = cv.getContext("2d");
+  g.fillStyle = "#0F2040"; g.beginPath(); g.roundRect(0, 0, 512, 144, 18); g.fill();
+  g.fillStyle = "#F26522"; g.fillRect(28, 28, 10, 88);
+  const fit = (txt, px, weight) => { let s = px; g.font = weight + " " + s + "px system-ui, sans-serif"; while (g.measureText(txt).width > 424 && s > 20) { s -= 4; g.font = weight + " " + s + "px system-ui, sans-serif"; } };
+  g.textAlign = "left";
+  g.fillStyle = "#FFFFFF"; fit(name, 54, "800"); g.fillText(name, 58, sub ? 66 : 90);
+  if (sub) { g.fillStyle = "#BFD0E4"; fit(sub, 38, "600"); g.fillText(sub, 58, 120); }
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
+  const w = wide || 1.14;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.28125), new THREE.MeshStandardMaterial({ map: t, roughness: 0.55 }));
+}
+const kitCache = {};
+function loadKit(key) {
+  return new Promise((res, rej) => {
+    if (kitCache[key]) { res(kitCache[key]); return; }
+    if (!window.HALL_KIT || !window.HALL_KIT[key]) { rej(new Error("kit missing " + key)); return; }
+    const bin = Uint8Array.from(atob(window.HALL_KIT[key]), (c) => c.charCodeAt(0));
+    new THREE.GLTFLoader().parse(bin.buffer, "", (g) => { kitCache[key] = g.scene; res(g.scene); }, (e) => rej(e));
+  });
+}
+async function putKit(key, x, y, z, ry, parent) {
+  const s = await loadKit(key);
+  const m = s.clone(true);
+  m.position.set(x, y, z); m.rotation.y = ry || 0;
+  m.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
+  (parent || T3.scene).add(m);
+  return m;
+}
+function buildHallDoors() {
+  if (!T3.hallBuilt) return;
+  const token = (T3.hallToken = (T3.hallToken || 0) + 1);
+  const preserved = (T3.hallDoors || []).filter((d) => d.exit || d.twin);
+  if (T3.hallDoorGroup) T3.scene.remove(T3.hallDoorGroup);
+  const grp = new THREE.Group(); T3.hallDoorGroup = grp; T3.scene.add(grp);
+  T3.hallDoors = preserved.slice(); T3.hallDoorHit = [];
+  const offs = hallOffices();
+  const greg = offs.find((o) => normName(o.name) === "greg lucas");
+  const others = offs.filter((o) => o !== greg);
+  const assign = new Map();
+  if (greg) assign.set("E0", greg);
+  const seq = [];
+  for (let b = 0; b < 8; b++) { seq.push("W" + b); seq.push("E" + (b + 1)); }
+  if (!greg) seq.unshift("E0");
+  others.forEach((o, i) => { if (seq[i]) assign.set(seq[i], o); });
+  const y0 = 0.5;
+  const sides = [
+    { s: "W", x: HALL.wallW, ry: Math.PI / 2, plateX: HALL.wallW + 0.13, proxX: 1664 },
+    { s: "E", x: HALL.wallE, ry: -Math.PI / 2, plateX: HALL.wallE - 0.13, proxX: 1700 },
+  ];
+  sides.forEach((sd) => {
+    for (let b = 0; b < HALL.bays; b++) {
+      const z = HALL.bay0 + b * 1.2;
+      const o = assign.get(sd.s + b);
+      if (o) {
+        putKit("door", sd.x, y0 + 1.4, z, sd.ry, grp).then((m) => {
+          if (token !== T3.hallToken) return;
+          const rec = { office: o, name: o.name, greg: normName(o.name) === "greg lucas", immX: sd.proxX, immY: z * 20 + 700 };
+          m.traverse((oo) => { if (oo.isMesh) { oo.userData.hallDoor = rec; T3.hallDoorHit.push(oo); } });
+          T3.hallDoors.push(rec);
+          const plate = hallPlate(o.name, o.title || "Faculty office");
+          plate.position.set(sd.plateX, y0 + 2.32, z); plate.rotation.y = sd.ry; grp.add(plate);
+        }).catch((e) => swFail("hall:door", e));
+      } else {
+        putKit((b + (sd.s === "E" ? 1 : 0)) % 2 ? "glazed" : "acoustic", sd.x, y0 + 1.4, z, sd.ry, grp).catch((e) => swFail("hall:wall", e));
+      }
+    }
+  });
+}
+function buildHallStructure() {
+  if (T3.hallBuilt) return; T3.hallBuilt = true;
+  const y0 = 0.5;
+  window.__swHallWalls = [
+    { x1: 1646, y1: 1010, x2: 1646, y2: 1380 }, { x1: 1718, y1: 1010, x2: 1718, y2: 1380 },
+    { x1: 1864, y1: 1130, x2: 1936, y2: 1130 }, { x1: 1864, y1: 1224, x2: 1936, y2: 1224 },
+    { x1: 1864, y1: 1130, x2: 1864, y2: 1224 }, { x1: 1936, y1: 1130, x2: 1936, y2: 1224 },
+  ];
+  for (let i = 0; i < 8; i++) putKit("floor", HALL.cx, y0 + 0.03, 17.2 + i * 2.4, 0).catch((e) => swFail("hall:floor", e));
+  const runner = box3(1.7, 0.04, 16.4, SW3.navy, HALL.cx, y0 + 0.055, 25.0); runner.receiveShadow = true;
+  [27.9, 29.1, 30.3].forEach((x) => putKit("acoustic", x, y0 + 1.4, 15.9, 0).catch((e) => swFail("hall:cap", e)));
+  const sign = hallPlate("Faculty Row", "Offices · office hours · digital twins", 1.9);
+  sign.position.set(HALL.cx, y0 + 2.3, 16.06); T3.scene.add(sign);
+  putKit("bench", 27.59, y0 + 0.22, 26.0, Math.PI / 2).catch((e) => swFail("hall:bench", e));
+  putKit("board", 30.8, y0 + 1.7, 27.4, -Math.PI / 2).catch((e) => swFail("hall:board", e));
+  putKit("locker", 30.59, y0 + 0.85, 32.6, -Math.PI / 2).catch((e) => swFail("hall:locker", e));
+  [2, 5, 8, 11, 14].forEach((b) => putKit("light", HALL.cx, y0 + 2.52, HALL.bay0 + b * 1.2, 0).catch((e) => swFail("hall:light", e)));
+  buildHallDoors();
+  window.__swHallRefresh = () => buildHallDoors();
+  if (window.__swHealth) window.__swHealth.hallway = "built";
+}
+function buildGregOffice() {
+  if (T3.officeBuilt) return; T3.officeBuilt = true;
+  const bin = Uint8Array.from(atob(window.GLB_OFFICE), (c) => c.charCodeAt(0));
+  if (!(bin[0] === 0x67 && bin[1] === 0x6c && bin[2] === 0x54 && bin[3] === 0x46)) { swFail("build:office", new Error("office asset is not a GLB")); return; }
+  new THREE.GLTFLoader().parse(bin.buffer, "", (gltf) => {
+    const m = gltf.scene;
+    m.scale.setScalar(HALL.officeScale);
+    m.position.set(HALL.officePos.x, 0.5, HALL.officePos.z);
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    T3.scene.add(m);
+    T3.officeReady = true;
+    const exitRec = { exit: true, name: "Hallway", immX: 1904, immY: 1210 };
+    (T3.hallDoors = T3.hallDoors || []).push(exitRec);
+    m.traverse((o) => { if (o.isMesh && /^(Door|DoorFrame)_/.test(o.name || "")) { o.userData.hallDoor = exitRec; (T3.hallFixedHit = T3.hallFixedHit || []).push(o); } });
+    /* The twin demo slot: plinth + plate by the desk. The figure itself arrives as its own handoff (MetaPerson GLB; fallback per Greg's ruling: the campus-style figure with his photo face). It is NOT a presence avatar: never registered in T3.avatars or the room tally */
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.07, 24), new THREE.MeshStandardMaterial({ color: SW3.slate, roughness: 0.6 }));
+    plinth.position.set(40.88, 0.54, 22.26); T3.scene.add(plinth);
+    const plate = hallPlate("Prof. Greg Lucas", "Digital Twin · demo");
+    plate.position.set(40.88, 2.02, 21.52); T3.scene.add(plate);
+    const twinRec = { twin: true, name: "Prof. Greg Lucas", immX: 1918, immY: 1145 };
+    plinth.userData.hallDoor = twinRec; plate.userData.hallDoor = twinRec;
+    (T3.hallFixedHit = T3.hallFixedHit || []).push(plinth, plate);
+    T3.hallDoors.push(twinRec);
+    T3.twinSpot = { x: 40.88, z: 22.26 };
+    /* Greg's portrait on the east wall, part of the twin demo dressing */
+    if (window.OFFICE_PORTRAIT) {
+      new THREE.TextureLoader().load("data:image/jpeg;base64," + window.OFFICE_PORTRAIT, (tex) => {
+        const fr = box3(0.06, 1.39, 0.97, SW3.woodDark, 41.6, 2.82, 23.22);
+        const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.27), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }));
+        pic.position.set(41.56, 2.82, 23.22); pic.rotation.y = -Math.PI / 2; T3.scene.add(pic);
+      }, undefined, (e) => swFail("build:portrait", e));
+    }
+    if (window.__swHealth) window.__swHealth.office = "built";
+  }, (e) => swFail("build:office", e));
+}
+function buildHallway() {
+  if (window.HALL_KIT) { try { buildHallStructure(); } catch (e) { swFail("build:hallway", e); } }
+  else { const s = document.createElement("script"); s.src = "assets-hallway.js"; s.onload = () => { try { buildHallStructure(); } catch (e) { swFail("build:hallway", e); } }; s.onerror = () => swFail("build:hallway-asset", new Error("assets-hallway.js")); document.head.appendChild(s); }
+  if (window.GLB_OFFICE) { try { buildGregOffice(); } catch (e) { swFail("build:office", e); } }
+  else { const s2 = document.createElement("script"); s2.src = "assets-office.js"; s2.onload = () => { try { buildGregOffice(); } catch (e) { swFail("build:office", e); } }; s2.onerror = () => swFail("build:office-asset", new Error("assets-office.js")); document.head.appendChild(s2); }
 }
 function resizeThree() {
   if (!T3.ready) return;

@@ -90,3 +90,9 @@ The overview page is the map; the campus itself is a place. **Enter the Campus**
 
 - The Classroom 3D set: "classroom" by Jonathan Granskog, via Poly Pizza, licensed CC-BY 4.0 (attribution here and in the Classrooms panel).
 - Furniture and props: Kenney (CC0) and the k2 kit (CC0).
+- Faculty Row hallway kit: "University Lecture Hall and Campus" by 3D Assets (3dassets.dev), CC0 1.0.
+- Greg's office in Faculty Row: This work is based on "Vintage Office - Interior Scene" (https://sketchfab.com/3d-models/vintage-office-interior-scene-bfc0db441e454c4e89ae7b90b21737c1) by Aurélien Martel (https://sketchfab.com/aurelien_martel) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- Model on file, not currently placed: This work is based on "Office Hallway" (https://sketchfab.com/3d-models/office-hallway-1caff84f3315447088973bcf187234ee) by Kyle Rooze (https://sketchfab.com/KyleRooze) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- Staged for the Defense Room: This work is based on "Conference room - 3D" (https://sketchfab.com/3d-models/conference-room-3d-bdaa8e9990884bba9a0b0a9479e83612) by astroboy73 (https://sketchfab.com/vijibalaji2003) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- Staged for the round Convening hall: "Super Minimal Round Auditorium" by BIUM (studiobium), licensed under CC-BY-4.0, https://sketchfab.com/3d-models/super-minimal-round-auditorium-6b1607490dfc486a95e58d5c84191099 (the download itself carried no license file; credit and URL recorded from the download handoff).
+- Staged as a candidate seminar room: This work is based on "MEETING ROOM" (https://sketchfab.com/3d-models/meeting-room-f0c870c6c73e43c48a139c93a780b363) by indu.archi25 (https://sketchfab.com/indu.archi25) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
