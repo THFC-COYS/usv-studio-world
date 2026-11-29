@@ -118,8 +118,8 @@ if (!sb) window.__swHealth.sb = "unavailable";
 
 /* ---------- Shared state ---------- */
 const AV_COLORS = [0x2E5E4E, 0x274690, 0x93322E, 0x7C3AED, 0x1D8A68, 0xB45F06, 0x31597F, 0x6D3FC4];
-const you = { name: "Future Dragon", color: AV_COLORS[1], build: 0, el: null, av: null };
-let currentSession = null, myProfile = null, guestMode = false;
+const you = { name: "Student", color: AV_COLORS[1], build: 0, el: null, av: null };
+let currentSession = null, myProfile = null;
 const IMM = { open: false, mode: "3d", view: "walk", x: 1100, y: 716, tx: 1100, ty: 716, dirX: 0, dirY: -1, moving: false, sitting: null, nearSeat: null, nearDoor: null, zone: null, lastT: 0, yaw: Math.PI };
 function colorFor(name) { let h = 0; for (let i = 0; i < String(name).length; i++) h = (h * 31 + String(name).charCodeAt(i)) >>> 0; return AV_COLORS[h % AV_COLORS.length]; }
 function logEvent(who, what) { /* activity feed is cut in this build; kept as a no-op so ported panel code runs unchanged */ }
@@ -253,7 +253,7 @@ $("authForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const email = $("authEmail").value.trim(), password = $("authPassword").value;
   const msg = $("authMsg"); msg.textContent = "";
-  if (!sb) { msg.textContent = "Accounts are unreachable right now. You can still enter as a guest."; return; }
+  if (!sb) { msg.textContent = "Accounts are unreachable right now. Please try again in a moment."; return; }
   try {
     if (authMode === "signup") {
       const name = $("authName").value.trim() || "Student", role = $("authRole").value;
@@ -271,7 +271,7 @@ $("authForm").addEventListener("submit", async (e) => {
       await applySession(data.session);
     }
     enterCampus();
-  } catch (err) { msg.textContent = "Sign-in failed. Try again, or enter as a guest."; }
+  } catch (err) { msg.textContent = "Sign-in failed. Please try again."; }
 });
 $("forgotBtn").addEventListener("click", async () => {
   const email = $("authEmail").value.trim();
@@ -296,14 +296,14 @@ async function applySession(session) {
     } catch (e) {}
   }
   you.color = colorFor(you.name);
-  $("whoami").textContent = session ? you.name + (myProfile && myProfile.role ? " · " + myProfile.role : "") : (guestMode ? "Visiting as a guest" : "");
+  $("whoami").textContent = session ? you.name + (myProfile && myProfile.role ? " · " + myProfile.role : "") : "";
   if (typeof renderHallway3D === "function") guard("hall:refresh", renderHallway3D);
 }
 if (sb) {
   sb.auth.getSession().then(({ data }) => applySession(data.session)).catch(() => {});
   sb.auth.onAuthStateChange((event, session) => { applySession(session); });
 }
-$("signOutBtn").addEventListener("click", async () => { if (sb) await sb.auth.signOut(); guestMode = false; await applySession(null); exitCampus(); });
+$("signOutBtn").addEventListener("click", async () => { if (sb) await sb.auth.signOut(); await applySession(null); exitCampus(); });
 
 /* Systems status: never leave the footer on "connecting..." */
 (function sysStatus() {
@@ -316,7 +316,6 @@ $("signOutBtn").addEventListener("click", async () => { if (sb) await sb.auth.si
 function setSysLive() { const dot = $("sysDot"), txt = $("sysStatus"); if (dot) dot.classList.add("live"); if (txt) txt.textContent = "Campus systems: live (accounts, presence, database connected)"; }
 
 /* ---------- Entry / exit ---------- */
-$("enterBtn1").addEventListener("click", () => { if (!currentSession) guestMode = true; enterCampus(); });
 $("exitBtn").addEventListener("click", exitCampus);
 function enterCampus() {
   if (IMM.open) return;
@@ -325,7 +324,7 @@ function enterCampus() {
   const z = ZONES[0];
   IMM.x = IMM.tx = z.spawn.x; IMM.y = IMM.ty = z.spawn.y; IMM.dirX = z.face.x; IMM.dirY = z.face.y; IMM.yaw = Math.atan2(z.face.x, z.face.y); T3.camYaw = IMM.yaw; T3.camSnap = true;
   IMM.zone = null;
-  $("whoami").textContent = currentSession ? you.name + (myProfile && myProfile.role ? " · " + myProfile.role : "") : "Visiting as a guest";
+  $("whoami").textContent = you.name + (myProfile && myProfile.role ? " · " + myProfile.role : "");
   guard("mode", () => setMode(IMM.mode));
   guard("presence", startPresence);
   guard("classrooms", () => { if (typeof initClassrooms === "function") initClassrooms(); });
@@ -341,12 +340,11 @@ function exitCampus() {
 
 /* ---------- Presence (campus-floor-v1, as proven) ---------- */
 let presenceChannel = null, presenceTimer = null;
-const guestId = Math.random().toString(36).slice(2, 10);
 const remotes = {}; // key -> { data, av3, dot, x, y }
-function myPresenceKey() { return currentSession ? currentSession.user.id : "guest-" + guestId; }
+function myPresenceKey() { return currentSession.user.id; }
 function myPresenceState() { return { name: you.name, x: Math.round(IMM.x), y: Math.round(IMM.y), dirX: IMM.dirX, dirY: IMM.dirY, color: you.color, sitting: IMM.sitting ? 1 : 0 }; }
 function startPresence() {
-  if (!sb || presenceChannel || (!currentSession && !guestMode)) return;
+  if (!sb || presenceChannel || !currentSession) return;
   presenceChannel = sb.channel("campus-floor-v1", { config: { presence: { key: myPresenceKey() } } });
   presenceChannel.on("presence", { event: "sync" }, renderRemotePresence);
   presenceChannel.subscribe(async (status) => { if (status === "SUBSCRIBED") { try { await presenceChannel.track(myPresenceState()); } catch (e) {} setSysLive(); } });
@@ -1247,7 +1245,7 @@ function wireMeet(o, mine) {
   if (form) form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const topic = $("meetTopic").value.trim(); if (!topic) return;
-    if (!sb || !currentSession) { showToast("Sign in to request a meeting. Guests can browse every office."); return; }
+    if (!sb || !currentSession) { showToast("Sign in to request a meeting."); return; }
     const ins = await sb.from("meeting_requests").insert({ office_owner: o.ownerId || null, office_name: o.name, requester: currentSession.user.id, requester_name: you.name, topic, slot: $("meetSlot").value });
     if (ins.error) { showToast("That request did not save. Try again."); return; }
     meetState[o.name] = true;
@@ -1299,7 +1297,7 @@ async function initClassrooms() {
 }
 function joinClassChannel(id) {
   if (!sb || classChannels[id]) return;
-  const key = (currentSession && currentSession.user.id) || ("guest-" + guestId);
+  const key = currentSession.user.id;
   const ch = sb.channel("classroom-" + id, { config: { presence: { key } } });
   ch.on("presence", { event: "sync" }, () => { if (sheetKind === "classrooms" && currentClass === id) renderClassroom(); });
   ch.subscribe(async (st) => { if (st === "SUBSCRIBED") await trackClass(CLASSROOMS.find((c) => c.id === id)); });
@@ -1339,7 +1337,7 @@ async function renderClassroom() {
     const id = r + n, o2 = occ[id], mineSeat = mySeats[c.id] === id;
     h += '<button class="seat' + (o2 ? " taken" : "") + (mineSeat ? " mine" : "") + '" data-seat="' + id + '" type="button"' + (!currentSession ? " disabled" : "") + ">" + id + (o2 ? "<span>" + esc(o2.name || "") + "</span>" : "") + "</button>";
   }
-  h += '</div><p class="o-blurb">' + (currentSession ? "Click a seat to take it. Everyone in this classroom sees your name on it." : "Sign in to take a seat. Guests can look in from the door.") + '</p>'
+  h += '</div><p class="o-blurb">Click a seat to take it. Everyone in this classroom sees your name on it.</p>'
     + '<button class="btn ghost" id="stageBtn" type="button">' + (stageState[c.id] ? "Leave the stage" : "Take the stage") + "</button>"
     + '<div class="rd-label">Class board</div><div class="board-list">'
     + (posts.length ? posts.map((p) => '<div class="post-card"><span class="si-type">' + esc(p.type || "Post") + "</span> <b>" + esc(p.title || "") + "</b>" + (p.note ? "<p>" + esc(p.note) + "</p>" : "") + (p.file_url ? (String(p.file_url).startsWith("file:") ? ' <button class="mini-btn" data-classfile="' + esc(String(p.file_url).slice(5)) + '" type="button">Download the file</button>' : ' <a href="' + esc(p.file_url) + '" target="_blank" rel="noopener">Open</a>') : "") + (isFac && p.id ? ' <button class="mini-btn" data-delpost="' + p.id + '" type="button">Remove</button>' : "") + "</div>").join("") : '<p class="o-blurb">Nothing posted yet.</p>')
