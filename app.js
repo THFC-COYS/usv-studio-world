@@ -2380,11 +2380,11 @@ function wallHit(x, y) {
 }
 let sitHintEl = null;
 function syncSitHint() {
-  if (!sitHintEl) { sitHintEl = document.createElement("button"); sitHintEl.id = "sitHint"; sitHintEl.style.cssText = "position:fixed;left:50%;bottom:108px;transform:translateX(-50%);z-index:60;background:rgba(15,25,45,.88);color:#fff;border:1px solid rgba(255,255,255,.25);padding:9px 18px;border-radius:999px;font:600 14px system-ui;cursor:pointer;backdrop-filter:blur(6px)"; sitHintEl.addEventListener("click", () => toggleSit()); document.body.appendChild(sitHintEl); }
-  if (!IMM.open) { sitHintEl.hidden = true; return; }
-  if (IMM.sitting) { sitHintEl.hidden = false; sitHintEl.textContent = "Stand up (E)"; }
-  else if (IMM.nearSeat) { sitHintEl.hidden = false; sitHintEl.textContent = "Sit here (E)"; }
-  else sitHintEl.hidden = true;
+  if (!sitHintEl) { sitHintEl = document.createElement("button"); sitHintEl.id = "sitHint"; sitHintEl.style.cssText = "position:fixed;left:50%;bottom:108px;transform:translateX(-50%);z-index:999;background:rgba(15,25,45,.88);color:#fff;border:1px solid rgba(255,255,255,.25);padding:9px 18px;border-radius:999px;font:600 14px system-ui;cursor:pointer;backdrop-filter:blur(6px)"; sitHintEl.addEventListener("click", () => toggleSit()); document.body.appendChild(sitHintEl); }
+  if (!IMM.open) { sitHintEl.style.display = "none"; return; }
+  if (IMM.sitting) { sitHintEl.style.display = "block"; sitHintEl.textContent = "Stand up (E)"; }
+  else if (IMM.nearSeat) { sitHintEl.style.display = "block"; sitHintEl.textContent = "Sit here (E)"; }
+  else sitHintEl.style.display = "none";
 }
 function standUp() { if (IMM.sitting) { IMM.sitting = null; if (typeof T3 !== "undefined" && T3.youAv) sitPose(T3.youAv, false); you.el.classList.remove("sitting"); syncSitHint(); } }
 function toggleSit() {
@@ -2439,7 +2439,7 @@ function immLoop(now) {
     const ck = 1 - Math.pow(1 - 0.09, dtF); IMM.camX += (dcx - IMM.camX) * ck; IMM.camY += (dcy - IMM.camY) * ck;
     if (IMM.mode !== "3d") immWorld.style.transform = "translate(" + (-IMM.camX) + "px," + (-IMM.camY) + "px)";
     you.x = (IMM.x / WORLD_W) * 100; you.y = (IMM.y / WORLD_H) * 100;
-    if (typeof T3 !== "undefined" && T3.seats) { let ns = null; for (const st of T3.seats) { if (Math.hypot(st.x * 20 + 1100 - IMM.x, st.z * 20 + 700 - IMM.y) < 34) { ns = st; break; } } IMM.nearSeat = ns; }
+    if (typeof T3 !== "undefined" && T3.seats) { let ns = null; for (const st of T3.seats) { if (Math.hypot(st.x * 20 + 1100 - IMM.x, st.z * 20 + 700 - IMM.y) < 60) { ns = st; break; } } IMM.nearSeat = ns; }
     syncSitHint();
     const z = immZoneAt(IMM.x, IMM.y + 40);
     if ((z ? z.id : null) !== IMM.zone) updateImmCard(z);
