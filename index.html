@@ -25,7 +25,6 @@
       <div class="guest-btns">
         <button class="btn primary" id="guestFuture" type="button">Enter as a Future Dragon</button>
         <button class="btn" id="guestVet" type="button">I am a veteran: human first</button>
-        <button class="btn ghost" id="gateLook" type="button">Just looking? Look around first</button>
       </div>
       <p class="guest-sub">Prospective students come through the front door and watch the campus work. Veterans skip every agent: the first contact is a human being, by rule, not by request.</p>
     </div>
@@ -49,6 +48,7 @@
     </form>
     <button class="auth-link" id="forgotBtn" type="button">Forgot password</button>
     <p class="auth-note">Accounts are real and you stay signed in on this device. Every person on the floor is a real, signed-in account, so you may be the first real person in here. That is rather the point of a front door.</p>
+    <div style="text-align:center;margin-top:10px"><button class="btn ghost small" id="gateLook" type="button">Browse the website first</button></div>
   </div>
 </div>
 
@@ -239,7 +239,7 @@
       <h2>The Observatory: leadership view</h2>
       <p>The operating model, visible. Everything below is live platform data: who is here, what moved today, and every human request still waiting, with a clock on it. This is what a handful of standing humans actually watch while agents carry the processing.</p>
     </div>
-    <div id="obsBody"><p class="obs-locked">Sign in with a faculty or staff account to open the Observatory.</p></div>
+    <div id="obsBody"><div class="obs-locked-state"><p class="obs-locked">The Observatory is the leadership view over the whole campus: who is here, what moved today, and every human request still waiting, each with a clock on it. It opens with a faculty or staff account.</p><button class="btn primary" id="obsSignIn" type="button">Sign in as faculty</button></div></div>
     <div id="obsGrowth" hidden><div class="sec-label">The road this campus is on (official Operation Dragonfire targets, real IPEDS baseline)</div>
     <div class="growth-bars">
       <div class="gb-row"><span class="gb-lab">Today</span><span class="gb-track"><span class="gb-fill" style="width:3%"></span></span><span class="gb-val">477</span></div>
@@ -263,8 +263,8 @@
 
   <section class="panel" id="classroomsPanel">
     <div class="panel-head">
-      <h2>Classrooms: pick a seat</h2>
-      <p>Real rooms for class, not video tiles. Pick a themed classroom, take a seat, and watch the instructor's video on the big screen at the front. Seats are live: when a classmate sits down, you see their name in the chair. The instructor can take the stage and put a video on the screen for everyone at once. Screen sharing from the stage arrives with the streaming layer; the room, the seats, and the screen are ready for it. There is also a full 3D classroom on the campus floor now: enter the campus and use Go to, then The Classroom. The 3D classroom set is by Jonathan Granskog via Poly Pizza (CC-BY).</p>
+      <h2>Classroom seats and the class board</h2>
+      <p>Mission Control is The Classroom, seen flat: the seats and the board of the room you can also walk into in 3D. Real rooms for class, not video tiles. Pick a themed classroom, take a seat, and watch the instructor's video on the big screen at the front. Seats are live: when a classmate sits down, you see their name in the chair. The instructor can take the stage and put a video on the screen for everyone at once. Screen sharing from the stage arrives with the streaming layer; the room, the seats, and the screen are ready for it. There is also a full 3D classroom on the campus floor now: enter the campus and use Go to, then The Classroom. The 3D classroom set is by Jonathan Granskog via Poly Pizza (CC-BY).</p>
     </div>
     <div class="class-tabs" id="classTabs"></div>
     <div id="classView" style="margin-top:14px"></div>
@@ -439,7 +439,7 @@
   <div id="immHud">
     <div class="imm-hud-left"><b>The Studio World</b><span id="immRoomLabel">The Commons</span></div>
     <div style="display:flex;gap:8px;align-items:center">
-      <div class="go-wrap"><button class="btn small" id="immGoBtn" type="button">Go to...</button><div id="immGoMenu" class="go-menu" hidden><button type="button" data-go="commons">The Commons<span>the quad</span></button><button type="button" data-go="studioA">Venture Studio<span>build + board</span></button><button type="button" data-go="studioB">Game Dev Lab<span>make games</span></button><button type="button" data-go="simlab">Simulation Lab<span>run scenarios</span></button><button type="button" data-go="critique">Critique Wall<span>work + feedback</span></button><button type="button" data-go="defense">Defense Room<span>prove it</span></button><button type="button" data-go="library">Learning Resource Center<span>read + help</span></button><button type="button" data-go="gallery">The Gallery<span>finished work</span></button><button type="button" data-go="classroom">The Classroom<span>ENT 595 in 3D</span></button><button type="button" data-go="studios">Crew Studios<span>crew rooms</span></button><button type="button" data-go="observatory">The Observatory<span>leadership</span></button><button type="button" data-go="faculty">Faculty Row<span>offices + twins</span></button><button type="button" data-go="classrooms">Classrooms<span>ENT 595 inside</span></button><button type="button" data-go="advisors">Industry Advisors<span>operators</span></button><button type="button" data-go="departments">Departments<span>every office</span></button></div></div>
+      <div class="go-wrap"><button class="btn small" id="immGoBtn" type="button">Go to...</button><div id="immGoMenu" class="go-menu" hidden><button type="button" data-go="commons">The Commons<span>the quad</span></button><button type="button" data-go="studioA">Venture Studio<span>build + board</span></button><button type="button" data-go="studioB">Game Dev Lab<span>make games</span></button><button type="button" data-go="simlab">Simulation Lab<span>run scenarios</span></button><button type="button" data-go="critique">Critique Wall<span>work + feedback</span></button><button type="button" data-go="defense">Defense Room<span>prove it</span></button><button type="button" data-go="library">Learning Resource Center<span>read + help</span></button><button type="button" data-go="gallery">The Gallery<span>finished work</span></button><button type="button" data-go="classroom">The Classroom<span>the 3D room · rows and a board</span></button><button type="button" data-go="studios">Crew Studios<span>crew rooms</span></button><button type="button" data-go="observatory">The Observatory<span>leadership</span></button><button type="button" data-go="faculty">Faculty Row<span>offices + twins</span></button><button type="button" data-go="classrooms">Classroom Seats &amp; Board<span>2D seats · the class board</span></button><button type="button" data-go="advisors">Industry Advisors<span>operators</span></button><button type="button" data-go="departments">Departments<span>every office</span></button></div></div>
       <button class="btn small" id="immHomeBtn" type="button">Back to the Commons</button>
       <button class="btn small" id="immMicBtn" type="button">Mic: Off</button>
       <button class="btn small" id="immCamBtn" type="button">Camera: Off</button>

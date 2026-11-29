@@ -443,6 +443,10 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .guest-sub{font-size:13.5px;color:var(--muted);line-height:1.55;margin-top:5px}
 .guest-btns{display:flex;gap:9px;flex-wrap:wrap;margin-top:11px}
 .obs-locked{font-size:14px;color:var(--muted);margin-top:12px}
+.obs-locked-state{margin-top:12px}
+.obs-locked-state .btn{margin-top:10px}
+@keyframes swAttnPulse{0%{box-shadow:0 0 0 0 rgba(242,101,34,.55)}70%{box-shadow:0 0 0 14px rgba(242,101,34,0)}100%{box-shadow:0 0 0 0 rgba(242,101,34,0)}}
+.btn.attn{animation:swAttnPulse 1.6s ease-out infinite}
 .obs-q{display:flex;justify-content:space-between;gap:10px;padding:9px 13px;border:1px solid #f3c6ae;background:#fff7f1;border-radius:10px;margin-top:7px;font-size:14px}
 .obs-q .q-wait{font-weight:800;color:#b34a12;white-space:nowrap}
 .growth-bars{margin-top:10px;display:grid;gap:7px}

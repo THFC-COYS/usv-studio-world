@@ -54,6 +54,7 @@ const ROOMS = {
   defense: { sub: "Judgment", body: "Gates and defenses happen here, chaired by faculty, in front of practitioner juries. This is where mastery is proved by work and defense, and where the record gets sealed.", pinned: ["Pivot Gate defenses, Week 6", "Jury roster: founders, operators, alumni", "Defense recordings enter the Proof Ledger"], next: "Public defense, Friday 3:00 PM PT", agent: "Defense Clerk (schedules juries, seals the record)" },
   library: { sub: "The personal shelf", body: "USV's Learning Resource Center, rebuilt as a place: not a database login, but a reading room where each student's shelf is curated by their tutor and their faculty, one click from the studio floor.", pinned: ["Market data terminals", "Exemplar defenses from prior cohorts", "Citation and evidence help desk"], next: "Research clinic, Tuesday 2:00 PM PT", agent: "Shelf Curator (builds each student's reading shelf)" },
   gallery: { sub: "The audience is in the room", body: "Finished and in-progress work, public by default. Employers, alumni, and other cohorts walk this floor. Quality stops needing to be policed when the audience is real.", pinned: ["This term's public outcome record", "Employer walk-throughs every Friday", "Alumni picks of the week"], next: "Employer gallery walk, Friday 11:00 AM PT", agent: "Gallery Guide (routes employer interest to crews)" },
+  classroom: { sub: "Mission Control · ENT 595", body: "The Founder Residency meets here: rows facing the board, a teacher desk, and the week's rhythm on the wall. Content lives with the tutor all week; this room is where humans gather to be mentored and witnessed. The class board, with the syllabus, the lecture, and the hints, opens from the button on this card.", pinned: ["Topic 4: The Operating Report", "Tue Board Meeting · Thu Build Lab", "Operating Report due Sunday, 11:59 PM PT"], next: "Board Meeting, Tuesday 6:30 PM PT", agent: "Class Steward (keeps the board, the seats, and the rhythm)" },
 };
 
 /* ---------- People ---------- */
@@ -542,6 +543,8 @@ let sb = null;
 try { if (window.supabase && SUPABASE_URL.indexOf("__") !== 0) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) { sb = null; }
 const gate = $("authGate");
 try { if (sessionStorage.getItem("sw-looked")) gate.hidden = true; } catch (e) {}
+/* Wave C1: a guest who clicked "Sign in as faculty" in the Observatory lands back at this gate in Log in mode */
+try { if (sessionStorage.getItem("sw-authmode") === "login") { sessionStorage.removeItem("sw-authmode"); gate.hidden = false; setTimeout(() => { try { setAuthMode("login"); } catch (e) {} }, 0); } } catch (e) {}
 let authMode = "register";
 function setAuthMode(m) {
   authMode = m;
@@ -2073,10 +2076,24 @@ function renderClassroom() {
 renderClassroom();
 
 /* ---------- The Observatory (leadership view) ---------- */
+/* Wave C1 (UX audit F1): the Observatory locked state explains itself and offers the key */
+function obsLockedHTML(note) {
+  return '<div class="obs-locked-state"><p class="obs-locked">The Observatory is the leadership view over the whole campus: who is here, what moved today, and every human request still waiting, each with a clock on it. ' + note + '</p><button class="btn primary" id="obsSignIn" type="button">Sign in as faculty</button></div>';
+}
+document.addEventListener("click", (e) => {
+  if (!e.target || e.target.id !== "obsSignIn") return;
+  while (IMM.stack.length) closeSheet();
+  if (IMM.open) exitCampus();
+  if (guestMode) { try { sessionStorage.setItem("sw-authmode", "login"); } catch (err) {} location.reload(); return; }
+  if (currentSession) { showToast("The Observatory opens with a faculty or staff account. Sign out, then sign back in as faculty."); return; }
+  gate.hidden = false;
+  setAuthMode("login");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
 async function renderObservatory() {
   const box = $("obsBody"); if (!box) return;
-  if (!sb || !currentSession) { box.innerHTML = '<p class="obs-locked">Sign in with a faculty or staff account to open the Observatory.</p>'; return; }
-  if (!myProfile || myProfile.role !== "Faculty") { box.innerHTML = '<p class="obs-locked">The Observatory is the leadership view, open to faculty and staff accounts. Your campus is fully open below.</p>'; return; }
+  if (!sb || !currentSession) { box.innerHTML = obsLockedHTML("It opens with a faculty or staff account."); return; }
+  if (!myProfile || myProfile.role !== "Faculty") { box.innerHTML = obsLockedHTML("Your account is signed in as a student or guest, and the rest of your campus is fully open below."); return; }
   const today = localDay();
   const since = localDay(new Date(Date.now() - 29 * 864e5));
   const [act, pts, notesRes, meets] = await Promise.all([
@@ -2135,6 +2152,9 @@ function enterGuest(kind) {
     showToast("Welcome in, Future Dragon. Take the 90-second tour at the top of the page, or just wander.");
     $("controlNote").textContent = "You are visiting as a Future Dragon. Everything you see is the real campus. Register at the gate any time to keep your streak, Sparks, and seats.";
   }  rebuildYou3();
+  /* Wave C1 (UX audit F2): pulse the campus entry so the next click is unmissable */
+  const eb = $("enterBtn1");
+  if (eb) { eb.classList.remove("attn"); void eb.offsetWidth; eb.classList.add("attn"); setTimeout(() => eb.classList.remove("attn"), 9000); }
 }
 if ($("gateLook")) $("gateLook").addEventListener("click", () => { gate.hidden = true; try { sessionStorage.setItem("sw-looked", "1"); } catch (e) {} showToast("Look around freely. Sign in or use a guest door whenever you are ready."); });
 if ($("guestFuture")) $("guestFuture").addEventListener("click", () => enterGuest("future"));
@@ -2149,7 +2169,7 @@ const TOUR_STEPS = [
   { portal: "faculty", sheet: "facultyRowPanel", sheetTitle: "Faculty Row", title: "Faculty Row", text: "Through the glowing door: every faculty office, with a shelf of real files, a board, a notebook, a meeting inbox, and a chartered digital twin that answers at 2 AM and routes judgment to the human." },
   { zone: "defense", title: "Mastery is proved, not clicked", text: "The Defense Room. Work here is defended in front of people, and the record seals to the Proof Ledger. Next door, the Gallery keeps the evidence public." },
   { zone: "gallery", sheet: "galleryPanel", sheetTitle: "The Gallery", title: "The Gallery", text: "Finished and in-progress work, public by default, with jury notes attached. Quality stops needing to be policed when the audience is real." },
-  { portal: "classrooms", sheet: "classroomsPanel", sheetTitle: "Classrooms", title: "Classrooms with seats", text: "Themed rooms where students pick a seat, the instructor takes the stage, and the video plays on the big screen for every seat at once." },
+  { portal: "classrooms", sheet: "classroomsPanel", sheetTitle: "Classroom Seats & Board", title: "Classroom seats and the class board", text: "Themed rooms where students pick a seat, the instructor takes the stage, and the video plays on the big screen for every seat at once. This is The Classroom seen flat: the seats and the board of the room you can also walk into in 3D." },
   { portal: "advisors", sheet: "ventureStudioPanel", sheetTitle: "Industry Advisors", title: "Ten industry advisors", text: "One room, ten chairs: chartered advisors for SaaS, consumer products, food, health tech, fintech, games, education, hardware, AI products, and PropTech, each pressure-testing ventures in their industry's own language." },
   { zone: "commons", sheet: "observatoryPanel", sheetTitle: "The Observatory", title: "The Observatory", text: "The leadership view over all of it: who is here, what moved today, and every human request still waiting, with a clock on it. A handful of standing humans run this campus because this is what they watch." },
   { zone: "commons", title: "Meet Maya", text: "A student applies here at 9 PM. Agents assemble her application and explain her aid before midnight. A human signs her decision in the morning, and she never once wonders whether anyone saw her. That is the whole design, and a human is always one tap away.", last: true },
@@ -2254,12 +2274,12 @@ const IMM_ZONES = [
   { id: "defense", name: "Defense Room", sub: "Mastery is proved here", x: 1520, y: 560, w: 620, h: 420, tint: "rgba(163,45,45,.32)" },
   { id: "library", name: "Learning Resource Center", sub: "Sources, tutors, quiet", x: 760, y: 980, w: 320, h: 360, tint: "rgba(146,104,20,.34)" },
   { id: "gallery", name: "The Gallery", sub: "The audience is in the room", x: 1120, y: 980, w: 320, h: 360, tint: "rgba(180,120,10,.34)", sheet: "galleryPanel", sheetTitle: "The Gallery" },
-  { id: "classroom", name: "The Classroom", sub: "Mission Control in 3D · ENT 595", x: 90, y: 1010, w: 620, h: 320, tint: "rgba(37,99,235,.30)", spawn: { x: 400, y: 1245 }, face: { x: 0, y: -1 } },
+  { id: "classroom", name: "The Classroom", sub: "Mission Control in 3D · ENT 595", x: 90, y: 1010, w: 620, h: 320, tint: "rgba(37,99,235,.30)", spawn: { x: 400, y: 1245 }, face: { x: 0, y: -1 }, sheet: "classroomsPanel", sheetTitle: "Classroom Seats & Board" },
 ];
 const IMM_PORTALS = [
   { id: "faculty", name: "Faculty Row", x: 1020, y: 8, w: 180, h: 54, sheet: "facultyRowPanel", title: "Faculty Row" },
   { id: "advisors", name: "Industry Advisors", x: 8, y: 610, w: 58, h: 190, sheet: "ventureStudioPanel", title: "Industry Advisors" },
-  { id: "classrooms", name: "Classrooms", x: 2134, y: 610, w: 58, h: 190, sheet: "classroomsPanel", title: "Classrooms" },
+  { id: "classrooms", name: "Classroom Seats & Board", x: 2134, y: 610, w: 58, h: 190, sheet: "classroomsPanel", title: "Classroom Seats & Board" },
   { id: "departments", name: "Departments", x: 1010, y: 1338, w: 200, h: 54, sheet: "deptPanel", title: "Departments" },
   { id: "studios", name: "Crew Studios", x: 872, y: 892, w: 176, h: 50, sheet: "studioRoomsPanel", title: "Crew Studios" },
   { id: "observatory", name: "The Observatory", x: 1160, y: 892, w: 196, h: 50, sheet: "observatoryPanel", title: "The Observatory" },
@@ -2306,7 +2326,7 @@ function updateImmCard(z) {
   $("immCardTitle").textContent = z.name;
   $("immCardBody").textContent = ROOMS[z.id].body;
   const enter = $("immCardEnter");
-  if (z.sheet) { enter.style.display = ""; enter.onclick = () => openSheet(z.sheet, z.sheetTitle); }
+  if (z.sheet) { enter.style.display = ""; enter.textContent = z.id === "classroom" ? "Class board" : "Step inside"; enter.onclick = () => openSheet(z.sheet, z.sheetTitle); }
   else enter.style.display = "none";
   $("immCard").hidden = false;
 }
@@ -2367,6 +2387,7 @@ if ($("immCardClose")) $("immCardClose").addEventListener("click", () => { $("im
 let youHome = null, remoteHomes = [];
 function enterCampus() {
   if (IMM.open) return;
+  const eb = $("enterBtn1"); if (eb) eb.classList.remove("attn");
   IMM.open = true; window.__immOpen = true;
   document.body.style.overflow = "hidden"; document.body.classList.add("imm-open");
   $("immersive").hidden = false;
@@ -2492,8 +2513,8 @@ function setupClassroom() {
   else { const sEl = document.createElement("script"); sEl.src = "assets-classroom.js"; sEl.onload = go; sEl.onerror = () => { document.body.dataset.classroom = "script-error"; }; document.head.appendChild(sEl); }
 }
 
-const GO_JOBS = { commons: "The quad. Meet, linger, see who is around.", studioA: "Build the venture. Run the board.", studioB: "Build and playtest games.", simlab: "Run the scenario. Watch it back.", critique: "Work on the wall. Feedback in the open.", defense: "Prove it in front of the board.", library: "Read, research, get human help.", gallery: "Finished work, shown properly.", studios: "Your crew's working rooms.", observatory: "Leadership view. A human on call.", faculty: "Offices, office hours, digital twins.", classrooms: "Mission Control is ENT 595.", classroom: "Mission Control, in 3D. Rows, a board, a teacher desk.", advisors: "Operators who have done it.", departments: "Every department, a named human in charge." };
-const GO_NAMES = { commons: "The Commons", studioA: "Venture Studio", studioB: "Game Dev Lab", simlab: "Simulation Lab", critique: "Critique Wall", defense: "Defense Room", library: "Learning Resource Center", gallery: "The Gallery", studios: "Crew Studios", observatory: "The Observatory", faculty: "Faculty Row", classrooms: "Classrooms", classroom: "The Classroom", advisors: "Industry Advisors", departments: "Departments" };
+const GO_JOBS = { commons: "The quad. Meet, linger, see who is around.", studioA: "Build the venture. Run the board.", studioB: "Build and playtest games.", simlab: "Run the scenario. Watch it back.", critique: "Work on the wall. Feedback in the open.", defense: "Prove it in front of the board.", library: "Read, research, get human help.", gallery: "Finished work, shown properly.", studios: "Your crew's working rooms.", observatory: "Leadership view. A human on call.", faculty: "Offices, office hours, digital twins.", classrooms: "The 2D seat map and class board for ENT 595.", classroom: "Mission Control, in 3D. Rows, a board, a teacher desk.", advisors: "Operators who have done it.", departments: "Every department, a named human in charge." };
+const GO_NAMES = { commons: "The Commons", studioA: "Venture Studio", studioB: "Game Dev Lab", simlab: "Simulation Lab", critique: "Critique Wall", defense: "Defense Room", library: "Learning Resource Center", gallery: "The Gallery", studios: "Crew Studios", observatory: "The Observatory", faculty: "Faculty Row", classrooms: "Classroom Seats & Board", classroom: "The Classroom", advisors: "Industry Advisors", departments: "Departments" };
 function goToPlace(v) {
   if (IMM.sitting) standUp();
   const z = IMM_ZONES.find((zz) => zz.id === v);
