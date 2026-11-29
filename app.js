@@ -3285,8 +3285,8 @@ function sitPose(av, on) {
   if (on) {
     av.legL.rotation.x = -1.1; av.legR.rotation.x = -1.1;
     av.armL.rotation.x = -0.35; av.armR.rotation.x = -0.35;
-    if (av.shoeL) { av.shoeL.position.set(-0.2, 0.52, 0.95); av.shoeL.rotation.x = -0.35; av.shoeR.position.set(0.2, 0.52, 0.95); av.shoeR.rotation.x = -0.35; }
-    if (av.soleL) { av.soleL.position.set(-0.2, 0.50, 0.95); av.soleL.rotation.x = -0.35; av.soleR.position.set(0.2, 0.50, 0.95); av.soleR.rotation.x = -0.35; }
+    if (av.shoeL) { av.shoeL.position.set(-0.2, 0.55, 0.95); av.shoeL.rotation.x = -0.35; av.shoeR.position.set(0.2, 0.55, 0.95); av.shoeR.rotation.x = -0.35; }
+    if (av.soleL) { av.soleL.position.set(-0.2, 0.53, 0.95); av.soleL.rotation.x = -0.35; av.soleR.position.set(0.2, 0.53, 0.95); av.soleR.rotation.x = -0.35; }
     av.grp.scale.y = 1;
   } else {
     av.legL.rotation.x = 0; av.legR.rotation.x = 0; av.armL.rotation.x = 0; av.armR.rotation.x = 0;
@@ -3316,7 +3316,7 @@ function threeLoop(t) {
   if (IMM.sitting) { T3.youAv.grp.rotation.y = IMM.sitting.ry; sitPose(T3.youAv, true); }
   else if (moving) T3.youAv.grp.rotation.y = angLerp(T3.youAv.grp.rotation.y, Math.atan2(IMM.dirX || 0, IMM.dirY || 0), lerpK(0.16, dt));
   if (!IMM.sitting) swingWalk(T3.youAv, moving, dt);
-  T3.youAv.grp.position.set(yx, IMM.sitting ? IMM.sitting.hip - 1.0 : 0.5 + (moving ? Math.abs(Math.sin(T3.youAv.phase)) * 0.045 : 0), yz);
+  T3.youAv.grp.position.set(yx, IMM.sitting ? IMM.sitting.hip - 0.97 : 0.5 + (moving ? Math.abs(Math.sin(T3.youAv.phase)) * 0.045 : 0), yz);
   setAvatarName(T3.youAv, you.name || "You");
   setBadge(T3.youAv, "mic", !!you.mic, !!you.speaking);
   setBadge(T3.youAv, "cam", !!you.cam);
@@ -3344,7 +3344,7 @@ function threeLoop(t) {
     if (av.tx === undefined) return;
     const dx = av.tx - av.grp.position.x, dz = av.tz - av.grp.position.z;
     const rk = lerpK(0.1, dt); av.grp.position.x += dx * rk; av.grp.position.z += dz * rk;
-    if (el.dataset.sit === "1") { sitPose(av, true); av.wasSit = true; av.grp.position.y = (parseFloat(el.dataset.sitY) || 0.95) - 1.0; return; }
+    if (el.dataset.sit === "1") { sitPose(av, true); av.wasSit = true; av.grp.position.y = (parseFloat(el.dataset.sitY) || 0.95) - 0.97; return; }
     if (av.wasSit) { sitPose(av, false); av.wasSit = false; }
     if (Math.hypot(dx, dz) > 0.3) av.grp.rotation.y = angLerp(av.grp.rotation.y, Math.atan2(dx, dz), lerpK(0.15, dt));
     swingWalk(av, Math.hypot(dx, dz) > 0.25, dt);
