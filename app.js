@@ -1338,7 +1338,7 @@ async function renderOfficeDB(o, el) {
     renderOfficeDB(o, el);
     if (!o.mine && sb && currentSession && thread[thread.length - 1].text.includes("past my charter")) {
       const lg = $("chatLog");
-      if (lg) { const b = document.createElement("button"); b.className = "btn small route-btn"; b.textContent = "Send this question to " + o.name + "'s Muse"; b.dataset.routeQ = q; b.dataset.routeOffice = o.name; b.dataset.routeOwner = o.ownerId || ""; lg.appendChild(b); }
+      if (lg) { const b = document.createElement("button"); b.className = "btn small route-btn"; b.textContent = "Send this question to " + o.name; b.dataset.routeQ = q; b.dataset.routeOffice = o.name; b.dataset.routeOwner = o.ownerId || ""; lg.appendChild(b); }
     }
     const log = $("chatLog"); if (log) log.scrollTop = log.scrollHeight;
   });
@@ -2413,7 +2413,7 @@ function badgeSprite(kind, on, speaking) {
   else { g.beginPath(); g.roundRect(22, 34, 36, 28, 5); g.fill(); g.beginPath(); g.moveTo(60, 42); g.lineTo(76, 32); g.lineTo(76, 64); g.lineTo(60, 54); g.fill(); }
   if (!on) { g.strokeStyle = "#ff6b5e"; g.lineWidth = 8; g.beginPath(); g.moveTo(24, 24); g.lineTo(72, 72); g.stroke(); }
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-  s.scale.set(1.05, 1.05, 1);
+  s.scale.set(0.88, 0.88, 1);
   return s;
 }
 function avTex(kind) {
@@ -2440,9 +2440,9 @@ function makeAvatar3(styleIdx, name, isYou, build, sub) {
   const shoeGeo = new THREE.BoxGeometry(0.34, 0.15, 0.6); const shoeM = mat("#2A2D33");
   const shoeL = new THREE.Mesh(shoeGeo, shoeM); shoeL.position.set(-0.2, 0.07, 0.08);
   const shoeR = new THREE.Mesh(shoeGeo, shoeM); shoeR.position.set(0.2, 0.07, 0.08);
-  const soleGeo = new THREE.BoxGeometry(0.38, 0.07, 0.66); const soleM = mat("#EDEEF0");
-  const soleL = new THREE.Mesh(soleGeo, soleM); soleL.position.set(-0.2, 0.035, 0.08);
-  const soleR = new THREE.Mesh(soleGeo, soleM); soleR.position.set(0.2, 0.035, 0.08);
+  const soleGeo = new THREE.BoxGeometry(0.44, 0.09, 0.72); const soleM = mat("#EDEEF0");
+  const soleL = new THREE.Mesh(soleGeo, soleM); soleL.position.set(-0.2, 0.045, 0.08);
+  const soleR = new THREE.Mesh(soleGeo, soleM); soleR.position.set(0.2, 0.045, 0.08);
   const body = new THREE.Mesh(new THREE.CylinderGeometry(female ? 0.40 : 0.47, female ? 0.51 : 0.55, 1.16, 16), shirt); body.position.y = 1.58; if (!female) body.scale.x = 1.06;
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.18, 0.3, 10), skin); neck.position.y = 2.28;
   const mkArm = (side) => { const g = new THREE.Group(); g.position.set(side * (female ? 0.56 : 0.66), 2.1, 0); const up = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.095, 0.52, 10), shirt); up.position.y = -0.24; const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.076, 0.52, 10), skin); fore.position.y = -0.74; const hand = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), skin); hand.position.y = -1.03; g.add(up, fore, hand); return g; };
@@ -2458,8 +2458,8 @@ function makeAvatar3(styleIdx, name, isYou, build, sub) {
   const browL = new THREE.Mesh(browGeo, hairM); browL.position.set(-0.125, 2.64, 0.34);
   const browR = new THREE.Mesh(browGeo, hairM); browR.position.set(0.125, 2.64, 0.34);
   grp.add(eyeL, eyeR, browL, browR);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 6), new THREE.MeshStandardMaterial({ color: new THREE.Color(st.skin).multiplyScalar(0.92), roughness: 0.6 })); nose.position.set(0, 2.47, 0.355); grp.add(nose);
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.016, 0.01), new THREE.MeshStandardMaterial({ color: 0x7A4636, roughness: 1 })); mouth.position.set(0, 2.40, 0.348); grp.add(mouth);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), new THREE.MeshStandardMaterial({ color: new THREE.Color(st.skin).multiplyScalar(0.92), roughness: 0.6 })); nose.position.set(0, 2.47, 0.36); grp.add(nose);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.02, 0.012), new THREE.MeshStandardMaterial({ color: 0x7A4636, roughness: 1 })); mouth.position.set(0, 2.40, 0.362); grp.add(mouth);
   if (effHair === "bun") { const bun = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), hairM); bun.position.set(0, 2.86, -0.14); grp.add(bun); }
   if (effHair === "long") { const back = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 12), hairM); back.scale.set(0.92, 1.5, 0.5); back.position.set(0, 2.05, -0.3); grp.add(back); [-0.4, 0.4].forEach((sx) => { const side = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.95, 8), hairM); side.position.set(sx, 2.1, -0.02); grp.add(side); }); }
   const shC = document.createElement("canvas"); shC.width = shC.height = 128;
@@ -2475,8 +2475,8 @@ function makeAvatar3(styleIdx, name, isYou, build, sub) {
   const sh = new THREE.Mesh(new THREE.CircleGeometry(0.62, 20), new THREE.MeshBasicMaterial({ map: avatarShadowTex(), transparent: true, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; grp.add(sh);
   const label = labelSprite(name || "You", sub || null, 5); label.position.y = 3.3; grp.add(label);
-  const micB = badgeSprite("mic", false); micB.position.set(-0.78, 3.0, 0); grp.add(micB);
-  const camB = badgeSprite("cam", false); camB.position.set(0.78, 3.0, 0); grp.add(camB);
+  const micB = badgeSprite("mic", false); micB.position.set(-0.68, 3.02, 0); grp.add(micB);
+  const camB = badgeSprite("cam", false); camB.position.set(0.68, 3.02, 0); grp.add(camB);
   grp.traverse((o) => { if (o.isMesh && o.geometry.type !== "CircleGeometry" && o.geometry.type !== "RingGeometry") o.castShadow = true; });
   return { grp, legL, legR, armL, armR, eyeL, eyeR, label, micB, camB, phase: Math.random() * 6, micOn: null, camOn: null, name: name || "" };
 }

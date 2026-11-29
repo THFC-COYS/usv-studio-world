@@ -19,6 +19,16 @@
       <button class="auth-tab selected" id="tabRegister" type="button">Register</button>
       <button class="auth-tab" id="tabLogin" type="button">Log in</button>
     </div>
+    <div class="guest-card">
+      <div class="guest-title">Just looking? Walk in as a guest.</div>
+      <p class="guest-sub">No account needed to look around. Two doors, on purpose:</p>
+      <div class="guest-btns">
+        <button class="btn primary" id="guestFuture" type="button">Enter as a Future Dragon</button>
+        <button class="btn" id="guestVet" type="button">I am a veteran: human first</button>
+        <button class="btn ghost" id="gateLook" type="button">Just looking? Look around first</button>
+      </div>
+      <p class="guest-sub">Prospective students come through the front door and watch the campus work. Veterans skip every agent: the first contact is a human being, by rule, not by request.</p>
+    </div>
     <form id="authForm">
       <label id="nameField">Your name<input type="text" id="authName" autocomplete="name" placeholder="How classmates will see you"></label>
       <label id="roleField">I am a
@@ -39,16 +49,6 @@
     </form>
     <button class="auth-link" id="forgotBtn" type="button">Forgot password</button>
     <p class="auth-note">Accounts are real and you stay signed in on this device. Every person on the floor is a real, signed-in account, so you may be the first real person in here. That is rather the point of a front door.</p>
-    <div class="guest-card">
-      <div class="guest-title">Just looking? Walk in as a guest.</div>
-      <p class="guest-sub">No account needed to look around. Two doors, on purpose:</p>
-      <div class="guest-btns">
-        <button class="btn" id="guestFuture" type="button">Enter as a Future Dragon</button>
-        <button class="btn" id="guestVet" type="button">I am a veteran: human first</button>
-        <button class="btn ghost" id="gateLook" type="button">Just looking? Look around first</button>
-      </div>
-      <p class="guest-sub">Prospective students come through the front door and watch the campus work. Veterans skip every agent: the first contact is a human being, by rule, not by request.</p>
-    </div>
   </div>
 </div>
 
@@ -75,7 +75,7 @@
   </div>
   <p class="hero-kicker">After correspondence, fax, and twenty years of message boards</p>
   <h1>Online education, rebuilt as <span class="hl">a place.</span></h1>
-  <p class="lede">Not a message board. Not a filing cabinet of videos. A persistent campus where crews build real work in public, agents carry the processing, and humans keep the judgment. This is a working coded prototype of the Phase 3 learning layer in Operation Dragonfire.</p>
+  <p class="lede">Not a message board. Not a filing cabinet of videos. A persistent campus where crews build real work in public, agents carry the processing, and humans keep the judgment. Come in and stand in it.</p>
   <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" id="enterBtn1" type="button">Enter the Campus</button><button class="btn" id="tourBtn" type="button">Take the 90-second tour</button></div>
   <div class="hero-facts">
     <div class="fact"><span class="fact-num">285 of 477</span><span class="fact-label">USV students are exclusively online today (IPEDS 2024-25)</span></div>
@@ -309,7 +309,7 @@
   <section class="panel">
     <div class="panel-head">
       <h2>The Heartbeat</h2>
-      <p>An asynchronous river with a synchronous pulse. Join a moment; the campus notices.</p>
+      <p>An asynchronous river with a synchronous pulse. Join a moment; the campus notices. Attendance shown is a typical day, not a live count.</p>
     </div>
     <div class="heartbeat" id="heartbeat"></div>
   </section>
@@ -388,7 +388,7 @@
 
 <footer>
   <p><span class="sys-status"><span class="sys-dot" id="sysDot"></span><span id="sysText">Campus systems: connecting...</span></span></p>
-  <p>The Studio World is a coded design prototype for the University of Silicon Valley, the Phase 3 learning layer of Operation Dragonfire. Activity is simulated in the browser. No real student data. Faculty remain instructors of record; presence and live interaction satisfy the federal regular and substantive interaction standard by design.</p>
+  <p>The Studio World is a working prototype of an online campus for the University of Silicon Valley. The people here are real accounts; the campus activity feed is illustrative, and no real student records are stored. Faculty remain instructors of record, and the place is designed so regular, substantive faculty interaction is the default: agents support, they never substitute.</p>
 </footer>
 
 <div class="modal-backdrop" id="humanModal" hidden>
