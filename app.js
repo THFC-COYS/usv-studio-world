@@ -2483,7 +2483,7 @@ function makeAvatar3(styleIdx, name, isYou, build, sub) {
 function rebuildYou3() {
   if (typeof T3 === "undefined" || !T3.youAv || !T3.scene) return;
   const old = T3.youAv; T3.scene.remove(old.grp);
-  const av = makeAvatar3(you.style || 0, you.name || "You", true, you.build || "male");
+  const av = makeAvatar3(you.style || 0, you.name || "You", true, you.build || "male", you.role === "Faculty" ? "Faculty" : you.role === "Guest" ? "Guest" : null);
   T3.scene.add(av.grp); T3.youAv = av;
   if (you.photo) setAvatar3Photo(av, you.photo);
 }
@@ -2922,7 +2922,7 @@ function initThree() {
         const pool = new THREE.Mesh(new THREE.CircleGeometry(0.95, 20), new THREE.MeshBasicMaterial({ color: 0xFFE9C4, transparent: true, opacity: 0.22, depthWrite: false })); pool.rotation.x = -Math.PI / 2; pool.position.set(z.cx + ox, 0.07, z.cz); T3.scene.add(pool); });
     }
   } catch (e) { /* dressing only: the campus stands without it */ }
-  T3.youAv = makeAvatar3(you.style || 0, you.name || "You", true, you.build || "male");
+  T3.youAv = makeAvatar3(you.style || 0, you.name || "You", true, you.build || "male", you.role === "Faculty" ? "Faculty" : you.role === "Guest" ? "Guest" : null);
   T3.scene.add(T3.youAv.grp);
   T3.ray = new THREE.Raycaster();
   T3.floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
