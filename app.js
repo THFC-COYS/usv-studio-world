@@ -1916,7 +1916,7 @@ const CLASSROOMS = [
   { id: "arcade", name: "Pixel Arcade", theme: "Game development", accent: "#7c3aed", desc: "Built like the game labs downstairs at 90 E. Tasman: playtest energy, builds on the big screen, and a room that expects you to ship something playable." },
 ];
 const ROWS = ["A", "B", "C", "D"], PER_ROW = 6;
-let classState = {}, classChannels = {}, mySeats = {}, stageState = {}, currentClass = "mission", classroomsReady = false;
+let classState = {}, classChannels = {}, mySeats = {}, stageState = {}, currentClass = "mission", classroomsReady = false, classPosts = {};
 function youtubeId(url) {
   if (!url) return null;
   const m = String(url).match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{6,})/);
@@ -1928,6 +1928,9 @@ async function initClassrooms() {
   classroomsReady = true;
   const { data } = await sb.from("classroom_state").select("*");
   (data || []).forEach((r) => { classState[r.classroom_id] = r; });
+  const postsRes = await sb.from("resources").select("*").in("office_name", ["classroom:mission", "classroom:arcade"]).order("created_at", { ascending: false });
+  (postsRes.data || []).forEach((r) => { const cid = String(r.office_name).replace("classroom:", ""); (classPosts[cid] = classPosts[cid] || []).push(r); });
+  renderClassroom();
   try {
     sb.channel("classroom-state-rt").on("postgres_changes", { event: "UPDATE", schema: "public", table: "classroom_state" }, (p) => { classState[p.new.classroom_id] = p.new; renderClassroom(); }).subscribe();
   } catch (e) {}
@@ -1966,6 +1969,12 @@ function renderClassroom() {
   const isFaculty = myProfile && myProfile.role === "Faculty";
   const vid = youtubeId(st.screen_url);
   const mySeat = mySeats[c.id];
+  const posts = (classPosts[c.id] || []).slice().sort((x, y) => ((x.type === "Syllabus" ? 0 : 1) - (y.type === "Syllabus" ? 0 : 1)) || (String(y.created_at).localeCompare(String(x.created_at))));
+  const boardHtml = posts.length ? posts.map((p) => `<div class="board-post" style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:rgba(255,255,255,0.03)">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:10.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:${p.type === "Syllabus" ? "#f26522" : p.type === "Lecture" ? "#274690" : "#2e7d4f"};color:#fff">${escHtml(p.type || "Post")}</span><strong style="font-size:14.5px">${escHtml(p.title)}</strong><span style="font-size:11.5px;color:var(--muted);margin-left:auto">${String(p.created_at || "").slice(0, 10)}</span>${currentSession && p.owner === currentSession.user.id ? `<button class="btn small" data-delpost="${p.id}" type="button">Remove</button>` : ""}</div>
+      ${p.note ? `<p style="font-size:13.5px;line-height:1.55;margin-top:6px">${escHtml(p.note).replace(/\n/g, "<br>")}</p>` : ""}
+      ${p.file_url ? `<p style="margin-top:6px"><a href="${escHtml(p.file_url)}" target="_blank" rel="noopener" style="color:#8ab4ff;font-size:13px">Open the link</a></p>` : ""}
+    </div>`).join("") : `<p style="font-size:13px;color:var(--muted);line-height:1.6">${signedIn ? "Nothing on the board yet. This is where the syllabus, lecture notes, and hints for this class will appear." : "Sign in to see this class board: the syllabus, lectures, and hints from the instructor."}</p>`;
   const stage = occ.__stage;
   const seatsHtml = ROWS.map((r) => `<div class="seat-row">${Array.from({ length: PER_ROW }, (_, i) => {
     const id = r + (i + 1);
@@ -1984,6 +1993,9 @@ function renderClassroom() {
       </div>
       ${isFaculty ? `<form class="screen-form" id="screenForm"><input id="screenTitle" placeholder="Video title, e.g. Week 5 kickoff" value="${(st.screen_title || "").replace(/"/g, "&quot;")}"><input id="screenUrl" placeholder="YouTube link" value="${(st.screen_url || "").replace(/"/g, "&quot;")}"><button class="btn" type="submit">Put it on the screen</button></form>` : ""}
     </div>
+    <div class="sec-label">Class board: the syllabus, lectures, and hints live here</div>
+    <div class="class-board">${boardHtml}</div>
+    ${isFaculty ? `<form class="screen-form" id="postForm" style="flex-wrap:wrap"><select id="postKind" style="flex:0 0 118px"><option>Syllabus</option><option>Lecture</option><option>Hint</option></select><input id="postTitle" placeholder="Title, e.g. Week 5: Reading the market" style="flex:1 1 200px"><input id="postLink" placeholder="Optional link (slides, doc, video)" style="flex:1 1 200px"><textarea id="postBody" placeholder="The post itself: what to read, what to watch, the hint that saves an hour." rows="3" style="flex:1 1 100%"></textarea><button class="btn" type="submit">Post to the board</button></form>` : ""}
     <div class="sec-label">${signedIn ? (mySeat ? "You are in seat " + mySeat + ". Tap it again to stand up." : "Pick your seat") : "Sign in to take a seat"}</div>
     <div class="seat-grid">${seatsHtml}</div>
     <p style="font-size:12.5px;color:var(--muted);margin-top:10px">Seats are live presence: they free up when a classmate leaves. Screen sharing from the stage arrives with the streaming layer; the stage, seats, and big screen are ready for it.</p>`;
@@ -2009,6 +2021,24 @@ function renderClassroom() {
     if (!upd.error) { classState[c.id] = { ...classState[c.id], screen_title: $("screenTitle").value.trim(), screen_url: $("screenUrl").value.trim() }; showToast("On the screen in " + c.name + " for every seat."); logEvent("You", "put a video on the screen in " + c.name); }
     renderClassroom();
   });
+  const postForm = $("postForm");
+  if (postForm) postForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!sb || !currentSession) return;
+    const title = $("postTitle").value.trim();
+    if (!title) { showToast("Give the post a title first."); return; }
+    const row = { owner: currentSession.user.id, office_name: "classroom:" + c.id, type: $("postKind").value, title, note: $("postBody").value.trim(), file_url: $("postLink").value.trim() || null };
+    const ins = await sb.from("resources").insert(row).select("*").single();
+    if (!ins.error && ins.data) { (classPosts[c.id] = classPosts[c.id] || []).unshift(ins.data); showToast("Posted to the " + c.name + " board."); logEvent("You", "posted " + row.type + " to the " + c.name + " board"); }
+    else showToast("That post did not save. Try again.");
+    renderClassroom();
+  });
+  view.querySelectorAll("[data-delpost]").forEach((b) => b.addEventListener("click", async () => {
+    const id = b.dataset.delpost;
+    await sb.from("resources").delete().eq("id", id);
+    classPosts[c.id] = (classPosts[c.id] || []).filter((p) => p.id !== id);
+    renderClassroom();
+  }));
 }
 renderClassroom();
 
@@ -2983,7 +3013,7 @@ function initThree() {
   try {
     const zc = (id) => { const z = IMM_ZONES.find((zz) => zz.id === id); return { cx: w2uX(z.x + z.w / 2), cz: w2uZ(z.y + z.h / 2), w: z.w / 20, h: z.h / 20, n: w2uZ(z.y), s: w2uZ(z.y + z.h), wE: w2uX(z.x), eE: w2uX(z.x + z.w) }; };
     const glow = (w, h, d, color, x, y, z2) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: 0x11141a, emissive: new THREE.Color(color), emissiveIntensity: 0.55, roughness: 0.6 })); m.position.set(x, y, z2); T3.scene.add(m); return m; };
-    const stickyTex = (() => { const cv = document.createElement("canvas"); cv.width = 512; cv.height = 320; const g = cv.getContext("2d"); g.fillStyle = "#E9E4D8"; g.fillRect(0, 0, 512, 320); const cols = ["#F6D365", "#F9A8B8", "#A8D8F0", "#B8E6B8", "#F26522", "#D9C6F0", "#FDFDF5", "#FFE08A"]; for (let i = 0; i < 46; i++) { const cx2 = 26 + ((i * 83) % 430) + ((i * 31) % 26), cy2 = 24 + ((i * 57) % 245) + ((i * 13) % 20), nw = 44 + (i % 5) * 12, nh = 34 + (i % 4) * 9; g.save(); g.translate(cx2, cy2); g.rotate(((i * 41) % 41 - 20) * 0.017); g.fillStyle = "rgba(60,50,30,0.30)"; g.fillRect(-nw / 2 + 2.5, -nh / 2 + 3.5, nw, nh); g.fillStyle = cols[i % 8]; g.fillRect(-nw / 2, -nh / 2, nw, nh); g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(-nw / 2, -nh / 2, nw, 6); if (i % 3 !== 2) { g.strokeStyle = "rgba(45,45,55,0.75)"; g.lineWidth = 3.4; for (let r = 0; r < 3; r++) { g.beginPath(); g.moveTo(-nw / 2 + 6, -nh / 2 + 13 + r * 8); g.lineTo(-nw / 2 + 6 + nw * (0.45 + ((i + r) % 4) * 0.13), -nh / 2 + 13 + r * 8); g.stroke(); } } g.restore(); } const ft = new THREE.CanvasTexture(cv); return ft; })();
+    const stickyTex = (() => { const cv = document.createElement("canvas"); cv.width = 512; cv.height = 320; const g = cv.getContext("2d"); g.fillStyle = "#E9E4D8"; g.fillRect(0, 0, 512, 320); const cols = ["#F6D365", "#F9A8B8", "#A8D8F0", "#B8E6B8", "#F26522", "#D9C6F0", "#FDFDF5", "#FFE08A"]; for (let i = 0; i < 46; i++) { const cx2 = 26 + ((i * 83) % 430) + ((i * 31) % 26), cy2 = 24 + ((i * 97) % 248) + ((i * 29) % 24), nw = 44 + (i % 5) * 12, nh = 34 + (i % 4) * 9; g.save(); g.translate(cx2, cy2); g.rotate(((i * 41) % 41 - 20) * 0.024); g.fillStyle = "rgba(60,50,30,0.30)"; g.fillRect(-nw / 2 + 2.5, -nh / 2 + 3.5, nw, nh); g.fillStyle = cols[i % 8]; g.fillRect(-nw / 2, -nh / 2, nw, nh); g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(-nw / 2, -nh / 2, nw, 6); if (i % 3 !== 2) { g.strokeStyle = "rgba(45,45,55,0.75)"; g.lineWidth = 3.4; for (let r = 0; r < 3; r++) { g.beginPath(); g.moveTo(-nw / 2 + 6, -nh / 2 + 13 + r * 8); g.lineTo(-nw / 2 + 6 + nw * (0.45 + ((i + r) % 4) * 0.13), -nh / 2 + 13 + r * 8); g.stroke(); } } g.restore(); } const ft = new THREE.CanvasTexture(cv); return ft; })();
     const foamTex = (() => { const cv = document.createElement("canvas"); cv.width = cv.height = 128; const g = cv.getContext("2d"); g.fillStyle = "#1D2129"; g.fillRect(0, 0, 128, 128); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const mir = (x + y) % 2 === 0; const gr = mir ? g.createLinearGradient(x * 32, y * 32, x * 32 + 32, y * 32 + 32) : g.createLinearGradient(x * 32 + 32, y * 32, x * 32, y * 32 + 32); gr.addColorStop(0, "#333945"); gr.addColorStop(1, "#1D2129"); g.fillStyle = gr; g.fillRect(x * 32, y * 32, 32, 32); } g.strokeStyle = "#12151B"; g.lineWidth = 3; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, 128); g.stroke(); g.beginPath(); g.moveTo(0, i * 32); g.lineTo(128, i * 32); g.stroke(); } const ft2 = new THREE.CanvasTexture(cv); ft2.wrapS = ft2.wrapT = THREE.RepeatWrapping; ft2.repeat.set(7, 1.6); return ft2; })();
     // The Commons as the student lounge: rug, sofa clusters, coffee tables
     { const z = zc("commons");
@@ -3043,7 +3073,7 @@ function initThree() {
     }
   } catch (e) { /* dressing only: the campus stands without it */ }
     const foamTexD = (() => { const cv = document.createElement("canvas"); cv.width = cv.height = 128; const g = cv.getContext("2d"); g.fillStyle = "#1D2129"; g.fillRect(0, 0, 128, 128); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const mir = (x + y) % 2 === 0; const gr = mir ? g.createLinearGradient(x * 32, y * 32, x * 32 + 32, y * 32 + 32) : g.createLinearGradient(x * 32 + 32, y * 32, x * 32, y * 32 + 32); gr.addColorStop(0, "#333945"); gr.addColorStop(1, "#1D2129"); g.fillStyle = gr; g.fillRect(x * 32, y * 32, 32, 32); } g.strokeStyle = "#12151B"; g.lineWidth = 3; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, 128); g.stroke(); g.beginPath(); g.moveTo(0, i * 32); g.lineTo(128, i * 32); g.stroke(); } const ft2 = new THREE.CanvasTexture(cv); ft2.wrapS = ft2.wrapT = THREE.RepeatWrapping; ft2.repeat.set(5, 1.6); return ft2; })();
-    const stickyTexD = (() => { const cv = document.createElement("canvas"); cv.width = 512; cv.height = 320; const g = cv.getContext("2d"); g.fillStyle = "#E9E4D8"; g.fillRect(0, 0, 512, 320); const cols = ["#F6D365", "#F9A8B8", "#A8D8F0", "#B8E6B8", "#F26522", "#D9C6F0", "#FDFDF5", "#FFE08A"]; for (let i = 0; i < 46; i++) { const cx2 = 26 + ((i * 83) % 430) + ((i * 31) % 26), cy2 = 24 + ((i * 57) % 245) + ((i * 13) % 20), nw = 44 + (i % 5) * 12, nh = 34 + (i % 4) * 9; g.save(); g.translate(cx2, cy2); g.rotate(((i * 41) % 41 - 20) * 0.017); g.fillStyle = "rgba(60,50,30,0.30)"; g.fillRect(-nw / 2 + 2.5, -nh / 2 + 3.5, nw, nh); g.fillStyle = cols[i % 8]; g.fillRect(-nw / 2, -nh / 2, nw, nh); g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(-nw / 2, -nh / 2, nw, 6); if (i % 3 !== 2) { g.strokeStyle = "rgba(45,45,55,0.75)"; g.lineWidth = 3.4; for (let r = 0; r < 3; r++) { g.beginPath(); g.moveTo(-nw / 2 + 6, -nh / 2 + 13 + r * 8); g.lineTo(-nw / 2 + 6 + nw * (0.45 + ((i + r) % 4) * 0.13), -nh / 2 + 13 + r * 8); g.stroke(); } } g.restore(); } const ft = new THREE.CanvasTexture(cv); return ft; })();
+    const stickyTexD = (() => { const cv = document.createElement("canvas"); cv.width = 512; cv.height = 320; const g = cv.getContext("2d"); g.fillStyle = "#E9E4D8"; g.fillRect(0, 0, 512, 320); const cols = ["#F6D365", "#F9A8B8", "#A8D8F0", "#B8E6B8", "#F26522", "#D9C6F0", "#FDFDF5", "#FFE08A"]; for (let i = 0; i < 46; i++) { const cx2 = 26 + ((i * 83) % 430) + ((i * 31) % 26), cy2 = 24 + ((i * 97) % 248) + ((i * 29) % 24), nw = 44 + (i % 5) * 12, nh = 34 + (i % 4) * 9; g.save(); g.translate(cx2, cy2); g.rotate(((i * 41) % 41 - 20) * 0.024); g.fillStyle = "rgba(60,50,30,0.30)"; g.fillRect(-nw / 2 + 2.5, -nh / 2 + 3.5, nw, nh); g.fillStyle = cols[i % 8]; g.fillRect(-nw / 2, -nh / 2, nw, nh); g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(-nw / 2, -nh / 2, nw, 6); if (i % 3 !== 2) { g.strokeStyle = "rgba(45,45,55,0.75)"; g.lineWidth = 3.4; for (let r = 0; r < 3; r++) { g.beginPath(); g.moveTo(-nw / 2 + 6, -nh / 2 + 13 + r * 8); g.lineTo(-nw / 2 + 6 + nw * (0.45 + ((i + r) % 4) * 0.13), -nh / 2 + 13 + r * 8); g.stroke(); } } g.restore(); } const ft = new THREE.CanvasTexture(cv); return ft; })();
   /* ===== Density pass: trim, thresholds, carpets, signage, clutter (wave 2) ===== */
   try {
     const zc = (id) => { const z = IMM_ZONES.find((zz) => zz.id === id); return { cx: w2uX(z.x + z.w / 2), cz: w2uZ(z.y + z.h / 2), w: z.w / 20, h: z.h / 20, n: w2uZ(z.y), s: w2uZ(z.y + z.h), wE: w2uX(z.x), eE: w2uX(z.x + z.w) }; };
@@ -3140,7 +3170,7 @@ function initThree() {
       carpet(z.cx, z.cz, 13, 7, 0x5E3833, 0);
       for (let x = z.cx - z.w / 2 + 1.2; x < z.cx + z.w / 2 - 0.8; x += 1.05) { const sl = box3(0.3, 3.6, 0.1, 0x8A6A4C, x, 2.3, z.n + 0.55); sl.material = walnutMat; }
       const glow2 = new THREE.Mesh(new THREE.PlaneGeometry(z.w - 2, 3.4), new THREE.MeshBasicMaterial({ color: 0xFF9A3C, transparent: true, opacity: 1.0 })); glow2.position.set(z.cx, 2.3, z.n + 0.42); T3.scene.add(glow2);
-      const defLight = new THREE.PointLight(0xFF9A3C, 9, 10, 1.6); defLight.position.set(z.cx, 2.4, z.n + 1.8); T3.scene.add(defLight);
+      const defLight = new THREE.PointLight(0xFF9A3C, 5, 8, 1.6); defLight.position.set(z.cx, 2.4, z.n + 1.1); T3.scene.add(defLight);
       const cred = box3(8, 0.95, 0.6, SW3.woodDark, z.cx, 0.98, z.s - 1.1); cred.material.map = T3.woodTex; cred.material.needsUpdate = true;
       const ctop = box3(8.3, 0.07, 0.75, SW3.woodDark, z.cx, 1.49, z.s - 1.1); ctop.material.map = T3.woodTex; ctop.material.needsUpdate = true;
       [-3, 0, 3].forEach((off, si) => { for (let b = 0; b < 2 + (si % 2); b++) box3(0.5, 0.07, 0.36, [0x7A4A3A, 0x2E4A6B, 0x51624A][(si + b) % 3], z.cx + off, 1.56 + b * 0.075, z.s - 1.1); });
