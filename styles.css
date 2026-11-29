@@ -517,7 +517,7 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .imm-zone .zsub{position:absolute;top:38px;left:16px;color:#a9bedd;font-size:12.5px;font-weight:600}
 .imm-portal{position:absolute;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#F26522,#d14e12);color:#fff;font-weight:800;font-size:13.5px;border-radius:12px;cursor:pointer;box-shadow:0 0 0 3px rgba(242,101,34,.35),0 0 26px rgba(242,101,34,.55);padding:6px;text-align:center;animation:portal-pulse 2.2s ease-in-out infinite;z-index:4}
 @keyframes portal-pulse{0%,100%{box-shadow:0 0 0 3px rgba(242,101,34,.35),0 0 18px rgba(242,101,34,.45)}50%{box-shadow:0 0 0 5px rgba(242,101,34,.5),0 0 32px rgba(242,101,34,.75)}}
-#immHud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;background:linear-gradient(rgba(11,21,38,.55),rgba(11,21,38,0));color:#fff;z-index:5}
+#immHud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;background:linear-gradient(rgba(11,21,38,.55),rgba(11,21,38,0));color:#fff;z-index:5;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .imm-hud-left{display:flex;gap:12px;align-items:baseline}
 .imm-hud-left b{font-size:16px}
 #immRoomLabel{color:#ffb98a;font-weight:700;font-size:13.5px}
@@ -565,3 +565,6 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 /* Walk pad clears the room card */
 #immPad{left:402px}
 @media (max-width:860px){#immPad{left:14px;bottom:196px}}
+
+#immVignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%, transparent 56%, rgba(10,18,32,.26) 100%);z-index:3}
+.hero-kicker{letter-spacing:.16em;text-transform:uppercase;font-size:12px;font-weight:800;color:var(--orange);margin:0 0 10px}

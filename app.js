@@ -2414,6 +2414,8 @@ function avTex(kind) {
   else { g.fillStyle = "#44536B"; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 2200; i++) { g.fillStyle = Math.random() < 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.09)"; g.fillRect(Math.random() * 128, Math.random() * 128, 1.4, 2.2); } g.fillStyle = "rgba(230,200,150,0.45)"; g.fillRect(62, 0, 2, 128); }
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; window.__avTex[kind] = t; return t;
 }
+let __shadowTex = null;
+function avatarShadowTex() { if (__shadowTex) return __shadowTex; const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"); const rg = g.createRadialGradient(64, 64, 6, 64, 64, 62); rg.addColorStop(0, "rgba(10,16,28,0.34)"); rg.addColorStop(1, "rgba(10,16,28,0)"); g.fillStyle = rg; g.fillRect(0, 0, 128, 128); __shadowTex = new THREE.CanvasTexture(c); return __shadowTex; }
 function makeAvatar3(styleIdx, name, isYou, build) {
   const st = AVATAR_STYLES[styleIdx % AVATAR_STYLES.length];
   const female = build === "female";
@@ -2460,6 +2462,8 @@ function makeAvatar3(styleIdx, name, isYou, build) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.2, 28), new THREE.MeshBasicMaterial({ color: 0xe3a008, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; grp.add(ring);
   }
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.62, 20), new THREE.MeshBasicMaterial({ map: avatarShadowTex(), transparent: true, depthWrite: false }));
+  sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; grp.add(sh);
   const label = labelSprite(name || "You", null, 5); label.position.y = 3.3; grp.add(label);
   const micB = badgeSprite("mic", false); micB.position.set(-0.78, 3.0, 0); grp.add(micB);
   const camB = badgeSprite("cam", false); camB.position.set(0.78, 3.0, 0); grp.add(camB);
@@ -2636,7 +2640,7 @@ function initThree() {
   woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; window.__woodTex = woodTex; T3.woodTex = woodTex;
   IMM_ZONES.forEach((z) => {
     const cx = w2uX(z.x + z.w / 2), cz = w2uZ(z.y + z.h / 2), w = z.w / 20, d = z.h / 20, col = ZONE3_COLORS[z.id];
-    const pad3 = box3(w, 0.5, d, ZONE3_FLOORS[z.id], cx, 0.25, cz); pad3.receiveShadow = true; const ft = floorTex.clone(); ft.needsUpdate = true; ft.repeat.set(Math.max(1, Math.round(w / 4)), Math.max(1, Math.round(d / 4))); pad3.material.map = ft; pad3.material.roughness = 0.85;
+    const pad3 = box3(w, 0.5, d, ZONE3_FLOORS[z.id], cx, 0.25, cz); pad3.receiveShadow = true; const ft = floorTex.clone(); ft.needsUpdate = true; ft.repeat.set(Math.max(1, Math.round(w / 4)), Math.max(1, Math.round(d / 4))); pad3.material.map = ft; pad3.material.roughness = 0.85; pad3.material.envMap = T3.envMap; pad3.material.envMapIntensity = 0.35;
     box3(w + 0.8, 0.28, d + 0.8, SW3.wallTrim, cx, 0.1, cz);
     const wallM = new THREE.MeshStandardMaterial({ color: SW3.wall, roughness: 0.96, bumpMap: avTex("fabric"), bumpScale: 0.008 });
     const mkWall = (ww, xx, zz, alongZ) => { const m = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? 0.3 : ww, 3.1, alongZ ? ww : 0.3), wallM); m.position.set(xx, 1.8, zz); T3.scene.add(m); };
@@ -2790,6 +2794,7 @@ function initThree() {
     T3.scene.add(trunks); T3.scene.add(canopies);
     // Hedges along the entrance plaza
     [[-11, 37.6], [11, 37.6], [-11, 45.6], [11, 45.6]].forEach(([hx, hz]) => { const hd = box3(13, 1.05, 1.1, 0x2e4a2a, hx, 0.45, hz); hd.castShadow = true; });
+    shrub3(-9.5, 38.2); shrub3(9.5, 38.2);
     // The entrance fountain: stone basin, reflective water, expanding rings
     const basin = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.4, 0.9, 26), new THREE.MeshStandardMaterial({ color: 0x9aa4b2, roughness: 0.8 }));
     basin.position.set(0, 0.42, 41.5); basin.castShadow = true; T3.scene.add(basin);
@@ -2918,8 +2923,8 @@ function initThree() {
     const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
     if (!orbiting && Math.hypot(dx, dy) < 6) return;
     if (!orbiting) { orbiting = true; dragStart = { x: e.clientX, y: e.clientY }; return; }
-    T3.yaw -= dx * 0.0052;
-    T3.pitch = Math.max(0.14, Math.min(1.15, T3.pitch + dy * 0.0032));
+    T3.yaw -= dx * 0.0075;
+    T3.pitch = Math.max(0.14, Math.min(1.15, T3.pitch + dy * 0.0045));
     T3.lastOrbit = performance.now();
     dragStart = { x: e.clientX, y: e.clientY };
   });
@@ -2955,6 +2960,7 @@ function swingWalk(av, moving, dt) {
   const s = moving ? Math.sin(av.phase) * 0.48 : 0;
   av.legL.rotation.x = s; av.legR.rotation.x = -s;
   av.armL.rotation.x = -s * 0.55; av.armR.rotation.x = s * 0.55;
+  av.grp.scale.y = moving ? 1 : 1 + Math.sin(av.phase * 2) * 0.006;
 }
 function threeLoop(t) {
   requestAnimationFrame(threeLoop);
