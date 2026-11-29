@@ -2453,6 +2453,52 @@ function ensurePilot() { return lazyAsset("assets-pilot.js"); }
 function ensureMaterials() { return lazyAsset("assets-materials.js"); }
 function loadK(name) { return ensureModels().then(() => new Promise((res, rej) => { const emb = window.GLB_MODELS && window.GLB_MODELS[name]; if (!emb) { rej(new Error("missing " + name)); return; } try { const bin = atob(emb); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); new THREE.GLTFLoader().parse(buf.buffer, "", (g) => res(g.scene), rej); } catch (e) { rej(e); } })); }
 function putK(name, x, y, z, ry, s) { loadK(name).then((sc) => { const c = sc.clone(); c.position.set(x, y, z); c.rotation.y = ry || 0; c.scale.setScalar(s || 2); c.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); T3.scene.add(c); }).catch((e) => { console.error("[SW] putK " + name, e); }); }
+/* Perf wave P5: instance one model across many placements (the Classroom's 8 identical stations). Falls back to plain putK per placement if anything fails */
+function putKInst(name, list) {
+  loadK(name).then((sc) => {
+    sc.updateMatrixWorld(true);
+    const prims = []; sc.traverse((o) => { if (o.isMesh) prims.push(o); });
+    if (!prims.length) throw new Error("no meshes in " + name);
+    prims.forEach((pm) => {
+      const im = new THREE.InstancedMesh(pm.geometry, pm.material, list.length);
+      const M = new THREE.Matrix4(), L = pm.matrixWorld.clone(), Sv = new THREE.Vector3();
+      list.forEach((t, i) => { const sc2 = t.s || 2; M.makeRotationY(t.ry || 0); M.scale(Sv.set(sc2, sc2, sc2)); M.setPosition(t.x, t.y, t.z); M.multiply(L); im.setMatrixAt(i, M); });
+      im.instanceMatrix.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; T3.scene.add(im);
+    });
+  }).catch((e) => { console.error("[SW] putKInst " + name, e); list.forEach((t) => putK(name, t.x, t.y, t.z, t.ry, t.s)); });
+}
+/* Perf wave P5: merge a static scene's meshes by material (the Classroom GLB: about 100 primitives down to one draw per material). Builds every merged mesh before touching the scene, so any failure leaves the original set exactly as it was */
+function mergeByMaterial(root) {
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const groups = new Map(); const meshes = [];
+  root.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  meshes.forEach((m) => { if (Array.isArray(m.material)) return; const k = m.material.uuid; if (!groups.has(k)) groups.set(k, { mat: m.material, items: [] }); groups.get(k).items.push(m); });
+  const made = [];
+  groups.forEach((g) => {
+    if (g.items.length < 2) return;
+    const key0 = Object.keys(g.items[0].geometry.attributes).sort().join(",");
+    if (!g.items.every((m) => Object.keys(m.geometry.attributes).sort().join(",") === key0)) return;
+    const hasIndex = !!g.items[0].geometry.index;
+    if (!g.items.every((m) => !!m.geometry.index === hasIndex)) return;
+    let vTotal = 0, iTotal = 0;
+    g.items.forEach((m) => { vTotal += m.geometry.attributes.position.count; iTotal += hasIndex ? m.geometry.index.count : m.geometry.attributes.position.count; });
+    const attrs = {}; Object.keys(g.items[0].geometry.attributes).forEach((nm) => { attrs[nm] = new Float32Array(vTotal * g.items[0].geometry.attributes[nm].itemSize); });
+    const idx = vTotal > 65535 ? new Uint32Array(iTotal) : new Uint16Array(iTotal);
+    let vOff = 0, iOff = 0; const M = new THREE.Matrix4(), NM = new THREE.Matrix3(), v = new THREE.Vector3();
+    g.items.forEach((m) => { const geo = m.geometry; M.multiplyMatrices(inv, m.matrixWorld); NM.getNormalMatrix(M);
+      Object.keys(attrs).forEach((nm) => { const a = geo.attributes[nm], out = attrs[nm];
+        for (let i = 0; i < a.count; i++) { if (a.itemSize === 3 && (nm === "position" || nm === "normal")) { v.fromArray(a.array, i * 3); if (nm === "position") v.applyMatrix4(M); else v.applyMatrix3(NM).normalize(); v.toArray(out, (vOff + i) * 3); } else { for (let j = 0; j < a.itemSize; j++) out[(vOff + i) * a.itemSize + j] = a.array[i * a.itemSize + j]; } } });
+      if (hasIndex) { const ia = geo.index.array; for (let i = 0; i < ia.length; i++) idx[iOff + i] = ia[i] + vOff; iOff += ia.length; } else { for (let i = 0; i < geo.attributes.position.count; i++) idx[iOff + i] = vOff + i; iOff += geo.attributes.position.count; }
+      vOff += geo.attributes.position.count; });
+    const merged = new THREE.BufferGeometry();
+    Object.keys(attrs).forEach((nm) => merged.setAttribute(nm, new THREE.BufferAttribute(attrs[nm], g.items[0].geometry.attributes[nm].itemSize)));
+    merged.setIndex(new THREE.BufferAttribute(idx, 1)); merged.computeBoundingSphere();
+    const mesh = new THREE.Mesh(merged, g.mat); mesh.castShadow = true; mesh.receiveShadow = true;
+    made.push({ mesh, items: g.items });
+  });
+  made.forEach(({ mesh, items }) => { items.forEach((m) => { if (m.parent) m.parent.remove(m); }); root.add(mesh); });
+  return made.length;
+}
 function dressClassroom(z, floorY) {
   const cxU = ((z.x + z.w / 2) - 1100) / 20, czU = ((z.y + z.h / 2) - 700) / 20;
   try {
@@ -2478,13 +2524,15 @@ function dressClassroom(z, floorY) {
   putK("k2-chair.glb", cxU, floorY + 0.5, czU - 6.3, 0, 2);
   const rows = [czU + 1.2, czU + 5.2];
   const xs = [cxU - 10.5, cxU - 5.2, cxU + 5.2, cxU + 10.5];
+  const stTable = [], stScreen = [], stKeys = [], stChair = [];
   rows.forEach((rz) => xs.forEach((sx) => {
-    putK("k2-table.glb", sx, floorY + 0.5, rz, 0, 2);
-    putK("k2-computerScreen.glb", sx, floorY + 1.02, rz - 0.3, 0, 2);
-    putK("k2-computerKeyboard.glb", sx, floorY + 1.02, rz + 0.42, 0, 2);
-    putK("k2-chair.glb", sx, floorY + 0.5, rz + 1.35, Math.PI, 2);
+    stTable.push({ x: sx, y: floorY + 0.5, z: rz, ry: 0, s: 2 });
+    stScreen.push({ x: sx, y: floorY + 1.02, z: rz - 0.3, ry: 0, s: 2 });
+    stKeys.push({ x: sx, y: floorY + 1.02, z: rz + 0.42, ry: 0, s: 2 });
+    stChair.push({ x: sx, y: floorY + 0.5, z: rz + 1.35, ry: Math.PI, s: 2 });
     (T3.seats = T3.seats || []).push({ x: sx, z: rz + 1.35, ry: Math.PI });
   }));
+  putKInst("k2-table.glb", stTable); putKInst("k2-computerScreen.glb", stScreen); putKInst("k2-computerKeyboard.glb", stKeys); putKInst("k2-chair.glb", stChair);
   putK("k2-plantSmall1.glb", cxU - 13.6, floorY, czU - 6.6, 0, 2);
   putK("k2-plantSmall1.glb", cxU + 13.6, floorY, czU - 6.6, 0, 2);
 }
@@ -2518,6 +2566,8 @@ function setupClassroom() {
           sc.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
           /* Wave C3 (look spec 3.6 fallback): the set's cyan furniture family is the most cartoony surface on campus; desaturate that hue band on its own materials only, never a scene-wide filter */
           try { const seenM = new Set(); sc.traverse((o) => { if (o.isMesh && o.material && o.material.color && !seenM.has(o.material)) { seenM.add(o.material); const hsl = {}; o.material.color.getHSL(hsl); if (hsl.h > 0.42 && hsl.h < 0.58 && hsl.s > 0.35) o.material.color.setHSL(hsl.h, hsl.s * 0.3, hsl.l); } }); } catch (e) { console.error("[SW] classroom recolor", e); }
+          /* Perf wave P5: merge the placed set by material. Runs after the south-wall removal and floor grounding above, with those transforms baked into the merged geometry; any failure keeps the original set */
+          try { const mergedCount = mergeByMaterial(sc); if (window.__swHealth) window.__swHealth.classroomMerged = mergedCount; } catch (e) { console.error("[SW] classroom merge", e); if (window.__swHealth) window.__swHealth.classroomMerged = "failed"; }
           T3.scene.add(sc);
           dressClassroom(z, floorY);
           document.body.dataset.classroom = "ok";
