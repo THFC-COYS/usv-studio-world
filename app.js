@@ -2472,7 +2472,9 @@ function dressClassroom(z, floorY) {
     const board = new THREE.Mesh(new THREE.PlaneGeometry(11, 3.4), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }));
     board.position.set(cxU, floorY + 2.9, czU - 6.99); T3.scene.add(board);
   } catch (e) { console.error("[SW] classroom board", e); }
-  putK("k2-table.glb", cxU, floorY + 0.5, czU - 5.2, 0, 2.2);
+  /* Wave C3: the teacher station graduates to the Quaternius desk and computer at the asset plan's classroom scales */
+  putK("q-desk.glb", cxU, floorY + 0.5, czU - 5.2, 0, 0.85);
+  putK("q-computer.glb", cxU, floorY + 1.28, czU - 5.2, 0, 0.55);
   putK("k2-chair.glb", cxU, floorY + 0.5, czU - 6.3, 0, 2);
   const rows = [czU + 1.2, czU + 5.2];
   const xs = [cxU - 10.5, cxU - 5.2, cxU + 5.2, cxU + 10.5];
@@ -2514,6 +2516,8 @@ function setupClassroom() {
           let floorY = 0;
           if (floorTop !== null) { sc.position.y -= (floorTop - 0.03); floorY = 0.03; }
           sc.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+          /* Wave C3 (look spec 3.6 fallback): the set's cyan furniture family is the most cartoony surface on campus; desaturate that hue band on its own materials only, never a scene-wide filter */
+          try { const seenM = new Set(); sc.traverse((o) => { if (o.isMesh && o.material && o.material.color && !seenM.has(o.material)) { seenM.add(o.material); const hsl = {}; o.material.color.getHSL(hsl); if (hsl.h > 0.42 && hsl.h < 0.58 && hsl.s > 0.35) o.material.color.setHSL(hsl.h, hsl.s * 0.3, hsl.l); } }); } catch (e) { console.error("[SW] classroom recolor", e); }
           T3.scene.add(sc);
           dressClassroom(z, floorY);
           document.body.dataset.classroom = "ok";
@@ -3250,8 +3254,8 @@ function initThree() {
     { const z = zc("defense");
       box3(7.4, 3.0, 0.12, 0x14181F, z.cx, 2.5, z.n + 0.55);
       const seal = new THREE.Mesh(new THREE.CircleGeometry(0.84, 26), new THREE.MeshStandardMaterial({ color: 0xF26522, roughness: 0.5, metalness: 0.25, emissive: 0xF26522, emissiveIntensity: 0.15 })); seal.position.set(z.cx, 4.6, z.n + 0.22); T3.scene.add(seal);
-      const dt1 = box3(8.2, 0.24, 2.7, SW3.woodDark, z.cx, 0.98, z.cz); dt1.material.map = woodTex; const dt2 = box3(7.2, 0.82, 2.2, SW3.woodDark, z.cx, 0.95, z.cz); dt2.material.map = woodTex;
-      [-3.2, 0, 3.2].forEach((ox) => { box3(0.72, 1.0, 0.72, SW3.slate, z.cx + ox, 1.0, z.cz - 2.1); box3(0.72, 1.0, 0.72, SW3.slate, z.cx + ox, 1.0, z.cz + 2.1); });
+      /* Wave C3: the box3 board table and slate stools are retired; the GLB wave places two Quaternius desks and six chairs at these same coordinates and seat positions */
+      const sealDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.03, 20), new THREE.MeshStandardMaterial({ color: SW3.gold, roughness: 0.35, metalness: 0.6 })); sealDisc.rotation.x = 0; sealDisc.position.set(z.cx, 1.295, z.cz); T3.scene.add(sealDisc);
       shrub3(z.eE - 1.6, z.s - 1.6);
     }
     // Learning Resource Center: reading tables, lamps, help desk
@@ -3438,13 +3442,14 @@ function initThree() {
       const dress = (m) => { m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return m; };
       const place = (name, x, y, z, ry, s) => loadG(name).then((gltf) => { const m = dress(gltf.scene.clone(true)); m.position.set(x, y, z); m.rotation.y = ry || 0; m.scale.setScalar(s || 2); T3.scene.add(m); return m; }).catch(() => {});
       const Z = {}; ["commons", "studioA", "studioB", "library", "gallery"].forEach((id) => Z[id] = zcG(id));
-      // Commons sofa clusters: modeled furniture swaps in, primitives retire on arrival
-      [[-6.5, 2.5, 0.5], [6.5, 2.5, -0.5], [0, -6.8, 0]].forEach(([ox, oz, ry]) => {
+      // Commons sofa clusters: modeled furniture swaps in, primitives retire on arrival. Wave C3: Quaternius CC0 hero set at the asset plan's per-model scales (never the Kenney blanket)
+      [[-6.5, 2.5, 0.5], [6.5, 2.5, -0.5], [0, -6.8, 0]].forEach(([ox, oz, ry], ci) => {
         const gx = Z.commons.cx + ox, gz = Z.commons.cz + oz;
         const prim = T3.scene.children.find((c) => c.isGroup && Math.abs(c.position.x - gx) < 0.1 && Math.abs(c.position.z - gz) < 0.1);
         const grp = new THREE.Group(); grp.position.set(gx, 0.5, gz); grp.rotation.y = ry; T3.scene.add(grp);
-        const addTo = (name, lx, lz, lry, s, hidePrim) => loadG(name).then((gltf) => { const m = dress(gltf.scene.clone(true)); m.position.set(lx, 0, lz); m.rotation.y = lry || 0; m.scale.setScalar(s || 2); grp.add(m); if (hidePrim && prim) prim.visible = false; }).catch(() => {});
-        addTo("sofa.glb", 0, 0, 0, 2, true); addTo("coffee-table.glb", 0, 1.72, 0, 2); addTo("armchair.glb", 2.7, 1.1, -0.7, 2);
+        const addTo = (name, lx, lz, lry, s, hidePrim, yOff) => loadG(name).then((gltf) => { const m = dress(gltf.scene.clone(true)); m.position.set(lx, yOff || 0, lz); m.rotation.y = lry || 0; m.scale.setScalar(s || 2); grp.add(m); if (hidePrim && prim) prim.visible = false; }).catch(() => {});
+        if (ci === 2) addTo("q-sofa.glb", 0, 0, 0, 0.59, true, 0.02); else addTo("q-couch.glb", 0, 0, 0, 0.45, true);
+        addTo("coffee-table.glb", 0, 1.72, 0, 2); addTo("q-couch-small.glb", 2.7, 1.1, -0.7, 0.45);
       });
       // The greeter: a rigged, idle-animated modeled character at the Commons door
       loadG("avatar-pilot.glb").then((gltf) => { const m = dress(gltf.scene); m.scale.setScalar(1.75 / 2.85); m.position.set(Z.commons.cx + 3.5, 0.5, Z.commons.s - 2.4); m.rotation.y = Math.PI; T3.scene.add(m); if (gltf.animations && gltf.animations.length) { const mx = new THREE.AnimationMixer(m); const idle = gltf.animations.find((c) => /idle/i.test(c.name)) || gltf.animations[0]; mx.clipAction(idle).play(); T3.mixer = mx; } }).catch(() => {});
@@ -3456,12 +3461,12 @@ function initThree() {
       place("floor-lamp.glb", Z.commons.cx - 10.8, 0.5, Z.commons.cz - 6.5, 0, 2); place("floor-lamp.glb", Z.commons.cx + 10.8, 0.5, Z.commons.cz - 6.5, 0, 2);
       place("bench.glb", Z.commons.cx - 7, 0.5, Z.commons.s - 1.8, Math.PI, 2); place("bench.glb", Z.commons.cx + 7, 0.5, Z.commons.s - 1.8, Math.PI, 2);
       place("round-table.glb", Z.commons.cx, 0.5, Z.commons.cz - 4.4, 0, 2.6);
-      // Library armchairs and a west-wall shelf run
-      place("armchair.glb", Z.library.cx - 5.5, 0.5, Z.library.s - 2.5, Math.PI, 2); place("armchair.glb", Z.library.cx + 5.5, 0.5, Z.library.s - 2.5, Math.PI, 2);
-      for (let i = 0; i < 3; i++) place("bookshelf.glb", Z.library.wE + 0.75, 0.5, Z.library.cz - 4 + i * 3.4, Math.PI / 2, 2);
-      // Modeled chairs at the Venture desk stations and every Game Dev station
-      [[-7, 2], [6, 3], [0, -4]].forEach(([ox, oz]) => place("office-chair.glb", Z.studioA.cx + ox, 0.5, Z.studioA.cz + oz + 1.15, Math.PI, 2));
-      [-3.6, 3.6].forEach((oz) => { for (let i = 0; i < 4; i++) place("office-chair.glb", Z.studioB.cx - 8.4 + i * 5.6, 0.5, Z.studioB.cz + oz + (oz < 0 ? -1.15 : 1.15), oz < 0 ? 0 : Math.PI, 2); });
+      // Library armchairs and a west-wall shelf run (Wave C3: Quaternius set)
+      place("q-couch-small.glb", Z.library.cx - 5.5, 0.5, Z.library.s - 2.5, Math.PI, 0.45); place("q-couch-small.glb", Z.library.cx + 5.5, 0.5, Z.library.s - 2.5, Math.PI, 0.45);
+      for (let i = 0; i < 3; i++) place("q-bookcase.glb", Z.library.wE + 0.75, 0.5, Z.library.cz - 4 + i * 3.4, Math.PI / 2, 0.56);
+      // Modeled chairs at the Venture desk stations and every Game Dev station (Wave C3: one chair language campus-wide)
+      [[-7, 2], [6, 3], [0, -4]].forEach(([ox, oz]) => place("q-office-chair.glb", Z.studioA.cx + ox, 0.5, Z.studioA.cz + oz + 1.15, Math.PI, 0.93));
+      [-3.6, 3.6].forEach((oz) => { for (let i = 0; i < 4; i++) place("q-office-chair.glb", Z.studioB.cx - 8.4 + i * 5.6, 0.5, Z.studioB.cz + oz + (oz < 0 ? -1.15 : 1.15), oz < 0 ? 0 : Math.PI, 0.93); });
       // Gallery entry plants
       place("potted-plant.glb", Z.gallery.wE + 1.6, 0.5, Z.gallery.s - 1.6, 0, 2); place("potted-plant.glb", Z.gallery.eE - 1.6, 0.5, Z.gallery.s - 1.6, 0, 2);
     }
@@ -3470,29 +3475,32 @@ function initThree() {
   try {
     if (THREE.GLTFLoader) {
       const zcW = (id) => { const z = IMM_ZONES.find((zz) => zz.id === id); return { cx: w2uX(z.x + z.w / 2), cz: w2uZ(z.y + z.h / 2), w: z.w / 20, h: z.h / 20, n: w2uZ(z.y), s: w2uZ(z.y + z.h), wE: w2uX(z.x), eE: w2uX(z.x + z.w) }; };
-      const C = zcW("commons"), V = zcW("studioA"), G = zcW("studioB"), L = zcW("library"), R = zcW("critique");
+      const C = zcW("commons"), V = zcW("studioA"), G = zcW("studioB"), L = zcW("library"), R = zcW("critique"), D = zcW("defense");
       const loader2 = new THREE.GLTFLoader();
       const dec2 = (b64) => { const bin = atob(b64); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return buf.buffer; };
       const cache2 = {};
       const load2 = (name) => { if (!cache2[name]) cache2[name] = ensureModels().then(() => new Promise((res, rej) => { const emb = window.GLB_MODELS && window.GLB_MODELS[name]; if (emb) { try { loader2.parse(dec2(emb), "", res, rej); } catch (e) { rej(e); } } else rej(new Error("not embedded")); })); return cache2[name]; };
       const place2 = (name, x, y, z, ry, s) => load2(name).then((gltf) => { const m = gltf.scene.clone(true); m.position.set(x, y, z); m.rotation.y = ry || 0; m.scale.setScalar(s || 2); m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); T3.scene.add(m); return m; }).catch(() => {});
-      place2("k2-kitchenFridge.glb", C.cx + 0.4, 0.5, C.n + 0.85, 0, 2);
-      place2("k2-kitchenCabinet.glb", C.cx + 2.1, 0.5, C.n + 0.8, 0, 2); place2("k2-kitchenCabinet.glb", C.cx + 3.8, 0.5, C.n + 0.8, 0, 2);
-      place2("k2-kitchenStove.glb", C.cx + 5.5, 0.5, C.n + 0.8, 0, 2);
-      place2("k2-kitchenCabinetUpper.glb", C.cx + 2.1, 2.45, C.n + 0.55, 0, 2); place2("k2-kitchenCabinetUpper.glb", C.cx + 3.8, 2.45, C.n + 0.55, 0, 2); place2("k2-kitchenCabinetUpper.glb", C.cx + 5.5, 2.45, C.n + 0.55, 0, 2);
-      place2("k2-kitchenCoffeeMachine.glb", C.cx - 5.2, 1.6, C.n + 1.1, 0.4, 3);
+      /* Wave C3: the residential kitchenette is retired (it read apartment, not campus). The coffee moment survives as a coffee bar: one Quaternius desk on the north wall with the existing machine on top */
+      place2("q-desk.glb", C.cx + 2.9, 0.5, C.n + 0.85, 0, 0.85);
+      place2("k2-kitchenCoffeeMachine.glb", C.cx + 2.9, 1.28, C.n + 0.85, 0, 2);
       place2("k2-sideTable.glb", C.cx - 2.6, 0.5, C.cz - 6.6, 0, 2); place2("k2-sideTable.glb", C.cx + 2.6, 0.5, C.cz - 6.6, 0, 2);
       load2("k2-ceilingFan.glb").then((gltf) => { const fan = gltf.scene; fan.position.set(C.cx, 8.55, C.cz); fan.scale.setScalar(3); fan.traverse((o) => { if (o.isMesh) o.castShadow = true; }); T3.scene.add(fan); (T3.fans = T3.fans || []).push(fan); }).catch(() => {});
-      place2("desk.glb", V.cx - 6, 0.5, V.cz - 5.5, 0, 2); place2("desk.glb", V.cx + 5, 0.5, V.cz - 5.5, 0, 2);
+      place2("q-desk.glb", V.cx - 6, 0.5, V.cz - 5.5, 0, 0.85); place2("q-desk.glb", V.cx + 5, 0.5, V.cz - 5.5, 0, 0.85);
+      /* Wave C3: Defense Room gets its first modeled furniture: two bookcases flanking the slat wall from the side walls, and chairs at the six registered seats (the box3 table and stools retire in the dressing pass) */
+      place2("q-bookcase.glb", D.wE + 0.6, 0.5, D.n + 1.3, Math.PI / 2, 0.56); place2("q-bookcase.glb", D.eE - 0.6, 0.5, D.n + 1.3, -Math.PI / 2, 0.56);
+      [-3.2, 0, 3.2].forEach((ox) => { place2("q-chair.glb", D.cx + ox, 0.5, D.cz - 2.1, 0, 0.54); place2("q-chair.glb", D.cx + ox, 0.5, D.cz + 2.1, Math.PI, 0.54); });
+      place2("q-desk.glb", D.cx - 0.78, 0.5, D.cz, 0, 0.85); place2("q-desk.glb", D.cx + 0.78, 0.5, D.cz, 0, 0.85);
       place2("desk-lamp.glb", V.cx - 6.7, 2.0, V.cz - 5.7, 0, 2); place2("desk-lamp.glb", V.cx + 4.3, 2.0, V.cz - 5.7, 0, 2);
       place2("k2-radio.glb", V.cx + 5.6, 2.0, V.cz - 5.6, 0.6, 2);
       place2("k2-plantSmall1.glb", V.cx - 5.2, 2.0, V.cz - 5.8, 0, 2); place2("k2-plantSmall1.glb", V.cx + 5.9, 2.0, V.cz - 5.3, 0, 2);
       const tvp = box3(0.12, 3.4, 4.6, 0xC8A97A, G.eE - 0.35, 1.9, G.cz + 6.8); place2("k2-televisionModern.glb", G.eE - 0.75, 1.7, G.cz + 6.8, -Math.PI / 2, 2.6);
-      [-3.6, 3.6].forEach((oz) => { for (let i = 0; i < 4; i++) { const x = G.cx - 8.4 + i * 5.6, north = oz < 0; place2("k2-computerScreen.glb", x - 0.3, 1.02, G.cz + oz + (north ? 0.25 : -0.25), north ? Math.PI : 0, 2); place2("k2-computerKeyboard.glb", x - 0.3, 1.02, G.cz + oz + (north ? -0.45 : 0.45), north ? Math.PI : 0, 2); } });
+      /* Wave C3: one merged Quaternius computer per Game Dev station replaces the screen and keyboard pair */
+      [-3.6, 3.6].forEach((oz) => { for (let i = 0; i < 4; i++) { const x = G.cx - 8.4 + i * 5.6, north = oz < 0; place2("q-computer.glb", x - 0.3, 1.02, G.cz + oz + (north ? 0.25 : -0.25), north ? Math.PI : 0, 0.55); } });
       place2("k2-table.glb", L.cx, 0.5, L.s - 4.5, 0, 2);
-      place2("k2-chair.glb", L.cx - 1.2, 0.5, L.s - 5.35, 0, 2); place2("k2-chair.glb", L.cx + 1.2, 0.5, L.s - 3.35, Math.PI, 2);
+      place2("q-chair.glb", L.cx - 1.2, 0.5, L.s - 5.35, 0, 0.54); place2("q-chair.glb", L.cx + 1.2, 0.5, L.s - 3.35, Math.PI, 0.54);
       place2("desk-lamp.glb", L.cx + 0.8, 2.0, L.s - 4.6, 0, 2);
-      [-2.6, 0, 2.6].forEach((oz) => place2("k2-chair.glb", R.cx + 3.8, 0.5, R.cz + oz, -Math.PI / 2, 2));
+      [-2.6, 0, 2.6].forEach((oz) => place2("q-chair.glb", R.cx + 3.8, 0.5, R.cz + oz, -Math.PI / 2, 0.54));
       ["k2-flower_redA.glb", "k2-flower_yellowA.glb", "k2-flower_purpleA.glb"].forEach((f, ci) => { for (let k = 0; k < 4; k++) { const an = (ci * 4 + k) / 12 * Math.PI * 2 + 0.3; place2(f, Math.cos(an) * 4.3, 0.0, 41.5 + Math.sin(an) * 4.3, an, 3.6); } });
       [[-20, 20], [18, 24], [-44, -8], [46, 20], [-20, -34], [19, -34], [8, 36], [-8, 36]].forEach(([gx, gz], gi) => place2("k2-grass_large.glb", gx, -0.03, gz, gi * 0.8, 2));
       place2("k2-rock_largeA.glb", -32, -0.03, 36, 0.7, 2.2); place2("k2-rock_smallA.glb", 30, -0.03, 40, 0, 2); place2("k2-rock_smallA.glb", -24, -0.03, -34, 2, 2);
