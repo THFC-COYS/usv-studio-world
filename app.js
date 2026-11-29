@@ -1973,7 +1973,7 @@ function renderClassroom() {
   const boardHtml = posts.length ? posts.map((p) => `<div class="board-post" style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:rgba(255,255,255,0.03)">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:10.5px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:2px 8px;border-radius:99px;background:${p.type === "Syllabus" ? "#f26522" : p.type === "Lecture" ? "#274690" : "#2e7d4f"};color:#fff">${escHtml(p.type || "Post")}</span><strong style="font-size:14.5px">${escHtml(p.title)}</strong><span style="font-size:11.5px;color:var(--muted);margin-left:auto">${String(p.created_at || "").slice(0, 10)}</span>${currentSession && p.owner === currentSession.user.id ? `<button class="btn small" data-delpost="${p.id}" type="button">Remove</button>` : ""}</div>
       ${p.note ? `<p style="font-size:13.5px;line-height:1.55;margin-top:6px">${escHtml(p.note).replace(/\n/g, "<br>")}</p>` : ""}
-      ${p.file_url ? `<p style="margin-top:6px"><a href="${escHtml(p.file_url)}" target="_blank" rel="noopener" style="color:#8ab4ff;font-size:13px">Open the link</a></p>` : ""}
+      ${p.file_url ? (String(p.file_url).indexOf("file:") === 0 ? `<p style="margin-top:6px"><button class="btn small" data-classfile="${escHtml(String(p.file_url).slice(5))}" type="button">Download the file</button></p>` : `<p style="margin-top:6px"><a href="${escHtml(p.file_url)}" target="_blank" rel="noopener" style="color:#8ab4ff;font-size:13px">Open the link</a></p>`) : ""}
     </div>`).join("") : `<p style="font-size:13px;color:var(--muted);line-height:1.6">${signedIn ? "Nothing on the board yet. This is where the syllabus, lecture notes, and hints for this class will appear." : "Sign in to see this class board: the syllabus, lectures, and hints from the instructor."}</p>`;
   const stage = occ.__stage;
   const seatsHtml = ROWS.map((r) => `<div class="seat-row">${Array.from({ length: PER_ROW }, (_, i) => {
@@ -2033,6 +2033,16 @@ function renderClassroom() {
     else showToast("That post did not save. Try again.");
     renderClassroom();
   });
+  view.querySelectorAll("[data-classfile]").forEach((b) => b.addEventListener("click", () => {
+    const name = b.dataset.classfile;
+    const b64 = window.CLASS_FILES && window.CLASS_FILES[name];
+    if (!b64) { showToast("That file is not on the shelf yet."); return; }
+    const bin = atob(b64); const buf = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([buf], { type: "application/pdf" }));
+    const aEl = document.createElement("a"); aEl.href = url; aEl.download = name; aEl.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }));
   view.querySelectorAll("[data-delpost]").forEach((b) => b.addEventListener("click", async () => {
     const id = b.dataset.delpost;
     await sb.from("resources").delete().eq("id", id);
