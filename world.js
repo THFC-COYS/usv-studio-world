@@ -249,6 +249,13 @@ function setAuthMode(m) {
 }
 $("tabLogin").addEventListener("click", () => setAuthMode("login"));
 $("tabSignup").addEventListener("click", () => setAuthMode("signup"));
+/* A successful auth ALWAYS ends in enterCampus, the one enter path (the old
+   guest button used it too). Profile loading is best-effort: if it stumbles,
+   the session still enters; a signed-in user must never be left at the gate. */
+async function enterWith(session) {
+  try { await applySession(session); } catch (e) { swFail("auth:apply", e); }
+  enterCampus();
+}
 $("authForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const email = $("authEmail").value.trim(), password = $("authPassword").value;
@@ -264,13 +271,12 @@ $("authForm").addEventListener("submit", async (e) => {
         if (role === "Faculty") await sb.from("offices").insert({ owner: data.user.id, name, title: "Faculty, University of Silicon Valley" });
       }
       if (!data.session) { msg.textContent = "Account created. Log in to enter."; setAuthMode("login"); return; }
-      await applySession(data.session);
+      await enterWith(data.session);
     } else {
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) { msg.textContent = error.message; return; }
-      await applySession(data.session);
+      await enterWith(data.session);
     }
-    enterCampus();
   } catch (err) { msg.textContent = "Sign-in failed. Please try again."; }
 });
 $("forgotBtn").addEventListener("click", async () => {
@@ -300,8 +306,16 @@ async function applySession(session) {
   if (typeof renderHallway3D === "function") guard("hall:refresh", renderHallway3D);
 }
 if (sb) {
-  sb.auth.getSession().then(({ data }) => applySession(data.session)).catch(() => {});
-  sb.auth.onAuthStateChange((event, session) => { applySession(session); });
+  /* Session restore: a valid stored session enters the campus directly; the
+     gate never renders over the world for a signed-in user. */
+  sb.auth.getSession().then(async ({ data }) => {
+    if (data.session) await enterWith(data.session);
+    else applySession(null);
+  }).catch(() => {});
+  sb.auth.onAuthStateChange((event, session) => {
+    applySession(session);
+    if (session && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) enterCampus();
+  });
 }
 $("signOutBtn").addEventListener("click", async () => { if (sb) await sb.auth.signOut(); await applySession(null); exitCampus(); });
 
@@ -320,7 +334,14 @@ $("exitBtn").addEventListener("click", exitCampus);
 function enterCampus() {
   if (IMM.open) return;
   IMM.open = true;
-  $("gate").hidden = true; $("hud").hidden = false; $("immHint").hidden = false;
+  const gateEl = $("gate");
+  gateEl.hidden = true; gateEl.style.display = "none"; // attribute, inline style, and the [hidden] CSS reset: three locks on the same door
+  $("hud").hidden = false; $("immHint").hidden = false;
+  try { // boot check, every entry: the gate must be truly gone, not just flagged
+    const gd = window.getComputedStyle(gateEl).display;
+    if (gd !== "none") swFail("gate:not-hidden", new Error("gate computed display is " + gd + " after enter"));
+    else window.__swHealth.gate = "hidden-on-enter";
+  } catch (e) {}
   const z = ZONES[0];
   IMM.x = IMM.tx = z.spawn.x; IMM.y = IMM.ty = z.spawn.y; IMM.dirX = z.face.x; IMM.dirY = z.face.y; IMM.yaw = Math.atan2(z.face.x, z.face.y); T3.camYaw = IMM.yaw; T3.camSnap = true;
   IMM.zone = null;
@@ -333,7 +354,9 @@ function enterCampus() {
 }
 function exitCampus() {
   IMM.open = false;
-  $("gate").hidden = false; $("hud").hidden = true; $("immHint").hidden = true;
+  const gateEl = $("gate");
+  gateEl.style.display = ""; gateEl.hidden = false;
+  $("hud").hidden = true; $("immHint").hidden = true;
   $("gl").hidden = true; $("map2d").hidden = true; $("roomCard").hidden = true;
   closeSheet();
 }
@@ -1200,7 +1223,7 @@ function openSheet(kind, title) {
   $("sheet").hidden = false;
   if (kind === "commons") renderCommonsPanel();
   else if (kind === "faculty") renderFacultyPanel();
-  else if (kind === "classrooms") renderClassroom();
+  else if (kind === "classrooms") { renderClassroom(); refetchBoardIfStale(); }
 }
 function closeSheet() { $("sheet").hidden = true; sheetKind = null; }
 $("sheetClose").addEventListener("click", closeSheet);
@@ -1451,14 +1474,47 @@ const ROWS = ["A", "B", "C", "D"], PER_ROW = 6;
 const classState = {}, mySeats = {}, stageState = {}, classChannels = {}, classPosts = {};
 let currentClass = "mission", classPostsLoaded = false;
 function youtubeId(url) { const m = /[?&]v=([\w-]{6,})|youtu\.be\/([\w-]{6,})|\/embed\/([\w-]{6,})/.exec(url || ""); return m ? (m[1] || m[2] || m[3]) : null; }
+/* The class board load must survive this project's intermittent dropped
+   connections: the old single fetch read an empty result as an empty board
+   and never tried again, so a dropped connection at entry meant a stocked
+   board rendered as "Nothing posted yet." Three attempts with backoff, an
+   honest loaded flag, and a re-fetch whenever the panel opens on a load that
+   failed or came back empty. The board data itself is not the problem. */
+let classPostsOk = false, classPostsFetchAt = 0;
+async function loadClassPosts() {
+  if (!sb) return false;
+  classPostsFetchAt = Date.now();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await sb.from("resources").select("*").in("office_name", ["classroom:mission", "classroom:arcade"]).order("created_at", { ascending: false });
+      if (res.error) throw res.error;
+      const fresh = {};
+      (res.data || []).forEach((p) => { const id = String(p.office_name).split(":")[1]; (fresh[id] = fresh[id] || []).push(p); });
+      for (const k of Object.keys(classPosts)) delete classPosts[k];
+      Object.assign(classPosts, fresh);
+      classPostsLoaded = true;
+      classPostsOk = (res.data || []).length > 0;
+      if (window.__swHealth) window.__swHealth.boardPosts = (res.data || []).length;
+      return true;
+    } catch (e) {
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
+    }
+  }
+  classPostsLoaded = false;
+  swFail("board:load", new Error("class board fetch failed after 3 attempts"));
+  return false;
+}
+async function refetchBoardIfStale() {
+  if (!sb || (classPostsLoaded && classPostsOk)) return;
+  if (Date.now() - classPostsFetchAt < 4000) return; // debounce: panel opens and tab clicks share one retry
+  if (await loadClassPosts() && sheetKind === "classrooms") renderClassroom();
+}
 async function initClassrooms() {
   if (!sb) return;
   const { data } = await sb.from("classroom_state").select("*");
   (data || []).forEach((r) => { classState[r.classroom_id] = r; });
   sb.channel("classroom-state-rt").on("postgres_changes", { event: "UPDATE", schema: "public", table: "classroom_state" }, (p) => { classState[p.new.classroom_id] = p.new; if (sheetKind === "classrooms") renderClassroom(); }).subscribe();
-  const postsRes = await sb.from("resources").select("*").in("office_name", ["classroom:mission", "classroom:arcade"]).order("created_at", { ascending: false });
-  (postsRes.data || []).forEach((p) => { const id = String(p.office_name).split(":")[1]; (classPosts[id] = classPosts[id] || []).push(p); });
-  classPostsLoaded = true;
+  await loadClassPosts();
   for (const c of CLASSROOMS) joinClassChannel(c.id);
 }
 function joinClassChannel(id) {
@@ -1511,7 +1567,7 @@ async function renderClassroom() {
     + (isFac ? '<form class="board-form" id="postForm"><select id="postKind"><option>Syllabus</option><option>Lecture</option><option>Hint</option></select><input id="postTitle" placeholder="Post title"><input id="postLink" placeholder="Link (optional)"><textarea id="postBody" placeholder="The post itself"></textarea><button class="btn" type="submit">Post to the board</button></form>' : "")
     + "</div>";
   body.innerHTML = h;
-  body.querySelectorAll("[data-cls]").forEach((b) => b.addEventListener("click", () => { currentClass = b.dataset.cls; renderClassroom(); }));
+  body.querySelectorAll("[data-cls]").forEach((b) => b.addEventListener("click", () => { currentClass = b.dataset.cls; renderClassroom(); refetchBoardIfStale(); }));
   body.querySelectorAll("[data-seat]").forEach((b) => b.addEventListener("click", async () => {
     const id = b.dataset.seat;
     mySeats[c.id] = mySeats[c.id] === id ? null : id;

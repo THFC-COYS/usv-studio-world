@@ -7,6 +7,11 @@
   --shadow: 0 10px 34px rgba(15, 32, 64, .16);
 }
 * { box-sizing: border-box; }
+/* The hidden attribute is law. Author display rules on #gate, #hud, and #sheet
+   (all display:flex) outrank the UA stylesheet's [hidden] rule, which is how a
+   signed-in session once ended up trapped behind a gate that had "hidden"
+   set on it. This reset makes hidden mean hidden, everywhere, always. */
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
 body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #E9E6DC; overflow: hidden; }
 button { font: inherit; }
