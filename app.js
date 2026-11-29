@@ -36,24 +36,10 @@ const camSVG = (on) => `<svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="12.5
 
 /* ---------- Rooms / zones ---------- */
 const ZONES = [
-  { id: "studioA", name: "Venture Studio", x: 2,  y: 4,  w: 30, h: 42 },
-  { id: "simlab",  name: "Simulation Lab",    x: 34, y: 4,  w: 32, h: 22 },
-  { id: "studioB", name: "Game Dev Lab",   x: 68, y: 4,  w: 30, h: 42 },
-  { id: "commons", name: "The Commons",       x: 34, y: 30, w: 32, h: 42 },
-  { id: "critique",name: "Critique Wall",     x: 2,  y: 52, w: 30, h: 44 },
-  { id: "defense", name: "Defense Room",      x: 68, y: 52, w: 30, h: 44 },
-  { id: "library", name: "Learning Resource Center",           x: 34, y: 76, w: 15, h: 20 },
-  { id: "gallery", name: "The Gallery",       x: 51, y: 76, w: 15, h: 20 },
-];
-const ROOMS = {
-  studioA: { sub: "Crew workspace", body: "ENT 595 venture crews build here. Desks are persistent: your board, your ledger, and your half-built product stay exactly where you left them, because the studio never closes.", pinned: ["LockerBite pilot board, Week 4 build", "Wholly safety-check prototype, in critique", "Quarter Moon Studio release wall"], next: "Build Night, tonight 6:30 PM PT", agent: "Studio Steward (keeps boards, files, and deadlines in order)" },
-  studioB: { sub: "Crew workspace", body: "Modeled on the real campus game development labs. Playtests run in the open, and other crews wander in to test builds the way visitors wander into a real studio.", pinned: ["CTY recompiler, coming-soon page live", "Level blockout, playable in browser", "Audio crew mix board, v3"], next: "Open playtest, Thursday 5:00 PM PT", agent: "Playtest Runner (recruits testers, logs sessions)" },
-  simlab: { sub: "Embodied practice", body: "Simulations no physical campus can afford: negotiate with an AI board that remembers last week, run a virtual company on live market data, rehearse the hard conversation where failure is cheap.", pinned: ["Term-sheet negotiation, round 3", "Dining-manager objection simulator", "Founder defense rehearsal room"], next: "Negotiation ladder, Wednesday 4:00 PM PT", agent: "Simulation Director (runs scenarios, keeps score honestly)" },
-  commons: { sub: "The hallway, rebuilt", body: "The social center of the campus. Serendipity is designed in: you cross paths here, overhear a critique, get pulled into a playtest. Presence is ambient, so the place feels inhabited, not archived.", pinned: ["Demo Friday lineup forming", "New crew introductions wall", "City chapter meetups: San Jose, Phoenix, Austin"], next: "Founder standup, daily 9:00 AM PT", agent: "Commons Host (introduces people who should meet)" },
-  critique: { sub: "Witness", body: "Work goes on the wall before it is finished, on purpose. Crews pin builds for structured critique from peers, journeymen, and faculty. Critique is the social fabric of the place.", pinned: ["14 builds pinned this week", "Critique rubric: claim, evidence, next step", "Journeyman office hours at the wall"], next: "Critique Hour, today 12:00 PM PT", agent: "Wall Keeper (schedules critique, archives the notes)" },
-  defense: { sub: "Judgment", body: "Gates and defenses happen here, chaired by faculty, in front of practitioner juries. This is where mastery is proved by work and defense, and where the record gets sealed.", pinned: ["Pivot Gate defenses, Week 6", "Jury roster: founders, operators, alumni", "Defense recordings enter the Proof Ledger"], next: "Public defense, Friday 3:00 PM PT", agent: "Defense Clerk (schedules juries, seals the record)" },
-  library: { sub: "The personal shelf", body: "USV's Learning Resource Center, rebuilt as a place: not a database login, but a reading room where each student's shelf is curated by their tutor and their faculty, one click from the studio floor.", pinned: ["Market data terminals", "Exemplar defenses from prior cohorts", "Citation and evidence help desk"], next: "Research clinic, Tuesday 2:00 PM PT", agent: "Shelf Curator (builds each student's reading shelf)" },
-  gallery: { sub: "The audience is in the room", body: "Finished and in-progress work, public by default. Employers, alumni, and other cohorts walk this floor. Quality stops needing to be policed when the audience is real.", pinned: ["This term's public outcome record", "Employer walk-throughs every Friday", "Alumni picks of the week"], next: "Employer gallery walk, Friday 11:00 AM PT", agent: "Gallery Guide (routes employer interest to crews)" },
+  { id: "studioA", name: "The Cogswell Center", x: 2,  y: 4,  w: 30, h: 42 },
+  { id: "commons", name: "The Commons",       x: 36, y: 4,  w: 32, h: 42 },
+];const ROOMS = {
+  studioA: { sub: "Crews, boards, and defenses", body: "The Cogswell Center: the working heart of the building. Venture crews keep their stations here, work goes up on the critique wall in the open, and defenses are witnessed at the board table in front of people whose judgment the crews respect. The Convening room attached to the Center seats the whole cohort when a guest or a gate needs everyone in one place.", pinned: ["Critique wall: builds pinned in the open", "Board Meeting, Tuesdays 6:30 PM PT", "Defenses witnessed here, record sealed to the Proof Ledger"], next: "Board Meeting, Tuesday 6:30 PM PT", agent: "Center Steward (keeps boards, walls, and the defense calendar in order)" },  commons: { sub: "The hallway, rebuilt", body: "The social center of the campus. Serendipity is designed in: you cross paths here, overhear a critique, get pulled into a playtest. Presence is ambient, so the place feels inhabited, not archived.", pinned: ["Demo Friday lineup forming", "Student work on the Commons wall", "The reading corner: shelves and tutor help", "City chapter meetups: San Jose, Phoenix, Austin"], next: "Founder standup, daily 9:00 AM PT", agent: "Commons Host (introduces people who should meet)" },
   classroom: { sub: "Mission Control · ENT 595", body: "The Founder Residency meets here: rows facing the board, a teacher desk, and the week's rhythm on the wall. Content lives with the tutor all week; this room is where humans gather to be mentored and witnessed. The class board, with the syllabus, the lecture, and the hints, opens from the button on this card.", pinned: ["Topic 4: The Operating Report", "Tue Board Meeting · Thu Build Lab", "Operating Report due Sunday, 11:59 PM PT"], next: "Board Meeting, Tuesday 6:30 PM PT", agent: "Class Steward (keeps the board, the seats, and the rhythm)" },
   faculty: { sub: "Offices, office hours, digital twins", body: "A real hallway: doors on both sides, a name plate on every door, and an office behind each one. Walk up to a door and open it for that office's board, shelf, and chartered digital twin. Greg's office at the north end is a real room: step in and meet the twin demo standing by the desk.", pinned: ["Doors open the office panels", "Greg's office: the twin demo, in the room", "Office hours on every plate"], next: "Office hours: Mondays and Fridays, 11 AM to 12 PM PT", agent: "Receptionist (routes you to the right door, books the human)" },
 };
@@ -84,16 +70,9 @@ const shelfSVG = `<svg width="70" height="44" viewBox="0 0 70 44"><rect x="3" y=
 const framesSVG = `<svg width="78" height="42" viewBox="0 0 78 42"><rect x="3" y="5" width="24" height="30" fill="#fff" stroke="#e3a008" stroke-width="2.4"/><rect x="8" y="10" width="14" height="12" fill="#9fd3e8"/><rect x="30" y="9" width="19" height="24" fill="#fff" stroke="#0F2040" stroke-width="2.4"/><rect x="34" y="13" width="11" height="10" fill="#ffd9a8"/><rect x="53" y="5" width="22" height="30" fill="#fff" stroke="#c2432e" stroke-width="2.4"/><rect x="57" y="10" width="14" height="12" fill="#bfe3cf"/></svg>`;
 const consoleSVG = `<svg width="76" height="40" viewBox="0 0 76 40"><rect x="3" y="12" width="70" height="22" rx="4" fill="#33475c"/><g fill="#9fd3e8"><circle cx="14" cy="23" r="3.4"/><circle cx="27" cy="23" r="3.4" fill="#ffd9a8"/><circle cx="40" cy="23" r="3.4" fill="#F26522"/><circle cx="53" cy="23" r="3.4" fill="#1d9e62"/><circle cx="66" cy="23" r="3.4"/></g><rect x="10" y="4" width="24" height="7" rx="2" fill="#0F2040"/><rect x="42" y="4" width="24" height="7" rx="2" fill="#0F2040"/></svg>`;
 const FURN = {
-  studioA: [[deskSVG, 6, 56], [deskSVG, 58, 62], [palmSVG, 84, 8]],
-  studioB: [[deskSVG, 10, 58], [consoleSVG, 56, 14], [palmSVG, 86, 60]],
-  simlab: [[consoleSVG, 12, 40], [consoleSVG, 58, 40]],
-  commons: [[couchSVG, 8, 60], [couchSVG, 62, 62], [palmSVG, 44, 6]],
-  critique: [[cardsSVG, 10, 16], [cardsSVG, 56, 60], [palmSVG, 86, 10]],
-  defense: [[tableSVG, 16, 36], [palmSVG, 88, 8]],
-  library: [[shelfSVG, 8, 34], [shelfSVG, 54, 34]],
-  gallery: [[framesSVG, 10, 30], [framesSVG, 52, 56]],
-};
-ZONES.forEach((z) => {
+  studioA: [[deskSVG, 6, 56], [deskSVG, 58, 62]],
+  commons: [[couchSVG, 8, 60], [couchSVG, 62, 62], [framesSVG, 40, 8], [shelfSVG, 78, 30]],
+};ZONES.forEach((z) => {
   (FURN[z.id] || []).forEach(([svg, fx, fy]) => {
     const f = document.createElement("div");
     f.className = "furn"; f.style.left = fx + "%"; f.style.top = fy + "%";
@@ -304,7 +283,7 @@ $("camBtn").addEventListener("click", async () => {
 /* ---------- Activity feed + presence ---------- */
 const feed = $("activityFeed");
 const EVENTS = [
-  ["Studio Steward", "straightened the Crew Atlas board in the Venture Studio"],
+  ["Studio Steward", "straightened the Crew Atlas board in the Cogswell Center"],
   ["Gallery Guide", "hung a fresh outcome record in the Gallery"],
   ["Defense Clerk", "sealed a defense record to the Proof Ledger"],
   ["Commons Host", "set out the board-meeting tables in the Commons"],
@@ -2177,11 +2156,11 @@ if ($("guestExit")) $("guestExit").addEventListener("click", () => location.relo
 /* ---------- The 90-second tour (runs inside the campus) ---------- */
 const TOUR_STEPS = [
   { zone: "commons", title: "A university you can walk into", text: "You are standing in the Commons, inside the Studio World. Not a page of sections: a place. Everything on this tour is a short walk from where you stand, and your avatar does the walking." },
-  { zone: "studioA", title: "Crews build in public", text: "The Venture Studio, where venture crews keep their boards, ledgers, and half-built products in the open. This campus never closes, so the work is exactly where the crew left it." },
-  { zone: "studioA", sheet: "studioRoomsPanel", sheetTitle: "Crew Studios", title: "Crew Studios", text: "Each crew holds a named studio with rotating roles: builder, critic, presenter, closer. Sessions run at the table and the notes persist in the database, not in a chat thread that scrolls away." },
+  { zone: "studioA", title: "The Cogswell Center", text: "The working heart of the building. Venture crews keep their stations here, pin work on the critique wall in the open, and defend it at the board table in front of people whose judgment they respect. This building never closes, so the work is exactly where the crew left it." },
+  { zone: "studioA", sheet: "studioRoomsPanel", sheetTitle: "The Cogswell Center", title: "Crew studios", text: "Inside the Center, each crew holds a named studio with rotating roles: builder, critic, presenter, closer. Sessions run at the table and the notes persist in the database, not in a chat thread that scrolls away." },
   { portal: "faculty", sheet: "facultyRowPanel", sheetTitle: "Faculty Row", title: "Faculty Row", text: "Through the glowing door: every faculty office, with a shelf of real files, a board, a notebook, a meeting inbox, and a chartered digital twin that answers at 2 AM and routes judgment to the human." },
-  { zone: "defense", title: "Mastery is proved, not clicked", text: "The Defense Room. Work here is defended in front of people, and the record seals to the Proof Ledger. Next door, the Gallery keeps the evidence public." },
-  { zone: "gallery", sheet: "galleryPanel", sheetTitle: "The Gallery", title: "The Gallery", text: "Finished and in-progress work, public by default, with jury notes attached. Quality stops needing to be policed when the audience is real." },
+  { zone: "studioA", title: "Mastery is proved, not clicked", text: "Defenses happen at the Cogswell Center board table, chaired by faculty, in front of practitioner juries, and the record seals to the Proof Ledger. The finished work stays public on the Commons wall." },
+  { zone: "commons", sheet: "galleryPanel", sheetTitle: "The Gallery", title: "The Gallery", text: "Finished and in-progress work hangs in the Commons now, public by default, with jury notes attached. Quality stops needing to be policed when the audience is real." },
   { portal: "classrooms", sheet: "classroomsPanel", sheetTitle: "Classroom Seats & Board", title: "Classroom seats and the class board", text: "Themed rooms where students pick a seat, the instructor takes the stage, and the video plays on the big screen for every seat at once. This is The Classroom seen flat: the seats and the board of the room you can also walk into in 3D." },
   { portal: "advisors", sheet: "ventureStudioPanel", sheetTitle: "Industry Advisors", title: "Ten industry advisors", text: "One room, ten chairs: chartered advisors for SaaS, consumer products, food, health tech, fintech, games, education, hardware, AI products, and PropTech, each pressure-testing ventures in their industry's own language." },
   { zone: "commons", sheet: "observatoryPanel", sheetTitle: "The Observatory", title: "The Observatory", text: "The leadership view over all of it: who is here, what moved today, and every human request still waiting, with a clock on it. A handful of standing humans run this campus because this is what they watch." },
@@ -2279,23 +2258,15 @@ document.addEventListener("keydown", (e) => {
 /* ---------- Immersive campus: you are inside now ---------- */
 const WORLD_W = 2200, WORLD_H = 1400;
 const IMM_ZONES = [
-  { id: "studioA", name: "Venture Studio", sub: "Crews build in public", x: 60, y: 60, w: 620, h: 420, tint: "rgba(39,70,144,.38)", sheet: "studioRoomsPanel", sheetTitle: "Crew Studios" },
-  { id: "simlab", name: "Simulation Lab", sub: "Practice against the machine", x: 760, y: 60, w: 680, h: 300, tint: "rgba(14,116,144,.34)" },
-  { id: "studioB", name: "Game Dev Lab", sub: "Playtests and builds", x: 1520, y: 60, w: 620, h: 420, tint: "rgba(124,58,237,.32)" },
+  { id: "studioA", name: "The Cogswell Center", sub: "Crews build \u00b7 boards \u00b7 defenses", x: 60, y: 60, w: 620, h: 420, tint: "rgba(39,70,144,.38)", sheet: "studioRoomsPanel", sheetTitle: "The Cogswell Center" },
   { id: "commons", name: "The Commons", sub: "Where the campus meets", x: 850, y: 520, w: 500, h: 360, tint: "rgba(242,101,34,.20)" },
-  { id: "critique", name: "Critique Wall", sub: "Work in the open", x: 60, y: 560, w: 620, h: 420, tint: "rgba(29,158,117,.30)", spawn: { x: 370, y: 935 } },
-  { id: "defense", name: "Defense Room", sub: "Mastery is proved here", x: 1520, y: 560, w: 620, h: 420, tint: "rgba(163,45,45,.32)" },
-  { id: "library", name: "Learning Resource Center", sub: "Sources, tutors, quiet", x: 760, y: 980, w: 320, h: 360, tint: "rgba(146,104,20,.34)" },
-  { id: "gallery", name: "The Gallery", sub: "The audience is in the room", x: 1120, y: 980, w: 320, h: 360, tint: "rgba(180,120,10,.34)", sheet: "galleryPanel", sheetTitle: "The Gallery" },
-  { id: "classroom", name: "The Classroom", sub: "Mission Control in 3D · ENT 595", x: 90, y: 1010, w: 620, h: 320, tint: "rgba(37,99,235,.30)", spawn: { x: 400, y: 1245 }, face: { x: 0, y: -1 }, sheet: "classroomsPanel", sheetTitle: "Classroom Seats & Board" },
+  { id: "classroom", name: "The Classroom", sub: "Mission Control in 3D \u00b7 ENT 595", x: 90, y: 1010, w: 620, h: 320, tint: "rgba(37,99,235,.30)", spawn: { x: 400, y: 1245 }, face: { x: 0, y: -1 }, sheet: "classroomsPanel", sheetTitle: "Classroom Seats & Board" },
   { id: "faculty", name: "Faculty Row", sub: "Offices, office hours, digital twins", x: 1620, y: 1000, w: 440, h: 390, tint: "rgba(31,58,95,.34)", spawn: { x: 1682, y: 1352 }, face: { x: 0, y: -1 }, sheet: "facultyRowPanel", sheetTitle: "Faculty Row" },
-];
-const IMM_PORTALS = [
+];const IMM_PORTALS = [
   { id: "faculty", name: "Faculty Row", x: 1020, y: 8, w: 180, h: 54, sheet: "facultyRowPanel", title: "Faculty Row" },
   { id: "advisors", name: "Industry Advisors", x: 8, y: 610, w: 58, h: 190, sheet: "ventureStudioPanel", title: "Industry Advisors" },
   { id: "classrooms", name: "Classroom Seats & Board", x: 2134, y: 610, w: 58, h: 190, sheet: "classroomsPanel", title: "Classroom Seats & Board" },
   { id: "departments", name: "Departments", x: 1010, y: 1338, w: 200, h: 54, sheet: "deptPanel", title: "Departments" },
-  { id: "studios", name: "Crew Studios", x: 872, y: 892, w: 176, h: 50, sheet: "studioRoomsPanel", title: "Crew Studios" },
   { id: "observatory", name: "The Observatory", x: 1160, y: 892, w: 196, h: 50, sheet: "observatoryPanel", title: "The Observatory" },
 ];
 const IMM = { open: false, spawned: false, x: 1100, y: 700, tx: 1100, ty: 700, camX: 0, camY: 0, zone: null, dwellId: null, dwellT: 0, frame: 0, stack: [] };
@@ -2364,7 +2335,7 @@ function drawImmMap() {
     g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 1; g.strokeRect(z.x * sx + .5, z.y * sy + .5, z.w * sx - 1, z.h * sy - 1);
   });
   g.font = "700 15px system-ui, sans-serif"; g.fillStyle = "rgba(8,18,38,0.88)"; g.textAlign = "left";
-  const SHORT = { studioA: "VENTURE", simlab: "SIM LAB", studioB: "GAME LAB", commons: "COMMONS", critique: "CRITIQUE", defense: "DEFENSE", library: "LRC", gallery: "GALLERY" };
+  const SHORT = { studioA: "COGSWELL", commons: "COMMONS" };
   IMM_ZONES.forEach((z) => { if (z.w * sx > 40) g.fillText(SHORT[z.id] || z.name.replace(/^The /, "").toUpperCase(), z.x * sx + 7, z.y * sy + 19); });
   const pulse = 3.4 + Math.sin(Date.now() / 280) * 1.1;
   IMM_PORTALS.forEach((pt) => {
@@ -2585,8 +2556,8 @@ function setupClassroom() {
   else { const sEl = document.createElement("script"); sEl.src = "assets-classroom.js"; sEl.onload = go; sEl.onerror = () => { document.body.dataset.classroom = "script-error"; }; document.head.appendChild(sEl); }
 }
 
-const GO_JOBS = { commons: "The quad. Meet, linger, see who is around.", studioA: "Build the venture. Run the board.", studioB: "Build and playtest games.", simlab: "Run the scenario. Watch it back.", critique: "Work on the wall. Feedback in the open.", defense: "Prove it in front of the board.", library: "Read, research, get human help.", gallery: "Finished work, shown properly.", studios: "Your crew's working rooms.", observatory: "Leadership view. A human on call.", faculty: "Offices, office hours, digital twins.", classrooms: "The 2D seat map and class board for ENT 595.", classroom: "Mission Control, in 3D. Rows, a board, a teacher desk.", advisors: "Operators who have done it.", departments: "Every department, a named human in charge." };
-const GO_NAMES = { commons: "The Commons", studioA: "Venture Studio", studioB: "Game Dev Lab", simlab: "Simulation Lab", critique: "Critique Wall", defense: "Defense Room", library: "Learning Resource Center", gallery: "The Gallery", studios: "Crew Studios", observatory: "The Observatory", faculty: "Faculty Row", classrooms: "Classroom Seats & Board", classroom: "The Classroom", advisors: "Industry Advisors", departments: "Departments" };
+const GO_JOBS = { commons: "The heart of the building. Meet, linger, see who is around.", studioA: "Crews build in public. Boards, critique, defenses.", observatory: "Leadership view. A human on call.", faculty: "Offices, office hours, digital twins.", classrooms: "The 2D seat map and class board for ENT 595.", classroom: "Mission Control, in 3D. Rows, a board, a teacher desk.", advisors: "Operators who have done it.", departments: "Every department, a named human in charge." };
+const GO_NAMES = { commons: "The Commons", studioA: "The Cogswell Center", observatory: "The Observatory", faculty: "Faculty Row", classrooms: "Classroom Seats & Board", classroom: "The Classroom", advisors: "Industry Advisors", departments: "Departments" };
 function goToPlace(v) {
   if (IMM.sitting) standUp();
   const z = IMM_ZONES.find((zz) => zz.id === v);
@@ -3071,9 +3042,6 @@ function initThree() {
     if (z.id === "commons") {
       const med = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.4, 36), new THREE.MeshBasicMaterial({ color: 0xF26522, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
       med.rotation.x = -Math.PI / 2; med.position.set(cx, 0.53, cz); T3.scene.add(med);
-      const bn1 = box3(4.6, 0.9, 1.6, SW3.wood, cx - 8, 0.95, cz + 4, T3.scene, true); bn1.material.map = woodTex;
-      const bn2 = box3(4.6, 0.9, 1.6, SW3.wood, cx + 8, 0.95, cz + 4, T3.scene, true); bn2.material.map = woodTex;
-      palm3(cx - 12, cz - 5); palm3(cx + 12, cz - 5);
       // Night wave B3: Commons architecture: baseboards, a warm slatted focal wall on the north face, framed entries, and a light pergola grid under the canopy
       const bbM = new THREE.MeshStandardMaterial({ color: SW3.wallTrim, roughness: 0.8 });
       const bbN = new THREE.Mesh(new THREE.BoxGeometry(w - 0.4, 0.3, 0.07), bbM); bbN.position.set(cx, 0.66, cz - d / 2 + 0.19); T3.scene.add(bbN);
@@ -3100,14 +3068,7 @@ function initThree() {
       [-6, -3, 0, 3, 6].forEach((pz) => { const bm2 = new THREE.Mesh(pgX, pgM); bm2.position.set(cx, 8.55, cz + pz); bm2.castShadow = true; T3.scene.add(bm2); });
       [-9, -3, 3, 9].forEach((px) => { const bm3 = new THREE.Mesh(pgZ, pgM); bm3.position.set(cx + px, 8.9, cz); bm3.castShadow = true; T3.scene.add(bm3); });
     }
-    if (z.id === "studioA" || z.id === "studioB") { desk3(cx - 7, cz + 2, 0.2); desk3(cx + 6, cz + 3, -0.3); desk3(cx, cz - 4, 3.14); }
-    if (z.id === "studioA") shrub3(cx + w / 2 - 3, cz - d / 2 + 3);
-    if (z.id === "studioB") palm3(cx + w / 2 - 3, cz - d / 2 + 3);
-    if (z.id === "simlab") { box3(7, 1.6, 2.2, 0x33475c, cx - 6, 1.1, cz); box3(7, 1.6, 2.2, 0x33475c, cx + 6, 1.1, cz); }
-    if (z.id === "critique") { box3(4.4, 3.0, 0.25, 0xf4f6fa, cx - 6, 1.8, cz - 2); shrub3(cx + 5, cz + 2); }
     /* Wave C3 completion: the Defense zone-build table slab and slate podiums are retired too (the dressing-pass table went in C3); the Quaternius desks and chairs placed by the GLB wave are the room's only board table now */
-    if (z.id === "library") { for (let i = 0; i < 3; i++) { const sh3 = box3(4.6, 3.1, 0.9, SW3.wood, cx - 6 + i * 6, 1.8, cz - 3, null, true); sh3.material.map = woodTex; } }
-    if (z.id === "gallery") { const glassM = new THREE.MeshStandardMaterial({ color: SW3.glass, transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.1, envMap: T3.envMap, envMapIntensity: 1.2 }); [-5, 5].forEach((ox) => { const gp = new THREE.Mesh(new THREE.BoxGeometry(5, 3.4, 0.18), glassM); gp.position.set(cx + ox, 2.0, cz - 4); T3.scene.add(gp); }); box3(1.2, 1.5, 1.2, 0xd9dee8, cx, 1.0, cz + 3); }
   });
   // Dressing: the rooms look worked in, not staged
   function canvasTex(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); return new THREE.CanvasTexture(c); }
@@ -3136,28 +3097,11 @@ function initThree() {
   const artTexB = canvasTex(384, 288, (g, w, h) => { g.fillStyle = "#0F2040"; g.fillRect(0, 0, w, h); g.strokeStyle = "#39d98a"; g.lineWidth = 5; g.beginPath(); for (let x = 0; x <= w; x += 8) { const y = h / 2 + Math.sin(x / 34) * 52 * Math.sin(x / 130); x === 0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); g.fillStyle = "#e3a008"; g.font = "800 30px system-ui"; g.fillText("SIGNAL / NOISE", 28, 48); });
   const ledStripMat = new THREE.MeshStandardMaterial({ color: 0x0B1B33, emissive: SW3.led, emissiveIntensity: 2.3, roughness: 0.4 });
   const zoneC = (id) => { const z = IMM_ZONES.find((x) => x.id === id); return { cx: w2uX(z.x + z.w / 2), cz: w2uZ(z.y + z.h / 2), w: z.w / 20, d: z.h / 20 }; };
-  { const s = zoneC("simlab");
-    screenPlane(5.8, 3.2, termTex, s.cx - 6, 2.6, s.cz - 1.4, -0.32);
-    screenPlane(5.8, 3.2, termTex, s.cx + 6, 2.6, s.cz - 1.4, -0.32); }
   { const s = zoneC("studioA");
     screenPlane(9.5, 4.6, boardTex, s.cx + s.w / 2 - 0.45, 2.9, s.cz, -Math.PI / 2); }
-  { const s = zoneC("studioB");
-    for (let i = 0; i < 3; i++) {
-      const cab = box3(1.6, 3.6, 1.4, 0x232a35, s.cx + s.w / 2 - 2.2, 2.1, s.cz - 6 + i * 5.5);
-      cab.castShadow = true;
-      const cst = new THREE.Mesh(new THREE.BoxGeometry(0.06, 3.2, 0.06), ledStripMat); cst.position.set(s.cx + s.w / 2 - 2.95, 2.1, s.cz - 6 + i * 5.5 - 0.72); T3.scene.add(cst);
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.5), new THREE.MeshStandardMaterial({ color: 0x05070a, emissive: 0xffffff, emissiveMap: (i % 2 ? artTexB : artTexA), emissiveIntensity: 1.0, roughness: 0.32, metalness: 0.1, envMap: T3.envMap, envMapIntensity: 0.5 }));
-      scr.position.set(s.cx + s.w / 2 - 3.05, 2.9, s.cz - 6 + i * 5.5); scr.rotation.y = -Math.PI / 2; scr.rotation.x = -0.18;
-      T3.scene.add(scr);
-    } }
-  { const s = zoneC("library");
-    const bookCols = [0xB5503C, 0xD9A03C, 0x3E7C7B, 0x6E87AC, 0xE8763A, 0x7A6A9E, 0x4C9A6E, 0x46536B];
-    for (let sh = 0; sh < 3; sh++) for (let row = 0; row < 2; row++) for (let b = 0; b < 8; b++) {
-      box3(0.34, 0.95 + (b % 3) * 0.12, 0.5, bookCols[(sh * 7 + row * 3 + b) % 8], s.cx - 7.6 + sh * 6 + b * 0.44, 1.55 + row * 1.25, s.cz - 3);
-    } }
-  { const s = zoneC("gallery");
-    screenPlane(4.2, 2.7, artTexA, s.cx - 5, 2.05, s.cz - 4 + 0.18, 0);
-    screenPlane(4.2, 2.7, artTexB, s.cx + 5, 2.05, s.cz - 4 + 0.18, 0); }
+  { const s = zoneC("commons");
+    screenPlane(4.2, 2.7, artTexA, s.cx - 10.2, 2.05, s.cz - s.d / 2 + 0.18, 0);
+    screenPlane(4.2, 2.7, artTexB, s.cx + 10.2, 2.05, s.cz - s.d / 2 + 0.18, 0); }
   T3.portals = [];
   IMM_PORTALS.forEach((p) => {
     const cx = w2uX(p.x + p.w / 2), cz = w2uZ(p.y + p.h / 2), alongZ = p.h > p.w;
@@ -3205,59 +3149,6 @@ function initThree() {
     [[0, -7.6, 23.6, 0.1], [0, 7.6, 23.6, 0.1], [-11.6, 0, 0.1, 15.2], [11.6, 0, 0.1, 15.2]].forEach(([bx, bz, bw, bd]) => { const sm = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.06, bd), ledM2); sm.position.set(bx, 9.0, bz); T3.scene.add(sm); });
     const skyDisc = new THREE.Mesh(new THREE.CircleGeometry(5, 26), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xFFF3D6, emissiveIntensity: 0.5 }));
     skyDisc.rotation.x = Math.PI / 2; skyDisc.position.set(0, 9.28, 0); T3.scene.add(skyDisc);
-    // The glass tower behind Faculty Row, windows lighting up for the evening
-    const facC = document.createElement("canvas"); facC.width = 1024; facC.height = 256;
-    const fg = facC.getContext("2d");
-    fg.fillStyle = "#1c2f4d"; fg.fillRect(0, 0, 1024, 256);
-    let fseed = 13; const frnd = () => { fseed = (fseed * 16807) % 2147483647; return fseed / 2147483647; };
-    for (let r2 = 0; r2 < 6; r2++) for (let c2 = 0; c2 < 24; c2++) {
-      const lit = frnd();
-      fg.fillStyle = lit > 0.78 ? "#ffd9a0" : lit > 0.6 ? "#9db8d9" : "#2c4568";
-      fg.fillRect(14 + c2 * 42, 14 + r2 * 40, 30, 26);
-    }
-    const facTex = new THREE.CanvasTexture(facC);
-    const emC = document.createElement("canvas"); emC.width = 512; emC.height = 128;
-    const eg = emC.getContext("2d"); eg.fillStyle = "#000000"; eg.fillRect(0, 0, 512, 128);
-    let eseed = 13; const ernd = () => { eseed = (eseed * 16807) % 2147483647; return eseed / 2147483647; };
-    for (let r3 = 0; r3 < 6; r3++) for (let c3 = 0; c3 < 24; c3++) { const lit2 = ernd(); if (lit2 > 0.6) { eg.fillStyle = lit2 > 0.78 ? "#FFD9A0" : "#46648C"; eg.fillRect(7 + c3 * 21, 7 + r3 * 20, 15, 13); } }
-    const emTex = new THREE.CanvasTexture(emC);
-    const towerSide = new THREE.MeshStandardMaterial({ color: 0x22385c, roughness: 0.7, metalness: 0.2, envMap: T3.envMap, envMapIntensity: 0.5 });
-    const towerFace = new THREE.MeshStandardMaterial({ map: facTex, emissive: 0xffffff, emissiveMap: emTex, emissiveIntensity: 0.9, roughness: 0.35, metalness: 0.3, envMap: T3.envMap, envMapIntensity: 0.8 });
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(92, 17, 14), [towerSide, towerSide, towerSide, towerSide, towerFace, towerSide]);
-    tower.position.set(0, 8.5, -53); T3.scene.add(tower);
-    box3(92, 0.7, 0.7, 0xF26522, 0, 17.2, -46.2);
-    // Trees, instanced: one draw call for trunks, one for canopies
-    const treePts = [[-52, -28], [-52, 2], [-52, 30], [52, -28], [52, 2], [52, 30], [-25, 31], [25, 31], [-42, -34], [42, -34], [-58, 44], [58, 44], [-38, 34], [38, 34]];
-    const dummy = new THREE.Object3D();
-    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.26, 1.9, 7), new THREE.MeshStandardMaterial({ color: 0x7a5c2e, roughness: 1 }), treePts.length);
-    const canopies = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshStandardMaterial({ roughness: 1 }), treePts.length * 2);
-    treePts.forEach(([tx, tz], i) => {
-      dummy.position.set(tx, 0.95, tz); dummy.scale.setScalar(1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
-      trunks.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(tx, 3.3, tz); dummy.scale.setScalar(1.7 + (i % 3) * 0.3); dummy.updateMatrix();
-      canopies.setMatrixAt(i * 2, dummy.matrix);
-      canopies.setColorAt(i * 2, new THREE.Color().setHSL(0.29 + (i % 4) * 0.02, 0.34, 0.36 + (i % 3) * 0.04));
-      dummy.position.set(tx + 0.8, 2.6, tz + 0.3); dummy.scale.setScalar(1.1); dummy.updateMatrix();
-      canopies.setMatrixAt(i * 2 + 1, dummy.matrix);
-      canopies.setColorAt(i * 2 + 1, new THREE.Color().setHSL(0.26 + (i % 3) * 0.02, 0.36, 0.4));
-    });
-    trunks.castShadow = true; canopies.castShadow = true;
-    T3.scene.add(trunks); T3.scene.add(canopies);
-    // Hedges along the entrance plaza
-    [[-11, 37.6], [11, 37.6], [-11, 45.6], [11, 45.6]].forEach(([hx, hz]) => { const hd = box3(13, 1.05, 1.1, 0x2e4a2a, hx, 0.45, hz); hd.castShadow = true; });
-    shrub3(-9.5, 38.2); shrub3(9.5, 38.2);
-    // The entrance fountain: stone basin, reflective water, expanding rings
-    const basin = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.4, 0.9, 26), new THREE.MeshStandardMaterial({ color: 0x9aa4b2, roughness: 0.8 }));
-    basin.position.set(0, 0.42, 41.5); basin.castShadow = true; T3.scene.add(basin);
-    const water = new THREE.Mesh(new THREE.CircleGeometry(3.65, 26), new THREE.MeshStandardMaterial({ color: 0x3f7fbf, roughness: 0.12, metalness: 0.15, envMap: T3.envMap, envMapIntensity: 1.1, transparent: true, opacity: 0.94 }));
-    water.rotation.x = -Math.PI / 2; water.position.set(0, 0.86, 41.5); T3.scene.add(water);
-    const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 1.5, 8), new THREE.MeshStandardMaterial({ color: 0xbfe0ff, roughness: 0.2, transparent: true, opacity: 0.8 }));
-    jet.position.set(0, 1.5, 41.5); T3.scene.add(jet);
-    T3.rings = [0, 0.33, 0.66].map((off) => {
-      const m = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.06, 30), new THREE.MeshBasicMaterial({ color: 0xd8ecff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }));
-      m.rotation.x = -Math.PI / 2; m.position.set(0, 0.9, 41.5); T3.scene.add(m);
-      return { m, off };
-    });
     // Dragon flame medallion inlaid in the Commons floor
     const medC = document.createElement("canvas"); medC.width = medC.height = 512;
     const mg = medC.getContext("2d");
@@ -3275,22 +3166,6 @@ function initThree() {
     mg.beginPath(); mg.moveTo(256, 168); mg.quadraticCurveTo(282, 226, 322, 252); mg.quadraticCurveTo(282, 268, 268, 300); mg.quadraticCurveTo(256, 330, 244, 300); mg.quadraticCurveTo(230, 268, 190, 252); mg.quadraticCurveTo(230, 226, 256, 168); mg.fill();
     const med = new THREE.Mesh(new THREE.CircleGeometry(4.35, 36), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(medC), transparent: true, depthWrite: false }));
     med.rotation.x = -Math.PI / 2; med.position.set(0, 0.545, 0); T3.scene.add(med);
-    // Pennant flags around the Commons
-    T3.flags = [];
-    const flagC = document.createElement("canvas"); flagC.width = 256; flagC.height = 96;
-    const fl = flagC.getContext("2d");
-    fl.fillStyle = "#0F2040"; fl.fillRect(0, 0, 256, 96);
-    fl.fillStyle = "#F26522"; fl.beginPath(); fl.moveTo(28, 20); fl.quadraticCurveTo(46, 44, 62, 50); fl.quadraticCurveTo(44, 58, 40, 78); fl.quadraticCurveTo(24, 52, 28, 20); fl.fill();
-    fl.fillStyle = "#fff"; fl.font = "800 44px system-ui"; fl.fillText("USV", 84, 63);
-    const flagTex = new THREE.CanvasTexture(flagC);
-    [[-15, -11], [15, -11], [-15, 11], [15, 11]].forEach(([px, pz], i) => {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 6.6, 8), new THREE.MeshStandardMaterial({ color: 0xb9c2cc, metalness: 0.7, roughness: 0.35, envMap: T3.envMap }));
-      pole.position.set(px, 3.3, pz); pole.castShadow = true; T3.scene.add(pole);
-      const fgeo = new THREE.PlaneGeometry(3.4, 1.15); fgeo.translate(1.7, 0, 0);
-      const flag = new THREE.Mesh(fgeo, new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide }));
-      flag.position.set(px, 5.8, pz); T3.scene.add(flag);
-      T3.flags.push(flag);
-    });
     // Golden-hour dust motes drifting in the light
     const moteGeo = new THREE.BufferGeometry();
     const mpos = new Float32Array(260 * 3);
@@ -3314,59 +3189,16 @@ function initThree() {
     // The Commons as the student lounge: rug, sofa clusters, coffee tables
     try { const z = zc("commons");
       const rugTex = (() => { const cv = document.createElement("canvas"); cv.width = cv.height = 256; const g = cv.getContext("2d"); g.fillStyle = "#C0A583"; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 900; i++) { g.fillStyle = "rgba(90,60,30,0.05)"; g.fillRect(Math.random() * 256, Math.random() * 256, 1.6, 1.6); } [[118, 5], [100, 3], [62, 3]].forEach(([rr, lw]) => { g.strokeStyle = "rgba(122,84,44,0.28)"; g.lineWidth = lw; g.beginPath(); g.arc(128, 128, rr, 0, 7); g.stroke(); }); g.fillStyle = "rgba(255,246,230,0.20)"; for (let k = 0; k < 16; k++) { const an = k / 16 * Math.PI * 2, dx = 128 + Math.cos(an) * 81, dy = 128 + Math.sin(an) * 81; g.save(); g.translate(dx, dy); g.rotate(an + Math.PI / 4); g.fillRect(-3, -3, 6, 6); g.restore(); } return new THREE.CanvasTexture(cv); })();
-      const rug = new THREE.Mesh(new THREE.CircleGeometry(5.6, 26), new THREE.MeshStandardMaterial({ map: rugTex, roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(z.cx, 0.53, z.cz); T3.scene.add(rug);
       [[-6.5, 2.5, 0.5], [6.5, 2.5, -0.5], [0, -6.8, 0]].forEach(([ox, oz, ry], ci) => { const g = new THREE.Group(); g.position.set(z.cx + ox, 0.5, z.cz + oz); g.rotation.y = ry; T3.scene.add(g);
         const sf1 = box3(3.6, 0.65, 1.35, SW3.slate, 0, 0.45, 0, g, true); const sf2 = box3(3.6, 1.15, 0.38, SW3.slate, 0, 0.85, -0.55, g, true);
         [sf1, sf2].forEach((m) => { m.material.bumpMap = avTex("fabric"); m.material.bumpScale = 0.03; m.material.roughness = 1.0; });
         box3(3.1, 0.16, 1.0, ci === 0 ? 0xf26522 : SW3.fabric, 0, 0.82, 0.05, g); const ct = box3(2.0, 0.44, 1.0, SW3.wood, 0, 0.24, 1.72, g, true); ct.material.map = woodTex; });
     } catch (e) { swFail("dress:commons", e); }
-    // Venture Studio dressed as the Cogswell Center: sticky-note wall and standing desks
+    // The Cogswell Center: sticky-note critique wall (the work wall) and standing crew desks
     try { const z = zc("studioA");
       const wall = new THREE.Mesh(new THREE.PlaneGeometry(z.w * 0.66, 3.1), new THREE.MeshStandardMaterial({ map: stickyTex, roughness: 0.95 })); wall.position.set(z.cx, 1.95, z.n + 0.32); T3.scene.add(wall);
       for (let i = 0; i < 4; i++) { const x = z.cx - 9 + i * 6; box3(2.7, 0.12, 1.15, 0xf2f4f7, x, 1.06, z.cz + 2.5); const eb = box3(2.7, 0.14, 1.15, SW3.wood, x, 0.97, z.cz + 2.5, null, true); eb.material.map = woodTex; glow(1.15, 0.68, 0.06, 0x9fd8ff, x, 1.62, z.cz + 2.05); }
     } catch (e) { swFail("dress:studioA", e); }
-    // Game Dev Lab: rows of glowing PC stations and a playtest screen
-    try { const z = zc("studioB");
-      box3(8.7, 3.4, 0.12, 0x14181F, z.cx, 2.5, z.n + 0.55);
-      const sp2 = new THREE.Mesh(new THREE.PlaneGeometry(8.3, 3.0), new THREE.MeshStandardMaterial({ color: 0x05070a, emissive: 0xffffff, emissiveMap: artTexB, emissiveIntensity: 1.0, roughness: 0.32, metalness: 0.1, envMap: T3.envMap, envMapIntensity: 0.5 })); sp2.position.set(z.cx, 2.5, z.n + 0.63); T3.scene.add(sp2);
-      [-3.6, 3.6].forEach((oz) => { for (let i = 0; i < 4; i++) { const x = z.cx - 8.4 + i * 5.6; box3(2.3, 0.1, 0.95, 0x3A4150, x, 0.95, z.cz + oz); glow(1.2, 0.72, 0.05, i % 2 ? 0xCFE4F7 : 0x9FD8FF, x, 1.5, z.cz + oz - 0.32); box3(0.36, 0.82, 0.72, 0x232833, x + 0.85, 0.95, z.cz + oz); const dot = glow(0.3, 0.05, 0.02, 0x2E7CF6, x + 0.85, 1.6, z.cz + oz + 0.37); dot.material.emissiveIntensity = 1.6; } });
-    } catch (e) { swFail("dress:studioB", e); }
-    // Simulation Lab dressed as the Dolby Atmos studio: acoustic walls, console, speaker arc
-    try { const z = zc("simlab");
-      const foamN = new THREE.Mesh(new THREE.PlaneGeometry(z.w * 0.84, 3.6), new THREE.MeshStandardMaterial({ map: foamTex, bumpMap: foamTex, bumpScale: 0.04, roughness: 1 })); foamN.position.set(z.cx, 2.1, z.n + 0.14); T3.scene.add(foamN);
-      const foamS = foamN.clone(); foamS.rotation.y = Math.PI; foamS.position.z = z.s - 0.14; T3.scene.add(foamS);
-      box3(9.2, 3.7, 0.2, 0x0d1017, z.cx, 2.3, z.n + 0.3); const cs = glow(8.4, 3.0, 0.06, 0x46586E, z.cx, 2.3, z.n + 0.45); cs.material.emissiveIntensity = 0.7;
-      box3(4.4, 0.9, 1.5, 0x232833, z.cx, 1.0, z.cz + 3.4); const cst2 = glow(3.5, 0.07, 0.55, 0xffb347, z.cx, 1.5, z.cz + 3.4); cst2.material.emissiveIntensity = 0.6;
-      const fl = box3(z.w * 0.8, 0.05, 0.08, SW3.led, z.cx, 0.56, z.cz); fl.material = new THREE.MeshStandardMaterial({ color: 0x0B1B33, emissive: SW3.led, emissiveIntensity: 2.3, roughness: 0.4 });
-      for (let i = 0; i < 7; i++) { const a = (-70 + i * 23) * Math.PI / 180; box3(0.55, 0.8, 0.55, 0x0c0e13, z.cx + Math.sin(a) * 5.6, 1.7, z.cz - Math.cos(a) * 5.6 + 1.2); }
-      [-2.4, 2.4].forEach((ox) => box3(0.5, 0.3, 0.5, 0x0c0e13, z.cx + ox, 4.6, z.cz + 0.6));
-    } catch (e) { swFail("dress:simlab", e); }
-    // Critique Wall: the pinboard and the long critique table
-    try { const z = zc("critique");
-      const pin = new THREE.Mesh(new THREE.PlaneGeometry(z.h * 0.7, 3.0), new THREE.MeshStandardMaterial({ map: stickyTex, roughness: 0.95 })); pin.rotation.y = Math.PI / 2; pin.position.set(z.wE + 0.16, 1.9, z.cz); T3.scene.add(pin);
-      const ct2 = box3(7.2, 0.16, 1.7, SW3.wood, z.cx, 0.95, z.cz, null, true); ct2.material.map = woodTex;
-      for (let i = 0; i < 6; i++) { box3(0.52, 0.55, 0.52, SW3.fabric, z.cx - 3 + i * 1.25, 0.8, z.cz + 1.7); box3(0.54, 0.06, 0.54, SW3.wood, z.cx - 3 + i * 1.25, 1.1, z.cz + 1.7); }
-    } catch (e) { swFail("dress:critique", e); }
-    // Defense Room: board table, chairs, presentation screen, seal
-    try { const z = zc("defense");
-      box3(7.4, 3.0, 0.12, 0x14181F, z.cx, 2.5, z.n + 0.55);
-      const seal = new THREE.Mesh(new THREE.CircleGeometry(0.84, 26), new THREE.MeshStandardMaterial({ color: 0xF26522, roughness: 0.5, metalness: 0.25, emissive: 0xF26522, emissiveIntensity: 0.15 })); seal.position.set(z.cx, 4.6, z.n + 0.22); T3.scene.add(seal);
-      /* Wave C3: the box3 board table and slate stools are retired; the GLB wave places two Quaternius desks and six chairs at these same coordinates and seat positions */
-      const sealDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.03, 20), new THREE.MeshStandardMaterial({ color: SW3.gold, roughness: 0.35, metalness: 0.6 })); sealDisc.rotation.x = 0; sealDisc.position.set(z.cx, 1.295, z.cz); T3.scene.add(sealDisc);
-      shrub3(z.eE - 1.6, z.s - 1.6);
-    } catch (e) { swFail("dress:defense", e); }
-    // Learning Resource Center: reading tables, lamps, help desk
-    try { const z = zc("library");
-      [-3.4, 3.4].forEach((oz) => { const rt = box3(4.6, 0.15, 1.9, SW3.wood, z.cx, 0.95, z.cz + oz, null, true); rt.material.map = woodTex; [-1.5, 1.5].forEach((ox) => { box3(0.07, 0.55, 0.07, SW3.metal, z.cx + ox, 1.3, z.cz + oz); const lg = glow(0.2, 0.2, 0.2, 0xffd9a0, z.cx + ox, 1.65, z.cz + oz); lg.material.emissiveIntensity = 0.7; }); });
-      box3(3.8, 1.1, 1.05, SW3.wall, z.cx, 0.55, z.s - 1.2); const hd = box3(3.9, 0.1, 1.15, SW3.wood, z.cx, 1.13, z.s - 1.2, null, true); hd.material.map = woodTex;
-    } catch (e) { swFail("dress:library", e); }
-    // The Gallery: plinths, glowing work, pools of light
-    try { const z = zc("gallery");
-      const cols = [0xE8763A, 0x3FA7A0, 0x7A6FF0];
-      [-6.5, 0, 6.5].forEach((ox, i) => { box3(0.99, 0.08, 0.99, SW3.metal, z.cx + ox, 0.56, z.cz); box3(0.95, 1.1, 0.95, 0xf2f4f7, z.cx + ox, 1.05, z.cz);
-        const art = new THREE.Mesh(new THREE.OctahedronGeometry(0.44), new THREE.MeshStandardMaterial({ color: 0x11141a, emissive: new THREE.Color(cols[i]), emissiveIntensity: 0.45, roughness: 0.4 })); art.position.set(z.cx + ox, 1.65, z.cz); T3.scene.add(art);
-        const pool = new THREE.Mesh(new THREE.CircleGeometry(0.95, 20), new THREE.MeshBasicMaterial({ color: 0xFFE9C4, transparent: true, opacity: 0.22, depthWrite: false })); pool.rotation.x = -Math.PI / 2; pool.position.set(z.cx + ox, 0.07, z.cz); T3.scene.add(pool); });
-    } catch (e) { swFail("dress:gallery", e); }
   } catch (e) { swFail("build:dressing", e); /* dressing only: the campus stands without it */ }
     const foamTexD = foamSharedB;
     const stickyTexD = stickyShared;
@@ -3411,92 +3243,13 @@ function initThree() {
     const posterTex = (bg, fg, label) => canvasTex(256, 340, (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = fg; g.globalAlpha = 0.3; g.lineWidth = 1; for (let x = 0; x < w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.globalAlpha = 1; g.strokeStyle = fg; g.lineWidth = 5; g.beginPath(); g.arc(128, 140, 62, 0, Math.PI * 2); g.stroke(); g.strokeRect(58, 240, 140, 44); g.fillStyle = fg; g.font = "800 26px system-ui"; g.fillText(label, 62, 112); });
     /* --- Commons --- */
     try { const z = zc("commons"); trimRoom(z, trimList, true);
-      carpet(z.cx - 6.5, z.cz + 2.5, 5.6, 3.8, 0xB7A67F, 0.5); carpet(z.cx + 6.5, z.cz + 2.5, 5.6, 3.8, 0xB7A67F, -0.5); carpet(z.cx, z.cz - 6.8, 5.6, 3.8, 0xB7A67F, 0);
-      const bar = box3(6, 1.05, 0.9, SW3.wall, z.cx - 6.5, 1.02, z.n + 1.1); const top = box3(6.2, 0.08, 1.05, SW3.wood, z.cx - 6.5, 1.58, z.n + 1.1, null, true); top.material.map = T3.woodTex; top.material.needsUpdate = true;
-      [-8.5, -6.5, -4.5].forEach((off) => { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.75, 12), new THREE.MeshStandardMaterial({ color: SW3.slate, roughness: 0.7 })); st.position.set(z.cx + off, 0.87, z.n + 2.2); st.castShadow = true; T3.scene.add(st); });
-      glowD(1.5, 0.9, 0.06, 0xCFE4F7, z.cx - 7.5, 2.6, z.n + 0.22).material.emissiveIntensity = 1.0; glowD(1.5, 0.9, 0.06, 0xCFE4F7, z.cx - 5.5, 2.6, z.n + 0.22).material.emissiveIntensity = 1.0;
-      for (let i = 0; i < 5; i++) mug(z.cx - 8.6 + i * 1.0, 1.62, z.n + 1.1, i);
       [-3.5, 0, 3.5].forEach((off) => { const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6), darkMat); cord.position.set(z.cx + off, 8.1, z.cz); T3.scene.add(cord); const shade = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.5, 14), new THREE.MeshStandardMaterial({ color: SW3.metal, roughness: 0.4, metalness: 0.6 })); shade.position.set(z.cx + off, 6.8, z.cz); T3.scene.add(shade); const disc = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xFFD9A0, emissiveIntensity: 0.9 })); disc.rotation.x = Math.PI / 2; disc.position.set(z.cx + off, 6.58, z.cz); T3.scene.add(disc); });
-      const bf = box3(3.6, 2.2, 0.08, SW3.woodDark, z.cx + 7.5, 2.0, z.n + 0.2, null, true); bf.material.map = T3.woodTex; bf.material.needsUpdate = true;
-      const bp = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.0), new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.9 })); bp.position.set(z.cx + 7.5, 2.0, z.n + 0.26); T3.scene.add(bp);
-      patch(z.cx - 3, z.s - 3.4, 7, 5.5); patch(z.cx + 4, z.s - 2.6, 6, 4.5);
       sign("commons", "The Commons"); threshold("commons", false); } catch (e) { swFail("density:commons", e); }
-    /* --- Venture Studio --- */
+    /* --- The Cogswell Center --- */
     try { const z = zc("studioA"); trimRoom(z, trimList, true);
-      [-12.3, 12.3].forEach((off) => { box3(3.55, 2.45, 0.06, SW3.metal, z.cx + off, 2.0, z.n + 0.17); const wb = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.3), new THREE.MeshStandardMaterial({ map: wbTex, roughness: 0.85 })); wb.position.set(z.cx + off, 2.0, z.n + 0.21); T3.scene.add(wb); });
       for (let i = 0; i < 4; i++) { const x = z.cx - 9 + i * 6; laptop(x - 0.5, 1.12, z.cz + 2.4); mug(x + 0.8, 1.12, z.cz + 2.65, i); notebook(x + 0.45, 1.12, z.cz + 2.3, -0.3); }
       carpet(z.cx, z.cz + 2.5, 21, 5.5, 0x8E99A8, 0);
-      patch(z.cx - 5, z.s - 3, 6.5, 5); patch(z.cx + 6, z.s - 2.4, 5.5, 4.5);
-      sign("studioA", "Venture Studio"); threshold("studioA", true); } catch (e) { swFail("density:studioA", e); }
-    /* --- Game Dev Lab --- */
-    try { const z = zc("studioB"); trimRoom(z, darkTrimList, true);
-      carpet(z.cx, z.cz, 19, 3.6, 0x4A5468, 0);
-      [-3.6, 3.6].forEach((oz, r) => { for (let i = 0; i < 4; i++) { const x = z.cx - 8.4 + i * 5.6; box3(0.55, 0.02, 0.4, 0x14181F, x - 0.3, 1.01, z.cz + oz + 0.15); mug(x + 0.75, 1.0, z.cz + oz - 0.15, i + r * 2); } });
-      [-5.5, 0, 5.5].forEach((off, i) => { box3(0.06, 2.45, 1.85, 0x14181F, z.wE + 0.18, 2.0, z.cz + off); const pp = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.3), new THREE.MeshStandardMaterial({ map: posterTex(["#274690", "#5B2A86", "#1D5C4D"][i], "#FFFFFF", ["PROTOTYPE 07", "PLAYTEST", "LEVEL UP"][i]), roughness: 0.9 })); pp.rotation.y = Math.PI / 2; pp.position.set(z.wE + 0.22, 2.0, z.cz + off); T3.scene.add(pp); });
-      carpet(z.cx + 10.5, z.cz + 6.8, 5.2, 4.6, 0x5B6474, 0);
-      [[9.3, SW3.fabric], [11.7, SW3.slate]].forEach((bb) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 10), new THREE.MeshStandardMaterial({ color: bb[1], roughness: 1 })); m.scale.set(1, 0.55, 1); m.position.set(z.cx + bb[0], 0.85, z.cz + 6.8); m.castShadow = true; T3.scene.add(m); });
-      for (let i = 0; i < 4; i++) baffle(z, i, baffleDark, 0.7);
-      sign("studioB", "Game Dev Lab"); threshold("studioB", true); } catch (e) { swFail("density:studioB", e); }
-    /* --- Simulation Lab --- */
-    try { const z = zc("simlab");
-      [1, -1].forEach((sgn) => { const fm = new THREE.MeshStandardMaterial({ map: foamTexD, bumpMap: foamTexD, bumpScale: 0.04, roughness: 1 }); const fp = new THREE.Mesh(new THREE.PlaneGeometry(z.h * 0.8, 3.6), fm); fp.rotation.y = sgn * Math.PI / 2; fp.position.set(sgn > 0 ? z.wE + 0.32 : z.eE - 0.32, 2.1, z.cz); T3.scene.add(fp); });
-      const standMat = new THREE.MeshStandardMaterial({ color: 0x0c0e13, roughness: 0.7 });
-      const standGeo = new THREE.CylinderGeometry(0.05, 0.07, 0.8, 8), baseGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.04, 12);
-      for (let i = 0; i < 7; i++) { const a = (-70 + i * 23) * Math.PI / 180, sx = z.cx + Math.sin(a) * 5.6, sz = z.cz - Math.cos(a) * 5.6 + 1.2; const st = new THREE.Mesh(standGeo, standMat); st.position.set(sx, 0.9, sz); T3.scene.add(st); const bs = new THREE.Mesh(baseGeo, standMat); bs.position.set(sx, 0.52, sz); T3.scene.add(bs); }
-      const seatMat = new THREE.MeshStandardMaterial({ color: 0x1A1E27, roughness: 1 });
-      for (let i = 0; i < 4; i++) { const x = z.cx - 3.3 + i * 2.2; const s1 = box3(1.5, 0.5, 1.3, 0x1A1E27, x, 0.95, z.cz + 5.6); s1.material = seatMat; const s2 = box3(1.5, 1.6, 0.35, 0x1A1E27, x, 1.55, z.cz + 6.22); s2.material = seatMat; }
-      for (let i = 0; i < 8; i++) box3(0.09, 0.05, 0.3, 0x3A4150, z.cx - 1.05 + i * 0.3, 1.48, z.cz + 3.3);
-      const coolMat = new THREE.MeshBasicMaterial({ map: patchTex, color: 0x9DB8D9, transparent: true, opacity: 0.10, depthWrite: false });
-      patch(z.cx, z.n + 3.4, 9, 4.5, undefined, coolMat);
-      for (let i = 0; i < 3; i++) { const m = box3(z.w * 0.8, 0.55, 0.08, 0x232833, z.cx, 4.25, z.cz - 3.5 + i * 3.5); m.material = baffleDark; }
-      sign("simlab", "Simulation Lab"); threshold("simlab", false); } catch (e) { swFail("density:simlab", e); }
-    /* --- Critique Wall --- */
-    try { const z = zc("critique"); trimRoom(z, trimList, true);
-      const pb = new THREE.Mesh(new THREE.PlaneGeometry(11, 2.7), new THREE.MeshStandardMaterial({ map: stickyTexD, roughness: 1 })); pb.position.set(z.cx - 6, 1.95, z.n + 0.16); T3.scene.add(pb);
-      box3(11.4, 0.07, 0.07, SW3.metal, z.cx - 6, 3.42, z.n + 0.2);
-      const strip = box3(0.07, 0.07, z.h * 0.7, SW3.led, z.wE + 0.32, 3.6, z.cz); strip.material = ledStripMat;
-      carpet(z.cx, z.cz + 0.4, 9.5, 4.6, 0xB9AC93, 0);
-      [-4, 0, 4].forEach((off) => { box3(0.52, 0.52, 0.52, SW3.fabric, z.wE + 2.2, 0.8, z.cz + off); box3(0.56, 0.07, 0.56, SW3.wood, z.wE + 2.2, 1.09, z.cz + off); });
-      patch(z.cx + 4, z.s - 3, 6, 5); patch(z.cx - 7, z.s - 2.4, 5, 4);
-      sign("critique", "Critique Wall"); threshold("critique", true); } catch (e) { swFail("density:critique", e); }
-    /* --- Defense Room --- */
-    try { const z = zc("defense");
-      pushT(trimList, z.cx, 0.62, z.n + 0.19, z.w - 0.4, 0.24, 0.06); pushT(trimList, z.wE + 0.19, 0.62, z.n + z.h * 0.27, 0.06, 0.24, z.h * 0.54); pushT(trimList, z.eE - 0.19, 0.62, z.n + z.h * 0.27, 0.06, 0.24, z.h * 0.54); pushT(trimList, z.cx, 3.26, z.n + 0.19, z.w - 0.4, 0.12, 0.06);
-      for (let x = z.cx - z.w / 2 + 0.9; x < z.cx + z.w / 2 - 0.5; x += 1.8) pushT(walnutList, x, 1.95, z.n + 0.2, 0.14, 2.9, 0.06);
-      for (let i = 0; i < 5; i++) { const m = box3(z.w * 0.8, 0.55, 0.08, 0x8A6A4C, z.cx, 4.25, z.cz - 5.8 + i * 2.9); m.material = walnutMat; }
-      carpet(z.cx, z.cz, 13, 7, 0x5E3833, 0);
-      for (let x = z.cx - z.w / 2 + 1.2; x < z.cx + z.w / 2 - 0.8; x += 1.05) pushT(walnutList, x, 2.3, z.n + 0.55, 0.3, 3.6, 0.1);
-      const glow2 = new THREE.Mesh(new THREE.PlaneGeometry(z.w - 2, 3.4), new THREE.MeshBasicMaterial({ color: 0xFF9A3C, transparent: true, opacity: 1.0 })); glow2.position.set(z.cx, 2.3, z.n + 0.42); T3.scene.add(glow2);
-      const defLight = new THREE.PointLight(0xFF9A3C, 5, 8, 1.6); defLight.position.set(z.cx, 2.4, z.n + 1.1); T3.scene.add(defLight);
-      const cred = box3(8, 0.95, 0.6, SW3.woodDark, z.cx, 0.98, z.s - 1.1, null, true); cred.material.map = T3.woodTex; cred.material.needsUpdate = true;
-      const ctop = box3(8.3, 0.07, 0.75, SW3.woodDark, z.cx, 1.49, z.s - 1.1, null, true); ctop.material.map = T3.woodTex; ctop.material.needsUpdate = true;
-      [-3, 0, 3].forEach((off, si) => { for (let b = 0; b < 2 + (si % 2); b++) box3(0.5, 0.07, 0.36, [0x7A4A3A, 0x2E4A6B, 0x51624A][(si + b) % 3], z.cx + off, 1.56 + b * 0.075, z.s - 1.1); });
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.24, 10), new THREE.MeshStandardMaterial({ color: SW3.wallTrim, roughness: 0.9 })); pot.position.set(z.cx + 2.2, 1.65, z.s - 1.1); T3.scene.add(pot);
-      const pl = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshStandardMaterial({ color: SW3.plant, roughness: 1, flatShading: true })); pl.position.set(z.cx + 2.2, 1.95, z.s - 1.1); T3.scene.add(pl);
-      patch(z.cx - 6, z.s - 2.6, 5.5, 4, 0.10);
-      sign("defense", "Defense Room"); threshold("defense", false); } catch (e) { swFail("density:defense", e); }
-    /* --- Library / LRC --- */
-    try { const z = zc("library"); trimRoom(z, trimList, true);
-      const cor = box3(15.2, 0.2, 1.05, SW3.wood, z.cx, 3.46, z.cz - 3); cor.material = walnutMat;
-      [-7.35, 7.35].forEach((off) => { const ep = box3(0.12, 3.2, 0.95, SW3.wood, z.cx + off, 1.85, z.cz - 3); ep.material = walnutMat; });
-      carpet(z.cx, z.cz + 0.2, 10.5, 8.5, 0xB3A284, 0);
-      for (let i = 0; i < 3; i++) { const cz2 = z.cz - 4 + i * 3.4; const dv = box3(0.08, 1.5, 1.5, SW3.wood, z.eE - 1.1, 1.25, cz2); dv.material = walnutMat; const sl = box3(1.3, 0.07, 1.4, SW3.wood, z.eE - 0.75, 1.0, cz2); sl.material = walnutMat; notebook(z.eE - 0.75, 1.03, cz2 - 0.25, 0.2); mug(z.eE - 0.5, 1.03, cz2 + 0.4, i); }
-      patch(z.cx - 2, z.s - 3, 5.5, 4.5); patch(z.cx + 3, z.s - 2.2, 4.5, 3.5);
-      sign("library", "Resource Center"); threshold("library", true); } catch (e) { swFail("density:library", e); }
-    /* --- Gallery --- */
-    try { const z = zc("gallery"); trimRoom(z, trimList, true);
-      box3(14, 0.09, 0.14, 0x14181F, z.cx, 4.15, z.cz);
-      const headMat = new THREE.MeshStandardMaterial({ color: 0x14181F, roughness: 0.6 });
-      [-6.5, 0, 6.5].forEach((off) => { const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.35, 8), headMat); stem.position.set(z.cx + off, 3.95, z.cz); T3.scene.add(stem); const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 0.3, 10), headMat); hd.rotation.x = 0.5; hd.position.set(z.cx + off, 3.72, z.cz); T3.scene.add(hd); });
-      const labelTex = canvasTex(256, 176, (g, w, h) => { g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, w, h); g.fillStyle = "#1A2233"; g.font = "800 30px system-ui"; g.fillText("Student Work", 20, 48); g.fillStyle = "#F26522"; g.fillRect(20, 66, 60, 6); g.fillStyle = "#5A6577"; g.font = "600 21px system-ui"; g.fillText("AI Integrator cohort", 20, 108); g.fillText("Mixed media, live build", 20, 140); });
-      const labelMat = new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.9 });
-      [[z.cx - 5 + 2.75, z.cz - 4 + 0.3], [z.cx + 5 - 2.75 - 0.8, z.cz - 4 + 0.3]].forEach((lp) => { const lb = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.58), labelMat); lb.position.set(lp[0], 1.7, lp[1]); T3.scene.add(lb); });
-      const bt = box3(3.4, 0.12, 0.95, SW3.wood, z.cx, 0.98, z.cz + 3.6, null, true); bt.material.map = T3.woodTex; bt.material.needsUpdate = true;
-      [-1.4, 1.4].forEach((off) => box3(0.12, 0.42, 0.8, SW3.metal, z.cx + off, 0.71, z.cz + 3.6));
-      const inlay = new THREE.Mesh(new THREE.PlaneGeometry(2.4, z.h * 0.78), new THREE.MeshStandardMaterial({ color: 0xE2DED4, roughness: 0.9 })); inlay.rotation.x = -Math.PI / 2; inlay.position.set(z.cx, 0.515, z.cz); inlay.receiveShadow = true; T3.scene.add(inlay);
-      patch(z.cx + 2, z.s - 2.6, 5, 4);
-      sign("gallery", "The Gallery"); threshold("gallery", true); } catch (e) { swFail("density:gallery", e); }
-    try { const z = zc("defense"); const glow = new THREE.Mesh(new THREE.PlaneGeometry(z.w - 1.5, 3.3), new THREE.MeshBasicMaterial({ color: 0xFF9A3C, transparent: true, opacity: 0.35 })); glow.position.set(z.cx, 1.95, z.n + 0.1); T3.scene.add(glow); } catch (e) { swFail("density:defense", e); }
+      sign("studioA", "Cogswell Center"); threshold("studioA", false); } catch (e) { swFail("density:studioA", e); }
     /* --- build the trim --- */
     buildInst(trimList, new THREE.MeshStandardMaterial({ color: SW3.wallTrim, roughness: 0.9 }));
     buildInst(walnutList, walnutMat);
@@ -3512,21 +3265,6 @@ function initThree() {
       S.push({ x: C.cx + ox + 2.7 * Math.cos(ry) + 1.1 * Math.sin(ry), z: C.cz + oz - 2.7 * Math.sin(ry) + 1.1 * Math.cos(ry), ry: ry - 0.7, hip: 0.93 });
     });
     S.push({ x: C.cx - 7, z: C.s - 1.8, ry: Math.PI, hip: 1.0 }, { x: C.cx + 7, z: C.s - 1.8, ry: Math.PI, hip: 1.0 });
-    const L = zcS("library");
-    S.push({ x: L.cx - 5.5, z: L.s - 2.5, ry: Math.PI, hip: 0.93 }, { x: L.cx + 5.5, z: L.s - 2.5, ry: Math.PI, hip: 0.93 });
-    const SL = zcS("simlab");
-    for (let i = 0; i < 4; i++) S.push({ x: SL.cx - 3.3 + i * 2.2, z: SL.cz + 5.6, ry: Math.PI, hip: 1.2 });
-    const D = zcS("defense");
-    [-3.2, 0, 3.2].forEach((ox) => { S.push({ x: D.cx + ox, z: D.cz - 2.1, ry: 0, hip: 1.08 }); S.push({ x: D.cx + ox, z: D.cz + 2.1, ry: Math.PI, hip: 1.08 }); });
-    const G = zcS("gallery");
-    S.push({ x: G.cx - 0.8, z: G.cz + 3.6, ry: Math.PI, hip: 1.06 }, { x: G.cx + 0.8, z: G.cz + 3.6, ry: Math.PI, hip: 1.06 });
-    const R = zcS("critique");
-    [-2.6, 0, 2.6].forEach((oz) => S.push({ x: R.cx + 3.8, z: R.cz + oz, ry: -Math.PI / 2, hip: 0.95 }));
-    S.push({ x: L.cx - 1.2, z: L.s - 5.35, ry: 0, hip: 0.95 }, { x: L.cx + 1.2, z: L.s - 3.35, ry: Math.PI, hip: 0.95 });
-    const V = zcS("studioA");
-    [[-7, 2], [6, 3], [0, -4]].forEach(([ox, oz]) => S.push({ x: V.cx + ox, z: V.cz + oz + 1.15, ry: Math.PI, hip: 0.95 }));
-    const GD = zcS("studioB");
-    [-3.6, 3.6].forEach((oz) => { for (let i = 0; i < 4; i++) S.push({ x: GD.cx - 8.4 + i * 5.6, z: GD.cz + oz + (oz < 0 ? -1.15 : 1.15), ry: oz < 0 ? 0 : Math.PI, hip: 0.95 }); });
     T3.seats = S;
   } catch (e) { swFail("build:seats", e); /* seats are an upgrade: walking stands without them */ }
   /* ===== GLB asset pass: real modeled assets (CC0: Kenney kits + Quaternius) ===== */
@@ -3539,7 +3277,7 @@ function initThree() {
     const loadG = (name) => { if (!cache[name]) cache[name] = Promise.all([ensureModels(), ensurePilot()]).then(() => new Promise((res, rej) => { const emb = (window.GLB_MODELS && window.GLB_MODELS[name]) || (name === "avatar-pilot.glb" ? window.GLB_PILOT : null); if (emb) { try { loader.parse(decodeGLB(emb), "", res, rej); } catch (e) { rej(e); } } else loader.load("assets/" + name, res, undefined, rej); })); return cache[name]; };
       const dress = (m) => { m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return m; };
       const place = (name, x, y, z, ry, s) => loadG(name).then((gltf) => { const m = dress(gltf.scene.clone(true)); m.position.set(x, y, z); m.rotation.y = ry || 0; m.scale.setScalar(s || 2); T3.scene.add(m); return m; }).catch((e) => swFail("glb:" + name, e));
-      const Z = {}; ["commons", "studioA", "studioB", "library", "gallery"].forEach((id) => Z[id] = zcG(id));
+      const Z = {}; ["commons", "studioA"].forEach((id) => Z[id] = zcG(id));
       // Commons sofa clusters: modeled furniture swaps in, primitives retire on arrival. Wave C3: Quaternius CC0 hero set at the asset plan's per-model scales (never the Kenney blanket)
       [[-6.5, 2.5, 0.5], [6.5, 2.5, -0.5], [0, -6.8, 0]].forEach(([ox, oz, ry], ci) => {
         const gx = Z.commons.cx + ox, gz = Z.commons.cz + oz;
@@ -3551,29 +3289,17 @@ function initThree() {
       });
       // The greeter: a rigged, idle-animated modeled character at the Commons door
       loadG("avatar-pilot.glb").then((gltf) => { const m = dress(gltf.scene); m.scale.setScalar(1.75 / 2.85); m.position.set(Z.commons.cx + 3.5, 0.5, Z.commons.s - 2.4); m.rotation.y = Math.PI; T3.scene.add(m); if (gltf.animations && gltf.animations.length) { const mx = new THREE.AnimationMixer(m); const idle = gltf.animations.find((c) => /idle/i.test(c.name)) || gltf.animations[0]; mx.clipAction(idle).play(); T3.mixer = mx; } }).catch((e) => swFail("glb:avatar-pilot", e));
-      // Plaza hero trees and bushes on the campus grounds
-      place("tree-oak.glb", -25, -0.03, 18, 0.4, 3.2); place("tree-pine.glb", 28, -0.03, 24, 2.1, 3.0);
-      place("tree-oak.glb", -57, -0.03, -18, 1.2, 3.4); place("tree-pine.glb", 57, -0.03, -20, 5.3, 2.8);
-      [[-14, 36], [16, -12], [-38, 20], [38, 20], [24, 36], [-20, -24]].forEach(([bx, bz], i) => place("bush.glb", bx, -0.03, bz, i * 1.1, 2.6));
       // Commons lamps, benches, round table
       place("floor-lamp.glb", Z.commons.cx - 10.8, 0.5, Z.commons.cz - 6.5, 0, 2); place("floor-lamp.glb", Z.commons.cx + 10.8, 0.5, Z.commons.cz - 6.5, 0, 2);
       place("bench.glb", Z.commons.cx - 7, 0.5, Z.commons.s - 1.8, Math.PI, 2); place("bench.glb", Z.commons.cx + 7, 0.5, Z.commons.s - 1.8, Math.PI, 2);
       place("round-table.glb", Z.commons.cx, 0.5, Z.commons.cz - 4.4, 0, 2.6);
-      // Library armchairs and a west-wall shelf run (Wave C3: Quaternius set)
-      place("q-couch-small.glb", Z.library.cx - 5.5, 0.5, Z.library.s - 2.5, Math.PI, 0.45); place("q-couch-small.glb", Z.library.cx + 5.5, 0.5, Z.library.s - 2.5, Math.PI, 0.45);
-      for (let i = 0; i < 3; i++) place("q-bookcase.glb", Z.library.wE + 0.75, 0.5, Z.library.cz - 4 + i * 3.4, Math.PI / 2, 0.56);
-      // Modeled chairs at the Venture desk stations and every Game Dev station (Wave C3: one chair language campus-wide)
-      [[-7, 2], [6, 3], [0, -4]].forEach(([ox, oz]) => place("q-office-chair.glb", Z.studioA.cx + ox, 0.5, Z.studioA.cz + oz + 1.15, Math.PI, 0.93));
-      [-3.6, 3.6].forEach((oz) => { for (let i = 0; i < 4; i++) place("q-office-chair.glb", Z.studioB.cx - 8.4 + i * 5.6, 0.5, Z.studioB.cz + oz + (oz < 0 ? -1.15 : 1.15), oz < 0 ? 0 : Math.PI, 0.93); });
-      // Gallery entry plants
-      place("potted-plant.glb", Z.gallery.wE + 1.6, 0.5, Z.gallery.s - 1.6, 0, 2); place("potted-plant.glb", Z.gallery.eE - 1.6, 0.5, Z.gallery.s - 1.6, 0, 2);
     }
   } catch (e) { swFail("build:glbwave1", e); /* modeled assets are an upgrade layer: the primitives stand without them */ }
   /* ===== GLB wave 2: kitchenette, screens, reading table, grounds ===== */
   try {
     if (THREE.GLTFLoader) {
       const zcW = (id) => { const z = IMM_ZONES.find((zz) => zz.id === id); return { cx: w2uX(z.x + z.w / 2), cz: w2uZ(z.y + z.h / 2), w: z.w / 20, h: z.h / 20, n: w2uZ(z.y), s: w2uZ(z.y + z.h), wE: w2uX(z.x), eE: w2uX(z.x + z.w) }; };
-      const C = zcW("commons"), V = zcW("studioA"), G = zcW("studioB"), L = zcW("library"), R = zcW("critique"), D = zcW("defense");
+      const C = zcW("commons");
       const loader2 = new THREE.GLTFLoader();
       const dec2 = (b64) => { const bin = atob(b64); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return buf.buffer; };
       const cache2 = {};
@@ -3582,26 +3308,6 @@ function initThree() {
       /* Wave C3: the residential kitchenette is retired (it read apartment, not campus). The coffee moment survives as a coffee bar: one Quaternius desk on the north wall with the existing machine on top */
       place2("q-desk.glb", C.cx + 2.9, 0.5, C.n + 0.85, 0, 0.85);
       place2("k2-kitchenCoffeeMachine.glb", C.cx + 2.9, 1.28, C.n + 0.85, 0, 2);
-      place2("k2-sideTable.glb", C.cx - 2.6, 0.5, C.cz - 6.6, 0, 2); place2("k2-sideTable.glb", C.cx + 2.6, 0.5, C.cz - 6.6, 0, 2);
-      load2("k2-ceilingFan.glb").then((gltf) => { const fan = gltf.scene; fan.position.set(C.cx, 8.55, C.cz); fan.scale.setScalar(3); fan.traverse((o) => { if (o.isMesh) o.castShadow = true; }); T3.scene.add(fan); (T3.fans = T3.fans || []).push(fan); }).catch((e) => swFail("glb2:k2-ceilingFan", e));
-      place2("q-desk.glb", V.cx - 6, 0.5, V.cz - 5.5, 0, 0.85); place2("q-desk.glb", V.cx + 5, 0.5, V.cz - 5.5, 0, 0.85);
-      /* Wave C3: Defense Room gets its first modeled furniture: two bookcases flanking the slat wall from the side walls, and chairs at the six registered seats (the box3 table and stools retire in the dressing pass) */
-      place2("q-bookcase.glb", D.wE + 0.6, 0.5, D.n + 1.3, Math.PI / 2, 0.56); place2("q-bookcase.glb", D.eE - 0.6, 0.5, D.n + 1.3, -Math.PI / 2, 0.56);
-      [-3.2, 0, 3.2].forEach((ox) => { place2("q-chair.glb", D.cx + ox, 0.5, D.cz - 2.1, 0, 0.54); place2("q-chair.glb", D.cx + ox, 0.5, D.cz + 2.1, Math.PI, 0.54); });
-      place2("q-desk.glb", D.cx - 0.78, 0.5, D.cz, 0, 0.85); place2("q-desk.glb", D.cx + 0.78, 0.5, D.cz, 0, 0.85);
-      place2("desk-lamp.glb", V.cx - 6.7, 2.0, V.cz - 5.7, 0, 2); place2("desk-lamp.glb", V.cx + 4.3, 2.0, V.cz - 5.7, 0, 2);
-      place2("k2-radio.glb", V.cx + 5.6, 2.0, V.cz - 5.6, 0.6, 2);
-      place2("k2-plantSmall1.glb", V.cx - 5.2, 2.0, V.cz - 5.8, 0, 2); place2("k2-plantSmall1.glb", V.cx + 5.9, 2.0, V.cz - 5.3, 0, 2);
-      const tvp = box3(0.12, 3.4, 4.6, 0xC8A97A, G.eE - 0.35, 1.9, G.cz + 6.8); place2("k2-televisionModern.glb", G.eE - 0.75, 1.7, G.cz + 6.8, -Math.PI / 2, 2.6);
-      /* Wave C3: one merged Quaternius computer per Game Dev station replaces the screen and keyboard pair */
-      [-3.6, 3.6].forEach((oz) => { for (let i = 0; i < 4; i++) { const x = G.cx - 8.4 + i * 5.6, north = oz < 0; place2("q-computer.glb", x - 0.3, 1.02, G.cz + oz + (north ? 0.25 : -0.25), north ? Math.PI : 0, 0.55); } });
-      place2("k2-table.glb", L.cx, 0.5, L.s - 4.5, 0, 2);
-      place2("q-chair.glb", L.cx - 1.2, 0.5, L.s - 5.35, 0, 0.54); place2("q-chair.glb", L.cx + 1.2, 0.5, L.s - 3.35, Math.PI, 0.54);
-      place2("desk-lamp.glb", L.cx + 0.8, 2.0, L.s - 4.6, 0, 2);
-      [-2.6, 0, 2.6].forEach((oz) => place2("q-chair.glb", R.cx + 3.8, 0.5, R.cz + oz, -Math.PI / 2, 0.54));
-      ["k2-flower_redA.glb", "k2-flower_yellowA.glb", "k2-flower_purpleA.glb"].forEach((f, ci) => { for (let k = 0; k < 4; k++) { const an = (ci * 4 + k) / 12 * Math.PI * 2 + 0.3; place2(f, Math.cos(an) * 4.3, 0.0, 41.5 + Math.sin(an) * 4.3, an, 3.6); } });
-      [[-20, 20], [18, 24], [-44, -8], [46, 20], [-20, -34], [19, -34], [8, 36], [-8, 36]].forEach(([gx, gz], gi) => place2("k2-grass_large.glb", gx, -0.03, gz, gi * 0.8, 2));
-      place2("k2-rock_largeA.glb", -32, -0.03, 36, 0.7, 2.2); place2("k2-rock_smallA.glb", 30, -0.03, 40, 0, 2); place2("k2-rock_smallA.glb", -24, -0.03, -34, 2, 2);
       try { setupClassroom(); } catch (e) { console.error("[SW] classroom setup", e); }
     }
   } catch (e) { swFail("build:glbwave2", e); /* wave 2 is decoration: the campus stands without it */ }
