@@ -517,8 +517,17 @@ Object.entries(EXTRA_FURN).forEach(([zid, items]) => {
 });
 const PHASES = ["morning", "midday", "golden", "evening"];
 const PHASE_LABEL = { morning: "Morning", midday: "Midday", golden: "Golden Hour", evening: "Evening" };
+/* Wave C2 (look spec Section 2): LIGHT3 presets. The 3D rig follows the same phase as the 2D layer; threeLoop lerps every value, so a phase change is a slow California shift, never a snap */
+const LIGHT3 = {
+  morning: { sun: 0xFFE7C4, sunI: 0.80, off: [60, 34, 10], hemi: 0.50, fill: 0.20, ibl: 0.30, sky: 0xB7CFE8, fog: 0xE3E9EF, fogNear: 260, expW: 0.95, expO: 0.78, bloomW: 0.30, bloomO: 0.10, led: 0 },
+  midday: { sun: 0xFFF4E4, sunI: 0.88, off: [48, 78, 30], hemi: 0.55, fill: 0.22, ibl: 0.32, sky: 0xA9C3DC, fog: 0xDDE5EC, fogNear: 300, expW: 0.95, expO: 0.78, bloomW: 0.30, bloomO: 0.10, led: 0 },
+  golden: { sun: 0xFFB066, sunI: 1.00, off: [-58, 26, 22], hemi: 0.42, fill: 0.14, ibl: 0.30, sky: 0xE8B98A, fog: 0xEBD9BE, fogNear: 260, expW: 0.97, expO: 0.80, bloomW: 0.42, bloomO: 0.16, led: 1.4 },
+  evening: { sun: 0x7E97C4, sunI: 0.32, off: [-30, 40, -30], hemi: 0.28, fill: 0.10, ibl: 0.22, sky: 0x2E4470, fog: 0x33477A, fogNear: 260, expW: 0.92, expO: 0.78, bloomW: 0.50, bloomO: 0.22, led: 1.4 },
+};
+let phase3 = "midday";
 let lightMode = "auto", lightIdx = 1;
 function applyLight(p) {
+  phase3 = p;
   $("campusPanel").dataset.light = p;
   document.querySelectorAll("#lightControls button").forEach((b) => {
     b.classList.toggle("on", b.dataset.phase === p || (lightMode === "auto" && b.dataset.phase === "auto"));
@@ -2451,9 +2460,13 @@ function dressClassroom(z, floorY) {
     const g = cv.getContext("2d");
     g.fillStyle = "#F7F9FC"; g.fillRect(0, 0, 1024, 320);
     g.fillStyle = "#0F2040"; g.font = "800 52px system-ui"; g.fillText("MISSION CONTROL · ENT 595", 40, 78);
-    g.fillStyle = "#B34D12"; g.font = "700 40px system-ui";
-    g.fillText("Tue · Board Meeting", 40, 152); g.fillText("Thu · Build Lab", 40, 214); g.fillText("Sun · Operating Report due, 11:59 PM PT", 40, 276);
+    g.fillStyle = "#F26522"; g.fillRect(40, 96, 944, 6);
+    g.font = "700 40px system-ui";
+    g.fillStyle = "#16294F"; g.fillText("Tue · Board Meeting", 40, 152); g.fillText("Thu · Build Lab", 40, 214);
+    g.fillStyle = "#9A3F0E"; g.fillText("Sun · Operating Report due, 11:59 PM PT", 40, 276);
     const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4; if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    const field = new THREE.Mesh(new THREE.BoxGeometry(13.6, 5.4, 0.05), new THREE.MeshStandardMaterial({ color: SW3.wallFeature, roughness: 0.95 }));
+    field.position.set(cxU, floorY + 2.9, czU - 7.22); T3.scene.add(field);
     const frame = new THREE.Mesh(new THREE.BoxGeometry(11.6, 3.9, 0.18), new THREE.MeshStandardMaterial({ color: 0x22314f, roughness: 0.6 }));
     frame.position.set(cxU, floorY + 2.9, czU - 7.1); T3.scene.add(frame);
     const board = new THREE.Mesh(new THREE.PlaneGeometry(11, 3.4), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }));
@@ -2636,8 +2649,9 @@ const PR_CAP = PERF_MOBILE ? 1.25 : 1.5;
 IMM.view = "walk";
 const T3 = { ready: false, remoteMeshes: new Map(), frame: 0 };
 const ZONE3_COLORS = { studioA: 0x2b4c8c, simlab: 0x12708c, studioB: 0x6d3fc4, commons: 0x9a5a24, critique: 0x1d8a68, defense: 0x93322e, library: 0x8a6a1c, gallery: 0xa8780f };
-const SW3 = { wall: 0xF4F2ED, wallTrim: 0xE3DED2, plinth: 0xCFC9BE, ground: 0x9AA78F, led: 0x2E7CF6, wood: 0xA9805A, woodDark: 0x6E5136, fabric: 0xD8D3C8, slate: 0x46536B, metal: 0xB9C2CC, glass: 0xBFD9EA, plant: 0x4E7A45 };
-const ZONE3_FLOORS = { studioA: 0xE7E9EC, studioB: 0xE8E6EF, simlab: 0x2E3440, commons: 0xEDE8DF, critique: 0xEFEAE0, defense: 0xE9E7E2, library: 0xEBE7DC, gallery: 0xF0EEE9 };
+/* Wave C2 (look spec Section 1): the value ladder. Floors step down from white, the trim ring is slate, text colors live in the navy family or orangeText only */
+const SW3 = { wall: 0xF4F2ED, wallFeature: 0xE9E2D2, wallTrim: 0xE3DED2, plinth: 0xB9B2A4, ground: 0x9AA78F, led: 0x2E7CF6, wood: 0xA9805A, woodDark: 0x6E5136, fabric: 0xD8D3C8, slate: 0x46536B, navy: 0x0F2040, navyText: 0x16294F, bodyText: 0x33475E, orange: 0xF26522, orangeText: 0x9A3F0E, gold: 0xE3A008, metal: 0x9AA7B4, metalDark: 0x5B6672, glass: 0xBFD9EA, plant: 0x4E7A45 };
+const ZONE3_FLOORS = { studioA: 0xDCE0E5, studioB: 0xD9D5E2, simlab: 0x2E3440, commons: 0xE4DCCB, critique: 0xE7DFCE, defense: 0xDEDBD4, library: 0xE1D9C6, gallery: 0xEBE8E1, classroom: 0xE3DED2 };
 function w2uX(px) { return (px - 1100) / 20; }
 function w2uZ(py) { return (py - 700) / 20; }
 function applyImmMode() {
@@ -2680,9 +2694,10 @@ function labelSprite(text, sub, wUnits) {
   g.fillStyle = "rgba(255,255,255,0.92)"; g.beginPath(); g.roundRect((1024 - pillW) / 2, 10, pillW, (sub ? 236 : 172), 40); g.fill();
   g.shadowColor = "transparent"; g.shadowBlur = 0; g.shadowOffsetY = 0;
   g.strokeStyle = "rgba(15,32,64,0.14)"; g.lineWidth = 3; g.beginPath(); g.roundRect((1024 - pillW) / 2, 10, pillW, (sub ? 236 : 172), 40); g.stroke();
+  g.fillStyle = "#F26522"; g.beginPath(); g.roundRect((1024 - pillW) / 2 + 12, 34, 14, (sub ? 236 : 172) - 48, 7); g.fill();
   g.fillStyle = "#16294F"; g.font = "800 86px system-ui, sans-serif";
   g.fillText(text, 512, sub ? 118 : 122);
-  if (sub) { g.fillStyle = "#B34D12"; g.font = "600 58px system-ui, sans-serif"; g.fillText(sub, 512, 200); }
+  if (sub) { g.fillStyle = "#33475E"; g.font = "600 58px system-ui, sans-serif"; g.fillText(sub, 512, 200); }
   const t = new THREE.CanvasTexture(c);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
   const lw = (wUnits || 7.5) * (pillW + 20) / 1024; s.scale.set(lw, lw * (sub ? 0.255 : 0.19), 1);
@@ -2714,7 +2729,7 @@ function makeAvatar3(styleIdx, name, isYou, build, sub) {
   const female = build === "female";
   const effHair = female && st.hairStyle === "short" ? "long" : st.hairStyle;
   const grp = new THREE.Group();
-  const mat = (hex) => { const mm = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.85 }); mm.envMapIntensity = 0.38; return mm; };
+  const mat = (hex) => { const mm = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.85 }); mm.envMapIntensity = (typeof T3 !== "undefined" && T3.iblCur) || 0.32; return mm; };
   const skin = mat(st.skin), shirt = mat(st.shirt), hairM = mat(st.hair), dark = mat("#44536B");
   skin.roughness = 0.6; hairM.roughness = 0.62; try { if (typeof T3 !== "undefined" && T3.envMap) { skin.envMap = T3.envMap; skin.envMapIntensity = 0.35; } } catch (e) {} shirt.roughness = 0.95; shirt.bumpMap = avTex("fabric"); shirt.bumpScale = 0.02; dark.map = avTex("denim"); dark.roughness = 0.92;
   const legGeo = new THREE.CylinderGeometry(0.14, 0.115, 1.0, 10); legGeo.translate(0, -0.46, 0);
@@ -2841,7 +2856,7 @@ function scaleSceneEnv(root) {
   root.traverse((o) => {
     if (!o.isMesh || !o.material) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
-    mats.forEach((m) => { if (m && m.isMeshStandardMaterial && !m.envMap && !(m.userData && m.userData.__iblScaled)) { m.envMapIntensity = 0.38; m.userData = m.userData || {}; m.userData.__iblScaled = true; } });
+    mats.forEach((m) => { if (m && m.isMeshStandardMaterial && !m.envMap) { m.envMapIntensity = (typeof T3 !== "undefined" && T3.iblCur) || 0.32; m.userData = m.userData || {}; m.userData.__iblScaled = true; } });
   });
 }
 function initThree() {
@@ -2898,8 +2913,8 @@ function initThree() {
   T3.camera.position.set(0, 16, 24);
   T3.camTarget = new THREE.Vector3(0, 1.5, 0);
   T3.yaw = 0; T3.pitch = 0.36; T3.dist = 17; T3.lastOrbit = 0; T3.camSnap = true;
-  T3.scene.add(new THREE.HemisphereLight(0xDCEBFF, 0xB8A88F, 0.72));
-  const sun = new THREE.DirectionalLight(0xFFF2E0, 0.95); sun.position.set(48, 78, 30);
+  const hemi = new THREE.HemisphereLight(0xDCEBFF, 0xB8A88F, 0.55); T3.scene.add(hemi); T3.hemi = hemi;
+  const sun = new THREE.DirectionalLight(0xFFF4E4, 0.88); sun.position.set(48, 78, 30);
   sun.castShadow = true;
   sun.shadow.mapSize.set(PERF_MOBILE ? 1024 : 2048, PERF_MOBILE ? 1024 : 2048);
   sun.shadow.camera.left = -85; sun.shadow.camera.right = 85; sun.shadow.camera.top = 85; sun.shadow.camera.bottom = -85;
@@ -2908,7 +2923,8 @@ function initThree() {
   // Night wave B2: keep a handle on the sun so the render loop can track the player with it
   T3.sun = sun; T3.scene.add(sun.target);
   if (window.__swHealth) window.__swHealth.b2 = "waveB2-sun-follow";
-  const fill = new THREE.DirectionalLight(0xBFD6FF, 0.28); fill.position.set(-40, 30, -50); T3.scene.add(fill);
+  const fill = new THREE.DirectionalLight(0xBFD6FF, 0.22); fill.position.set(-40, 30, -50); T3.scene.add(fill); T3.fill = fill;
+  T3.iblCur = 0.32;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: SW3.ground, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.35; T3.scene.add(ground);
   box3(114, 0.6, 74, SW3.plinth, 0, -0.05, 0);
@@ -2942,21 +2958,21 @@ function initThree() {
   sign.scale.set(34, 4.25, 1); sign.position.set(0, 7.6, 41.5); T3.scene.add(sign);
   box3(0.6, 6.4, 0.6, 0x33475c, -15, 3.2, 41.5);
   box3(0.6, 6.4, 0.6, 0x33475c, 15, 3.2, 41.5);
-  const floorTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, w, h); g.strokeStyle = "rgba(60,55,45,0.10)"; g.lineWidth = 2; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, h); g.stroke(); g.beginPath(); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); } for (let b = 0; b < 5; b++) { const bx = Math.random() * w, by = Math.random() * h, br = 90 + Math.random() * 80; const bg = g.createRadialGradient(bx, by, 4, bx, by, br); const dark = b < 4; bg.addColorStop(0, dark ? "rgba(0,0,0,0.028)" : "rgba(255,255,255,0.03)"); bg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = bg; g.beginPath(); g.arc(bx, by, br, 0, 7); g.fill(); } for (let i = 0; i < 900; i++) { g.fillStyle = "rgba(0,0,0,0.045)"; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); } for (let i = 0; i < 350; i++) { g.fillStyle = "rgba(255,255,255,0.05)"; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); } });
+  const floorTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, w, h); g.strokeStyle = "rgba(60,55,45,0.16)"; g.lineWidth = 2; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, h); g.stroke(); g.beginPath(); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); } for (let b = 0; b < 5; b++) { const bx = Math.random() * w, by = Math.random() * h, br = 90 + Math.random() * 80; const bg = g.createRadialGradient(bx, by, 4, bx, by, br); const dark = b < 4; bg.addColorStop(0, dark ? "rgba(0,0,0,0.028)" : "rgba(255,255,255,0.03)"); bg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = bg; g.beginPath(); g.arc(bx, by, br, 0, 7); g.fill(); } for (let i = 0; i < 900; i++) { g.fillStyle = "rgba(0,0,0,0.045)"; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); } for (let i = 0; i < 350; i++) { g.fillStyle = "rgba(255,255,255,0.05)"; g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5); } });
   floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
   const woodTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#A9805A"; g.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { g.strokeStyle = "rgba(70,45,20,0.10)"; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const y0 = Math.random() * h; g.moveTo(0, y0); for (let x = 0; x <= w; x += 16) g.lineTo(x, y0 + Math.sin(x / 30 + i) * 2); g.stroke(); } for (let i = 0; i < 5; i++) { g.fillStyle = "rgba(60,38,16,0.16)"; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 7, 4, 0.4, 0, 7); g.fill(); } });
   woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; window.__woodTex = woodTex; T3.woodTex = woodTex;
   IMM_ZONES.forEach((z) => {
     const cx = w2uX(z.x + z.w / 2), cz = w2uZ(z.y + z.h / 2), w = z.w / 20, d = z.h / 20, col = ZONE3_COLORS[z.id];
-    const pad3 = box3(w, 0.5, d, ZONE3_FLOORS[z.id], cx, 0.25, cz); pad3.receiveShadow = true; const ft = floorTex.clone(); ft.needsUpdate = true; ft.repeat.set(Math.max(1, Math.round(w / 4)), Math.max(1, Math.round(d / 4))); pad3.material.map = ft; pad3.material.roughness = 0.85; pad3.material.envMap = T3.envMap; pad3.material.envMapIntensity = 0.35;
-    box3(w + 0.8, 0.28, d + 0.8, SW3.wallTrim, cx, 0.1, cz);
+    const pad3 = box3(w, 0.5, d, ZONE3_FLOORS[z.id], cx, 0.25, cz); pad3.receiveShadow = true; const ft = floorTex.clone(); ft.needsUpdate = true; ft.repeat.set(Math.max(1, Math.round(w / 4)), Math.max(1, Math.round(d / 4))); pad3.material.map = ft; pad3.material.roughness = 0.92; pad3.material.envMap = T3.envMap; pad3.material.envMapIntensity = 0.25;
+    box3(w + 0.8, 0.28, d + 0.8, SW3.slate, cx, 0.1, cz);
     const wallM = new THREE.MeshStandardMaterial({ color: SW3.wall, roughness: 0.96, bumpMap: avTex("fabric"), bumpScale: 0.008 });
     const mkWall = (ww, xx, zz, alongZ) => { const m = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? 0.3 : ww, 3.1, alongZ ? ww : 0.3), wallM); m.position.set(xx, 1.8, zz); T3.scene.add(m); };
     mkWall(w, cx, cz - d / 2, false);
     mkWall(d * 0.55, cx - w / 2, cz - d * 0.22, true);
     mkWall(d * 0.55, cx + w / 2, cz - d * 0.22, true);
-    const led = box3(w, 0.07, 0.1, SW3.led, cx, 3.02, cz - d / 2 + 0.18); led.material = new THREE.MeshStandardMaterial({ color: 0x0B1B33, emissive: SW3.led, emissiveIntensity: 2.3, roughness: 0.4 });
-    const lab = labelSprite(z.name, z.sub); lab.position.set(cx, 7.6, cz - d / 2); T3.scene.add(lab); (T3.zoneLabels = T3.zoneLabels || []).push(lab);
+    const led = box3(w, 0.07, 0.1, SW3.led, cx, 3.02, cz - d / 2 + 0.18); led.material = new THREE.MeshStandardMaterial({ color: 0x0B1B33, emissive: SW3.led, emissiveIntensity: 0, roughness: 0.4 }); (T3.ledMats = T3.ledMats || []).push(led.material);
+    const lab = labelSprite(z.name, z.sub); lab.position.set(cx, 6.2, cz - d / 2); lab.userData.hw = w / 2; lab.userData.hd = d / 2; T3.scene.add(lab); (T3.zoneLabels = T3.zoneLabels || []).push(lab);
     if (z.id === "commons") {
       const med = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.4, 36), new THREE.MeshBasicMaterial({ color: 0xF26522, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
       med.rotation.x = -Math.PI / 2; med.position.set(cx, 0.53, cz); T3.scene.add(med);
@@ -3563,8 +3579,11 @@ function threeLoop(t) {
   T3.frame++;
   if (T3.frame % 180 === 0) { try { scaleSceneEnv(T3.scene); } catch (e) {} }
   const yx = w2uX(IMM.x), yz = w2uZ(IMM.y);
-  // Night wave B2: in walk view the sun follows the player with a tight 34-unit shadow box, so real shadows stay crisp and the fake blob shadows are gone. Overview keeps the campus-wide box and gets its own exposure and bloom level, which ends the blown-out white slab without darkening walk view.
+  // Night wave B2 + Wave C2: the sun follows the player in walk view with a tight 34-unit shadow box (Overview keeps the campus-wide box), and the whole rig (sun color, offset and intensity, hemisphere, fill, IBL scalar, sky, fog, exposure, bloom, LED strips) lerps toward the active LIGHT3 phase preset. Per-view exposure and bloom now come from the preset, which keeps the Overview washout fix without darkening walk view.
   const over2 = IMM.view !== "walk";
+  const L3 = LIGHT3[phase3] || LIGHT3.midday;
+  const lk = lerpK(0.05, dt);
+  T3.__cT = T3.__cT || new THREE.Color(); T3.__vT = T3.__vT || new THREE.Vector3();
   if (T3.sun) {
     const mode2 = over2 ? "over" : "walk";
     if (T3.__sunMode !== mode2) {
@@ -3572,13 +3591,32 @@ function threeLoop(t) {
       const sc2 = T3.sun.shadow.camera, half2 = over2 ? 85 : 17;
       sc2.left = -half2; sc2.right = half2; sc2.top = half2; sc2.bottom = -half2; sc2.updateProjectionMatrix();
     }
-    if (over2) { T3.sun.position.set(48, 78, 30); T3.sun.target.position.set(0, 0, 0); }
-    else { T3.sun.position.set(yx + 48, 78, yz + 30); T3.sun.target.position.set(yx, 0, yz); }
+    T3.__sunOff = T3.__sunOff || new THREE.Vector3(48, 78, 30);
+    T3.__sunOff.lerp(T3.__vT.set(L3.off[0], L3.off[1], L3.off[2]), lk);
+    if (over2) { T3.sun.position.copy(T3.__sunOff); T3.sun.target.position.set(0, 0, 0); }
+    else { T3.sun.position.set(yx + T3.__sunOff.x, T3.__sunOff.y, yz + T3.__sunOff.z); T3.sun.target.position.set(yx, 0, yz); }
     T3.sun.target.updateMatrixWorld();
+    T3.sun.color.lerp(T3.__cT.set(L3.sun), lk);
+    T3.sun.intensity += (L3.sunI - T3.sun.intensity) * lk;
   }
-  const wantExp = over2 ? 0.8 : 1.0;
-  if (Math.abs(T3.renderer.toneMappingExposure - wantExp) > 0.005) T3.renderer.toneMappingExposure += (wantExp - T3.renderer.toneMappingExposure) * lerpK(0.06, dt);
-  if (T3.bloom) { const wb2 = over2 ? 0.12 : 0.38; if (Math.abs(T3.bloom.strength - wb2) > 0.005) T3.bloom.strength += (wb2 - T3.bloom.strength) * lerpK(0.06, dt); }
+  if (T3.hemi) T3.hemi.intensity += (L3.hemi - T3.hemi.intensity) * lk;
+  if (T3.fill) T3.fill.intensity += (L3.fill - T3.fill.intensity) * lk;
+  T3.iblCur = (T3.iblCur == null ? 0.32 : T3.iblCur) + (L3.ibl - (T3.iblCur == null ? 0.32 : T3.iblCur)) * lk;
+  if (T3.scene.background && T3.scene.background.isColor) T3.scene.background.lerp(T3.__cT.set(L3.sky), lk);
+  if (T3.scene.fog) { T3.scene.fog.color.lerp(T3.__cT.set(L3.fog), lk); T3.scene.fog.near += (L3.fogNear - T3.scene.fog.near) * lk; }
+  if (T3.ledMats) T3.ledMats.forEach((m) => { m.emissiveIntensity += (L3.led - m.emissiveIntensity) * lk; });
+  const wantExp = over2 ? L3.expO : L3.expW;
+  if (Math.abs(T3.renderer.toneMappingExposure - wantExp) > 0.005) T3.renderer.toneMappingExposure += (wantExp - T3.renderer.toneMappingExposure) * lk;
+  if (T3.bloom) { const wb2 = over2 ? L3.bloomO : L3.bloomW; if (Math.abs(T3.bloom.strength - wb2) > 0.005) T3.bloom.strength += (wb2 - T3.bloom.strength) * lk; }
+  if (T3.zoneLabels && T3.frame % 10 === 0) {
+    const px = T3.youAv ? T3.youAv.grp.position.x : 0, pz = T3.youAv ? T3.youAv.grp.position.z : 0;
+    T3.zoneLabels.forEach((s) => {
+      let op = 0.45;
+      if (over2) op = 0.35;
+      else { const dx = Math.max(0, Math.abs(px - s.position.x) - (s.userData.hw || 0)), dz = Math.max(0, Math.abs(pz - s.position.z) - (s.userData.hd || 0)); if (Math.hypot(dx, dz) <= 12) op = 1; }
+      s.material.opacity = op;
+    });
+  }
   setAvatar3Photo(T3.youAv, you.photo || null);
   const moving = !!IMM.moving && !IMM.sitting;
   if (IMM.sitting) { T3.youAv.grp.rotation.y = IMM.sitting.ry; sitPose(T3.youAv, true); }
