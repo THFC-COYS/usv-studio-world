@@ -208,7 +208,7 @@
     </div>
   </section>
 
-  <section class="panel" id="momentumPanel">
+  <section class="panel" id="momentumPanel" hidden>
     <div class="panel-head">
       <h2>Your Momentum: streaks, Sparks, and standing</h2>
       <p>Gamification with a point. This campus runs on presence and real work, so that is what earns: showing up day after day, pinning real work, starting sessions, walking into offices, and asking humans for time. No points for clicking around. The currency is called Sparks, because everything here is trying to catch fire.</p>
@@ -240,7 +240,7 @@
       <p>The operating model, visible. Everything below is live platform data: who is here, what moved today, and every human request still waiting, with a clock on it. This is what a handful of standing humans actually watch while agents carry the processing.</p>
     </div>
     <div id="obsBody"><p class="obs-locked">Sign in with a faculty or staff account to open the Observatory.</p></div>
-    <div class="sec-label">The road this campus is on (official Operation Dragonfire targets, real IPEDS baseline)</div>
+    <div id="obsGrowth" hidden><div class="sec-label">The road this campus is on (official Operation Dragonfire targets, real IPEDS baseline)</div>
     <div class="growth-bars">
       <div class="gb-row"><span class="gb-lab">Today</span><span class="gb-track"><span class="gb-fill" style="width:3%"></span></span><span class="gb-val">477</span></div>
       <div class="gb-row"><span class="gb-lab">Year 1</span><span class="gb-track"><span class="gb-fill" style="width:8%"></span></span><span class="gb-val">1,500</span></div>
@@ -249,7 +249,7 @@
       <div class="gb-row"><span class="gb-lab">Year 4</span><span class="gb-track"><span class="gb-fill" style="width:60%"></span></span><span class="gb-val">12,000</span></div>
       <div class="gb-row"><span class="gb-lab">Year 5</span><span class="gb-track"><span class="gb-fill" style="width:90%"></span></span><span class="gb-val">18,000</span></div>
       <div class="gb-row"><span class="gb-lab">Year 6</span><span class="gb-track"><span class="gb-fill" style="width:100%"></span></span><span class="gb-val">20,000</span></div>
-    </div>
+    </div></div>
   </section>
 
   <section class="panel" id="ventureStudioPanel">
@@ -434,23 +434,7 @@
   <div id="immHud">
     <div class="imm-hud-left"><b>The Studio World</b><span id="immRoomLabel">The Commons</span></div>
     <div style="display:flex;gap:8px;align-items:center">
-      <select id="immGoTo" aria-label="Go to a place on campus">
-        <option value="">Go to...</option>
-        <option value="commons">The Commons</option>
-        <option value="studioA">Venture Studio</option>
-        <option value="studioB">Game Dev Lab</option>
-        <option value="simlab">Simulation Lab</option>
-        <option value="critique">Critique Wall</option>
-        <option value="defense">Defense Room</option>
-        <option value="library">Learning Resource Center</option>
-        <option value="gallery">The Gallery</option>
-        <option value="studios">Crew Studios</option>
-        <option value="observatory">The Observatory</option>
-        <option value="faculty">Faculty Row</option>
-        <option value="classrooms">Classrooms</option>
-        <option value="advisors">Industry Advisors</option>
-        <option value="departments">Departments</option>
-      </select>
+      <div class="go-wrap"><button class="btn small" id="immGoBtn" type="button">Go to...</button><div id="immGoMenu" class="go-menu" hidden><button type="button" data-go="commons">The Commons<span>the quad</span></button><button type="button" data-go="studioA">Venture Studio<span>build + board</span></button><button type="button" data-go="studioB">Game Dev Lab<span>make games</span></button><button type="button" data-go="simlab">Simulation Lab<span>run scenarios</span></button><button type="button" data-go="critique">Critique Wall<span>work + feedback</span></button><button type="button" data-go="defense">Defense Room<span>prove it</span></button><button type="button" data-go="library">Learning Resource Center<span>read + help</span></button><button type="button" data-go="gallery">The Gallery<span>finished work</span></button><button type="button" data-go="studios">Crew Studios<span>crew rooms</span></button><button type="button" data-go="observatory">The Observatory<span>leadership</span></button><button type="button" data-go="faculty">Faculty Row<span>offices + twins</span></button><button type="button" data-go="classrooms">Classrooms<span>ENT 595 inside</span></button><button type="button" data-go="advisors">Industry Advisors<span>operators</span></button><button type="button" data-go="departments">Departments<span>every office</span></button></div></div>
       <button class="btn small" id="immHomeBtn" type="button">Back to the Commons</button>
       <button class="btn small" id="immMicBtn" type="button">Mic: Off</button>
       <button class="btn small" id="immCamBtn" type="button">Camera: Off</button>

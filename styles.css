@@ -602,3 +602,10 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 #immSheet::-webkit-scrollbar,.chat-log::-webkit-scrollbar,.rc-msgs::-webkit-scrollbar{width:8px}
 #immSheet::-webkit-scrollbar-thumb,.chat-log::-webkit-scrollbar-thumb,.rc-msgs::-webkit-scrollbar-thumb{background:#c3ccd8;border-radius:99px}
 #immSheet::-webkit-scrollbar-thumb:hover,.chat-log::-webkit-scrollbar-thumb:hover,.rc-msgs::-webkit-scrollbar-thumb:hover{background:var(--orange)}
+
+.go-wrap{position:relative}
+.go-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:1200;background:rgba(13,22,40,.97);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:8px;min-width:240px;box-shadow:0 18px 50px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:2px}
+.go-menu[hidden]{display:none}
+.go-menu button{display:flex;justify-content:space-between;gap:14px;align-items:baseline;background:transparent;border:0;color:#fff;font:600 13.5px system-ui;text-align:left;padding:8px 10px;border-radius:9px;cursor:pointer}
+.go-menu button:hover{background:rgba(255,255,255,.12)}
+.go-menu button span{color:rgba(255,255,255,.55);font-weight:500;font-size:11.5px;white-space:nowrap}

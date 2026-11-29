@@ -1057,6 +1057,11 @@ function stopPresence() {
 /* ---------- Room chat: talk with the people in this room (live only, nothing stored) ---------- */
 let rcChannel = null, rcRoom = null;
 const rcKey = (() => { try { let k = sessionStorage.getItem("sw-rc-key"); if (!k) { k = "g-" + Math.random().toString(36).slice(2, 10); sessionStorage.setItem("sw-rc-key", k); } return k; } catch (e) { return "g-" + Math.random().toString(36).slice(2, 10); } })();
+window.__swHealth = { errors: [], booted: Date.now(), version: "waveA" };
+window.addEventListener("error", (e) => { try { window.__swHealth.errors.push({ m: String(e.message || e.error || "error"), t: Date.now() }); if (window.__swHealth.errors.length > 50) window.__swHealth.errors.shift(); console.error("[SW]", e.message || e.error); } catch (err) {} });
+window.addEventListener("unhandledrejection", (e) => { try { window.__swHealth.errors.push({ m: "rejection: " + String((e.reason && e.reason.message) || e.reason || "?"), t: Date.now() }); console.error("[SW] rejection", e.reason); } catch (err) {} });
+function syncGateUI() { const mp = document.getElementById("momentumPanel"); if (mp) mp.hidden = !(typeof currentSession !== "undefined" && currentSession); const og = document.getElementById("obsGrowth"); if (og) og.hidden = !(typeof myProfile !== "undefined" && myProfile && myProfile.role === "Faculty"); }
+setInterval(() => { try { syncGateUI(); } catch (err) {} }, 3000);
 function escHtml(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 function myRoomId() {
   if (IMM.open && IMM.zone) return IMM.zone;
@@ -1501,7 +1506,7 @@ async function loadNotebook(o) {
 async function wireOfficeBoardNotebook(o, el) {
   const colsEl = $("boardCols"); if (!colsEl) return;
   const cards = await loadBoard(o);
-  colsEl.innerHTML = BOARD_COLS.map(([key, label]) => `<div class="bcol"><h5>${label}</h5>${cards.filter((c) => c.column_key === key).map((c) => `<div class="bcard"><div class="bc-title">${c.title}</div>${c.body ? `<div class="bc-body">${c.body}</div>` : ""}${c.file_url ? `<a class="bc-file" href="${c.file_url}" target="_blank" rel="noopener">Open attachment</a>` : (c.file_name ? `<span class="bc-file">${c.file_name}</span>` : "")}${o.mine && c.id ? `<div class="bc-actions"><button class="mini-btn" data-move="-1" data-card="${c.id}">Move back</button><button class="mini-btn" data-move="1" data-card="${c.id}">Move up</button><button class="mini-btn" data-delcard="${c.id}">Delete</button></div>` : ""}</div>`).join("") || `<p style="font-size:12.5px;color:var(--muted);margin-top:6px">No cards here yet.</p>`}</div>`).join("");
+  colsEl.innerHTML = BOARD_COLS.map(([key, label]) => `<div class="bcol"><h5>${label}</h5>${cards.filter((c) => c.column_key === key).map((c) => `<div class="bcard"><div class="bc-title">${escHtml(c.title)}</div>${c.body ? `<div class="bc-body">${escHtml(c.body)}</div>` : ""}${c.file_url ? `<a class="bc-file" href="${escHtml(c.file_url)}" target="_blank" rel="noopener">Open attachment</a>` : (c.file_name ? `<span class="bc-file">${escHtml(c.file_name)}</span>` : "")}${o.mine && c.id ? `<div class="bc-actions"><button class="mini-btn" data-move="-1" data-card="${c.id}">Move back</button><button class="mini-btn" data-move="1" data-card="${c.id}">Move up</button><button class="mini-btn" data-delcard="${c.id}">Delete</button></div>` : ""}</div>`).join("") || `<p style="font-size:12.5px;color:var(--muted);margin-top:6px">No cards here yet.</p>`}</div>`).join("");
   colsEl.querySelectorAll("[data-move]").forEach((b) => b.addEventListener("click", async () => {
     const card = cards.find((c) => c.id === b.dataset.card); if (!card) return;
     const idx = BOARD_COLS.findIndex(([k]) => k === card.column_key);
@@ -1912,7 +1917,7 @@ renderAdvisors();
 
 /* ---------- Classrooms: themed rooms, live seats, instructor screen ---------- */
 const CLASSROOMS = [
-  { id: "mission", name: "Mission Control", theme: "Space tech", accent: "#274690", desc: "Built like a flight control room: calm, focused, every seat facing the big board. For deep work, demos, and classes that run on telemetry and clear comms." },
+  { id: "mission", name: "Mission Control", course: "ENT 595", theme: "Space tech", accent: "#274690", desc: "Built like a flight control room: calm, focused, every seat facing the big board. For deep work, demos, and classes that run on telemetry and clear comms." },
   { id: "arcade", name: "Pixel Arcade", theme: "Game development", accent: "#7c3aed", desc: "Built like the game labs downstairs at 90 E. Tasman: playtest energy, builds on the big screen, and a room that expects you to ship something playable." },
 ];
 const ROWS = ["A", "B", "C", "D"], PER_ROW = 6;
@@ -1960,7 +1965,8 @@ function classOccupancy(c) {
 function renderClassroom() {
   const tabs = $("classTabs"), view = $("classView");
   if (!tabs || !view) return;
-  tabs.innerHTML = CLASSROOMS.map((c) => `<button class="class-tab${currentClass === c.id ? " active" : ""}" data-class="${c.id}" type="button">${c.name} · ${c.theme}</button>`).join("");
+  const keepDraft = {}; ["postKind","postTitle","postLink","postBody","screenTitle","screenUrl"].forEach((fid) => { const fel = document.getElementById(fid); if (fel && fel.value) keepDraft[fid] = fel.value; });
+  tabs.innerHTML = CLASSROOMS.map((c) => `<button class="class-tab${currentClass === c.id ? " active" : ""}" data-class="${c.id}" type="button">${c.name}${c.course ? " · " + c.course : ""} · ${c.theme}</button>`).join("");
   tabs.querySelectorAll("[data-class]").forEach((b) => b.addEventListener("click", () => { currentClass = b.dataset.class; renderClassroom(); }));
   const c = CLASSROOMS.find((x) => x.id === currentClass);
   const st = classState[c.id] || {};
@@ -2049,6 +2055,7 @@ function renderClassroom() {
     classPosts[c.id] = (classPosts[c.id] || []).filter((p) => p.id !== id);
     renderClassroom();
   }));
+  Object.entries(keepDraft).forEach(([fid, val]) => { const fel = document.getElementById(fid); if (fel && !fel.value) fel.value = val; });
 }
 renderClassroom();
 
@@ -2390,19 +2397,21 @@ if ($("immCamBtn")) $("immCamBtn").addEventListener("click", () => { const b = $
 function syncImmToggles() { const m = $("immMicBtn"), c = $("immCamBtn"); if (m) m.textContent = you.mic ? "Mic: On" : "Mic: Off"; if (c) c.textContent = you.cam ? "Camera: On" : "Camera: Off"; }
 document.querySelectorAll(".pad-btn").forEach((b) => { const dir = b.dataset.pad; const on = (e) => { e.preventDefault(); PAD[dir] = true; const st = { up: [0, -34], down: [0, 34], left: [-34, 0], right: [34, 0] }[dir]; if (st && IMM.open) { IMM.tx = Math.max(50, Math.min(WORLD_W - 50, IMM.x + st[0])); IMM.ty = Math.max(50, Math.min(WORLD_H - 50, IMM.y + st[1])); } }; const off = () => { PAD[dir] = false; }; b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off); b.addEventListener("lostpointercapture", off); b.addEventListener("contextmenu", (e) => e.preventDefault()); });
 if ($("immHelpBtn")) $("immHelpBtn").addEventListener("click", () => { if ($("coachCard")) $("coachCard").hidden = false; });
-if ($("immGoTo")) $("immGoTo").addEventListener("change", (e) => {
-  const v = e.target.value; e.target.value = "";
-  if (!v) return;
+const GO_JOBS = { commons: "The quad. Meet, linger, see who is around.", studioA: "Build the venture. Run the board.", studioB: "Build and playtest games.", simlab: "Run the scenario. Watch it back.", critique: "Work on the wall. Feedback in the open.", defense: "Prove it in front of the board.", library: "Read, research, get human help.", gallery: "Finished work, shown properly.", studios: "Your crew's working rooms.", observatory: "Leadership view. A human on call.", faculty: "Offices, office hours, digital twins.", classrooms: "Mission Control is ENT 595.", advisors: "Operators who have done it.", departments: "Every department, a named human in charge." };
+const GO_NAMES = { commons: "The Commons", studioA: "Venture Studio", studioB: "Game Dev Lab", simlab: "Simulation Lab", critique: "Critique Wall", defense: "Defense Room", library: "Learning Resource Center", gallery: "The Gallery", studios: "Crew Studios", observatory: "The Observatory", faculty: "Faculty Row", classrooms: "Classrooms", advisors: "Industry Advisors", departments: "Departments" };
+function goToPlace(v) {
+  if (IMM.sitting) standUp();
   const z = IMM_ZONES.find((zz) => zz.id === v);
-  if (z) {
-    const cx = z.x + z.w / 2, cy = z.y + z.h / 2;
-    IMM.x = cx; IMM.y = cy; try { T3.camSnap = true; } catch (err) {}
-    IMM.tx = cx; IMM.ty = cy;
-    return;
-  }
+  if (z) { const cx = z.x + z.w / 2, cy = z.y + z.h / 2; IMM.x = cx; IMM.y = cy; IMM.tx = cx; IMM.ty = cy; try { T3.camSnap = true; } catch (err) {} showToast(GO_NAMES[v] + ". " + (GO_JOBS[v] || "")); return; }
   const p = IMM_PORTALS.find((pp) => pp.id === v);
-  if (p) openSheet(p.sheet, p.title);
-});
+  if (p) { IMM.x = IMM.tx = p.x + p.w / 2; IMM.y = IMM.ty = p.y + p.h / 2; try { T3.camSnap = true; } catch (err) {} openSheet(p.sheet, p.title); showToast(GO_NAMES[v] + ". " + (GO_JOBS[v] || "")); }
+}
+if ($("immGoBtn") && $("immGoMenu")) {
+  const goMenu = $("immGoMenu");
+  $("immGoBtn").addEventListener("click", (e) => { e.stopPropagation(); goMenu.hidden = !goMenu.hidden; });
+  goMenu.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (!b) return; goMenu.hidden = true; goToPlace(b.dataset.go); });
+  document.addEventListener("click", (e) => { if (!goMenu.hidden && !e.target.closest(".go-wrap")) goMenu.hidden = true; });
+}
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || !IMM.open) return;
   if ($("tourCard") && !$("tourCard").hidden) return;
