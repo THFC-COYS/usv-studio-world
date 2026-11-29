@@ -343,16 +343,28 @@ let board = [
   { title: "Pixelforge level blockout", meta: "Playable in browser", col: 2 },
   { title: "Northwind demo track v3", meta: "Audio crew mix", col: 0 },
 ];
-function renderBoard() {
-  $("studioBoard").innerHTML = COLS.map((c, ci) => `<div class="board-col"><h4>${c}</h4>${board.filter((w) => w.col === ci).map((w) => {
-    const gi = board.indexOf(w);
-    return `<div class="work-card"><div class="wc-title">${w.title}</div><div class="wc-meta">${w.meta}</div><div class="wc-actions">${ci > 0 ? `<button class="mini-btn" data-move="${gi}|-1">Back</button>` : ""}${ci < 2 ? `<button class="mini-btn" data-move="${gi}|1">Advance</button>` : ""}</div></div>`;
-  }).join("") || '<div class="wc-meta">Nothing here yet.</div>'}</div>`).join("");
-  $("studioBoard").querySelectorAll("[data-move]").forEach((b) => b.addEventListener("click", () => {
+function boardCard(w, ci) {
+  const gi = board.indexOf(w);
+  return `<div class="work-card"><div class="wc-title">${w.title}</div><div class="wc-meta">${w.meta}</div><div class="wc-actions">${ci > 0 ? `<button class="mini-btn" data-move="${gi}|-1">Back</button>` : ""}${ci < 2 ? `<button class="mini-btn" data-move="${gi}|1">Advance</button>` : ""}</div></div>`;
+}
+function wireBoardMoves(root) {
+  if (!root) return;
+  root.querySelectorAll("[data-move]").forEach((b) => b.addEventListener("click", () => {
     const [gi, d] = b.dataset.move.split("|").map(Number);
     board[gi].col += d; renderBoard();
     logEvent("Studio Board", `"${board[gi].title}" moved to ${COLS[board[gi].col]}`);
   }));
+}
+function renderBoard() {
+  $("studioBoard").innerHTML = COLS.map((c, ci) => `<div class="board-col"><h4>${c}</h4>${board.filter((w) => w.col === ci).map((w) => boardCard(w, ci)).join("") || '<div class="wc-meta">Nothing here yet.</div>'}</div>`).join("");
+  wireBoardMoves($("studioBoard"));
+  // Spaces merge (Wave B5): the Critique Wall folds into the Gallery as its In Critique section, same board state, same moves
+  const gc = $("galleryCritique");
+  if (gc) {
+    const crit = board.filter((w) => w.col === 1);
+    gc.innerHTML = crit.length ? crit.map((w) => boardCard(w, 1)).join("") : '<div class="wc-meta">Nothing is in critique right now. Advance a piece from Building on the Studio Board and it lands here.</div>';
+    wireBoardMoves(gc);
+  }
 }
 renderBoard();
 
