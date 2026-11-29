@@ -2983,7 +2983,7 @@ function initThree() {
   try {
     const zc = (id) => { const z = IMM_ZONES.find((zz) => zz.id === id); return { cx: w2uX(z.x + z.w / 2), cz: w2uZ(z.y + z.h / 2), w: z.w / 20, h: z.h / 20, n: w2uZ(z.y), s: w2uZ(z.y + z.h), wE: w2uX(z.x), eE: w2uX(z.x + z.w) }; };
     const glow = (w, h, d, color, x, y, z2) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: 0x11141a, emissive: new THREE.Color(color), emissiveIntensity: 0.55, roughness: 0.6 })); m.position.set(x, y, z2); T3.scene.add(m); return m; };
-    const stickyTex = (() => { const cv = document.createElement("canvas"); cv.width = 512; cv.height = 320; const g = cv.getContext("2d"); g.fillStyle = "#E9E4D8"; g.fillRect(0, 0, 512, 320); const cols = ["#F6D365", "#F9A8B8", "#A8D8F0", "#B8E6B8", "#F26522", "#D9C6F0", "#FDFDF5", "#FFE08A"]; for (let i = 0; i < 42; i++) { const cx2 = 26 + (i % 7) * 72 + ((i * 37 % 23) - 11), cy2 = 24 + Math.floor(i / 7) * 50 + ((i * 53 % 23) - 11), nw = 40 + (i % 5) * 9, nh = 30 + (i % 4) * 7; g.save(); g.translate(cx2, cy2); g.rotate(((i * 29) % 25 - 12) * 0.03); g.fillStyle = "rgba(60,50,30,0.30)"; g.fillRect(-nw / 2 + 2.5, -nh / 2 + 3.5, nw, nh); g.fillStyle = cols[i % 8]; g.fillRect(-nw / 2, -nh / 2, nw, nh); g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(-nw / 2, -nh / 2, nw, 6); if (i % 3 !== 2) { g.strokeStyle = "rgba(45,45,55,0.62)"; g.lineWidth = 3; for (let r = 0; r < 3; r++) { g.beginPath(); g.moveTo(-nw / 2 + 6, -nh / 2 + 13 + r * 8); g.lineTo(-nw / 2 + 6 + nw * (0.45 + ((i + r) % 4) * 0.13), -nh / 2 + 13 + r * 8); g.stroke(); } } g.restore(); } const ft = new THREE.CanvasTexture(cv); return ft; })();
+    const stickyTex = (() => { const cv = document.createElement("canvas"); cv.width = 512; cv.height = 320; const g = cv.getContext("2d"); g.fillStyle = "#E9E4D8"; g.fillRect(0, 0, 512, 320); const cols = ["#F6D365", "#F9A8B8", "#A8D8F0", "#B8E6B8", "#F26522", "#D9C6F0", "#FDFDF5", "#FFE08A"]; for (let i = 0; i < 46; i++) { const cx2 = 26 + ((i * 83) % 430) + ((i * 31) % 26), cy2 = 24 + ((i * 57) % 245) + ((i * 13) % 20), nw = 38 + (i % 5) * 10, nh = 30 + (i % 4) * 8; g.save(); g.translate(cx2, cy2); g.rotate(((i * 41) % 41 - 20) * 0.017); g.fillStyle = "rgba(60,50,30,0.30)"; g.fillRect(-nw / 2 + 2.5, -nh / 2 + 3.5, nw, nh); g.fillStyle = cols[i % 8]; g.fillRect(-nw / 2, -nh / 2, nw, nh); g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(-nw / 2, -nh / 2, nw, 6); if (i % 3 !== 2) { g.strokeStyle = "rgba(45,45,55,0.62)"; g.lineWidth = 3; for (let r = 0; r < 3; r++) { g.beginPath(); g.moveTo(-nw / 2 + 6, -nh / 2 + 13 + r * 8); g.lineTo(-nw / 2 + 6 + nw * (0.45 + ((i + r) % 4) * 0.13), -nh / 2 + 13 + r * 8); g.stroke(); } } g.restore(); } const ft = new THREE.CanvasTexture(cv); return ft; })();
     const foamTex = (() => { const cv = document.createElement("canvas"); cv.width = cv.height = 128; const g = cv.getContext("2d"); g.fillStyle = "#1D2129"; g.fillRect(0, 0, 128, 128); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const mir = (x + y) % 2 === 0; const gr = mir ? g.createLinearGradient(x * 32, y * 32, x * 32 + 32, y * 32 + 32) : g.createLinearGradient(x * 32 + 32, y * 32, x * 32, y * 32 + 32); gr.addColorStop(0, "#333945"); gr.addColorStop(1, "#1D2129"); g.fillStyle = gr; g.fillRect(x * 32, y * 32, 32, 32); } g.strokeStyle = "#12151B"; g.lineWidth = 3; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, 128); g.stroke(); g.beginPath(); g.moveTo(0, i * 32); g.lineTo(128, i * 32); g.stroke(); } const ft2 = new THREE.CanvasTexture(cv); ft2.wrapS = ft2.wrapT = THREE.RepeatWrapping; ft2.repeat.set(7, 1.6); return ft2; })();
     // The Commons as the student lounge: rug, sofa clusters, coffee tables
     { const z = zc("commons");
@@ -3044,7 +3044,7 @@ function initThree() {
     }
   } catch (e) { /* dressing only: the campus stands without it */ }
     const foamTexD = (() => { const cv = document.createElement("canvas"); cv.width = cv.height = 128; const g = cv.getContext("2d"); g.fillStyle = "#1D2129"; g.fillRect(0, 0, 128, 128); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const mir = (x + y) % 2 === 0; const gr = mir ? g.createLinearGradient(x * 32, y * 32, x * 32 + 32, y * 32 + 32) : g.createLinearGradient(x * 32 + 32, y * 32, x * 32, y * 32 + 32); gr.addColorStop(0, "#333945"); gr.addColorStop(1, "#1D2129"); g.fillStyle = gr; g.fillRect(x * 32, y * 32, 32, 32); } g.strokeStyle = "#12151B"; g.lineWidth = 3; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, 128); g.stroke(); g.beginPath(); g.moveTo(0, i * 32); g.lineTo(128, i * 32); g.stroke(); } const ft2 = new THREE.CanvasTexture(cv); ft2.wrapS = ft2.wrapT = THREE.RepeatWrapping; ft2.repeat.set(5, 1.6); return ft2; })();
-    const stickyTexD = (() => { const cv = document.createElement("canvas"); cv.width = 512; cv.height = 320; const g = cv.getContext("2d"); g.fillStyle = "#E9E4D8"; g.fillRect(0, 0, 512, 320); const cols = ["#F6D365", "#F9A8B8", "#A8D8F0", "#B8E6B8", "#F26522", "#D9C6F0", "#FDFDF5", "#FFE08A"]; for (let i = 0; i < 42; i++) { const cx2 = 26 + (i % 7) * 72 + ((i * 37 % 23) - 11), cy2 = 24 + Math.floor(i / 7) * 50 + ((i * 53 % 23) - 11), nw = 40 + (i % 5) * 9, nh = 30 + (i % 4) * 7; g.save(); g.translate(cx2, cy2); g.rotate(((i * 29) % 25 - 12) * 0.03); g.fillStyle = "rgba(60,50,30,0.30)"; g.fillRect(-nw / 2 + 2.5, -nh / 2 + 3.5, nw, nh); g.fillStyle = cols[i % 8]; g.fillRect(-nw / 2, -nh / 2, nw, nh); g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(-nw / 2, -nh / 2, nw, 6); if (i % 3 !== 2) { g.strokeStyle = "rgba(45,45,55,0.62)"; g.lineWidth = 3; for (let r = 0; r < 3; r++) { g.beginPath(); g.moveTo(-nw / 2 + 6, -nh / 2 + 13 + r * 8); g.lineTo(-nw / 2 + 6 + nw * (0.45 + ((i + r) % 4) * 0.13), -nh / 2 + 13 + r * 8); g.stroke(); } } g.restore(); } const ft = new THREE.CanvasTexture(cv); return ft; })();
+    const stickyTexD = (() => { const cv = document.createElement("canvas"); cv.width = 512; cv.height = 320; const g = cv.getContext("2d"); g.fillStyle = "#E9E4D8"; g.fillRect(0, 0, 512, 320); const cols = ["#F6D365", "#F9A8B8", "#A8D8F0", "#B8E6B8", "#F26522", "#D9C6F0", "#FDFDF5", "#FFE08A"]; for (let i = 0; i < 46; i++) { const cx2 = 26 + ((i * 83) % 430) + ((i * 31) % 26), cy2 = 24 + ((i * 57) % 245) + ((i * 13) % 20), nw = 38 + (i % 5) * 10, nh = 30 + (i % 4) * 8; g.save(); g.translate(cx2, cy2); g.rotate(((i * 41) % 41 - 20) * 0.017); g.fillStyle = "rgba(60,50,30,0.30)"; g.fillRect(-nw / 2 + 2.5, -nh / 2 + 3.5, nw, nh); g.fillStyle = cols[i % 8]; g.fillRect(-nw / 2, -nh / 2, nw, nh); g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(-nw / 2, -nh / 2, nw, 6); if (i % 3 !== 2) { g.strokeStyle = "rgba(45,45,55,0.62)"; g.lineWidth = 3; for (let r = 0; r < 3; r++) { g.beginPath(); g.moveTo(-nw / 2 + 6, -nh / 2 + 13 + r * 8); g.lineTo(-nw / 2 + 6 + nw * (0.45 + ((i + r) % 4) * 0.13), -nh / 2 + 13 + r * 8); g.stroke(); } } g.restore(); } const ft = new THREE.CanvasTexture(cv); return ft; })();
   /* ===== Density pass: trim, thresholds, carpets, signage, clutter (wave 2) ===== */
   try {
     const zc = (id) => { const z = IMM_ZONES.find((zz) => zz.id === id); return { cx: w2uX(z.x + z.w / 2), cz: w2uZ(z.y + z.h / 2), w: z.w / 20, h: z.h / 20, n: w2uZ(z.y), s: w2uZ(z.y + z.h), wE: w2uX(z.x), eE: w2uX(z.x + z.w) }; };
@@ -3139,6 +3139,8 @@ function initThree() {
       for (let x = z.cx - z.w / 2 + 0.9; x < z.cx + z.w / 2 - 0.5; x += 1.8) pushT(walnutList, x, 1.95, z.n + 0.2, 0.14, 2.9, 0.06);
       for (let i = 0; i < 5; i++) { const m = box3(z.w * 0.8, 0.55, 0.08, 0x8A6A4C, z.cx, 4.25, z.cz - 5.8 + i * 2.9); m.material = walnutMat; }
       carpet(z.cx, z.cz, 13, 7, 0x5E3833, 0);
+      for (let x = z.cx - z.w / 2 + 1.2; x < z.cx + z.w / 2 - 0.8; x += 1.05) { const sl = box3(0.3, 3.6, 0.1, 0x8A6A4C, x, 2.3, z.n + 0.55); sl.material = walnutMat; }
+      const glow2 = new THREE.Mesh(new THREE.PlaneGeometry(z.w - 2, 3.4), new THREE.MeshBasicMaterial({ color: 0xFFC98A, transparent: true, opacity: 0.22 })); glow2.position.set(z.cx, 2.3, z.n + 0.42); T3.scene.add(glow2);
       const cred = box3(8, 0.95, 0.6, SW3.woodDark, z.cx, 0.98, z.s - 1.1); cred.material.map = T3.woodTex; cred.material.needsUpdate = true;
       const ctop = box3(8.3, 0.07, 0.75, SW3.woodDark, z.cx, 1.49, z.s - 1.1); ctop.material.map = T3.woodTex; ctop.material.needsUpdate = true;
       [-3, 0, 3].forEach((off, si) => { for (let b = 0; b < 2 + (si % 2); b++) box3(0.5, 0.07, 0.36, [0x7A4A3A, 0x2E4A6B, 0x51624A][(si + b) % 3], z.cx + off, 1.56 + b * 0.075, z.s - 1.1); });
@@ -3191,6 +3193,9 @@ function initThree() {
     [-3.2, 0, 3.2].forEach((ox) => { S.push({ x: D.cx + ox, z: D.cz - 2.1, ry: 0, hip: 1.08 }); S.push({ x: D.cx + ox, z: D.cz + 2.1, ry: Math.PI, hip: 1.08 }); });
     const G = zcS("gallery");
     S.push({ x: G.cx - 0.8, z: G.cz + 3.6, ry: Math.PI, hip: 1.06 }, { x: G.cx + 0.8, z: G.cz + 3.6, ry: Math.PI, hip: 1.06 });
+    const R = zcS("critique");
+    [-3, 0, 3].forEach((oz) => S.push({ x: R.cx + 2, z: R.cz + oz, ry: -Math.PI / 2, hip: 0.95 }));
+    S.push({ x: L.cx - 1.2, z: L.s - 5.7, ry: 0, hip: 0.95 }, { x: L.cx + 1.2, z: L.s - 3.3, ry: Math.PI, hip: 0.95 });
     const V = zcS("studioA");
     [[-7, 2], [6, 3], [0, -4]].forEach(([ox, oz]) => S.push({ x: V.cx + ox, z: V.cz + oz + 1.15, ry: Math.PI, hip: 0.95 }));
     const GD = zcS("studioB");
@@ -3220,12 +3225,12 @@ function initThree() {
       loadG("avatar-pilot.glb").then((gltf) => { const m = dress(gltf.scene); m.scale.setScalar(1.75 / 2.85); m.position.set(Z.commons.cx + 3.5, 0.5, Z.commons.s - 2.4); m.rotation.y = Math.PI; T3.scene.add(m); if (gltf.animations && gltf.animations.length) { const mx = new THREE.AnimationMixer(m); const idle = gltf.animations.find((c) => /idle/i.test(c.name)) || gltf.animations[0]; mx.clipAction(idle).play(); T3.mixer = mx; } }).catch(() => {});
       // Plaza hero trees and bushes on the campus grounds
       place("tree-oak.glb", -25, -0.03, 18, 0.4, 3.2); place("tree-pine.glb", 28, -0.03, 24, 2.1, 3.0);
-      place("tree-oak.glb", -40, -0.03, -30, 1.2, 3.4); place("tree-pine.glb", 42, -0.03, -26, 5.3, 2.8);
-      [[-14, 14], [16, -12], [-33, 6], [35, 12], [12, 30], [-20, -24]].forEach(([bx, bz], i) => place("bush.glb", bx, -0.03, bz, i * 1.1, 2.6));
+      place("tree-oak.glb", -57, -0.03, -18, 1.2, 3.4); place("tree-pine.glb", 57, -0.03, -20, 5.3, 2.8);
+      [[-14, 36], [16, -12], [-38, 20], [38, 20], [24, 36], [-20, -24]].forEach(([bx, bz], i) => place("bush.glb", bx, -0.03, bz, i * 1.1, 2.6));
       // Commons lamps, benches, round table
       place("floor-lamp.glb", Z.commons.cx - 10.8, 0.5, Z.commons.cz - 6.5, 0, 2); place("floor-lamp.glb", Z.commons.cx + 10.8, 0.5, Z.commons.cz - 6.5, 0, 2);
       place("bench.glb", Z.commons.cx - 7, 0.5, Z.commons.s - 1.8, Math.PI, 2); place("bench.glb", Z.commons.cx + 7, 0.5, Z.commons.s - 1.8, Math.PI, 2);
-      place("round-table.glb", Z.commons.cx, 0.5, Z.commons.cz - 4.4, 0, 2);
+      place("round-table.glb", Z.commons.cx, 0.5, Z.commons.cz - 4.4, 0, 2.6);
       // Library armchairs and a west-wall shelf run
       place("armchair.glb", Z.library.cx - 5.5, 0.5, Z.library.s - 2.5, Math.PI, 2); place("armchair.glb", Z.library.cx + 5.5, 0.5, Z.library.s - 2.5, Math.PI, 2);
       for (let i = 0; i < 3; i++) place("bookshelf.glb", Z.library.wE + 0.75, 0.5, Z.library.cz - 4 + i * 3.4, Math.PI / 2, 2);
@@ -3236,6 +3241,34 @@ function initThree() {
       place("potted-plant.glb", Z.gallery.wE + 1.6, 0.5, Z.gallery.s - 1.6, 0, 2); place("potted-plant.glb", Z.gallery.eE - 1.6, 0.5, Z.gallery.s - 1.6, 0, 2);
     }
   } catch (e) { /* modeled assets are an upgrade layer: the primitives stand without them */ }
+  /* ===== GLB wave 2: kitchenette, screens, reading table, grounds ===== */
+  try {
+    if (THREE.GLTFLoader) {
+      const zcW = (id) => { const z = IMM_ZONES.find((zz) => zz.id === id); return { cx: w2uX(z.x + z.w / 2), cz: w2uZ(z.y + z.h / 2), w: z.w / 20, h: z.h / 20, n: w2uZ(z.y), s: w2uZ(z.y + z.h), wE: w2uX(z.x), eE: w2uX(z.x + z.w) }; };
+      const C = zcW("commons"), V = zcW("studioA"), G = zcW("studioB"), L = zcW("library"), R = zcW("critique");
+      place("k2-kitchenFridge.glb", C.cx + 0.4, 0.5, C.n + 0.85, 0, 2);
+      place("k2-kitchenCabinet.glb", C.cx + 2.1, 0.5, C.n + 0.8, 0, 2); place("k2-kitchenCabinet.glb", C.cx + 3.8, 0.5, C.n + 0.8, 0, 2);
+      place("k2-kitchenStove.glb", C.cx + 5.5, 0.5, C.n + 0.8, 0, 2);
+      place("k2-kitchenCabinetUpper.glb", C.cx + 2.1, 2.45, C.n + 0.55, 0, 2); place("k2-kitchenCabinetUpper.glb", C.cx + 3.8, 2.45, C.n + 0.55, 0, 2); place("k2-kitchenCabinetUpper.glb", C.cx + 5.5, 2.45, C.n + 0.55, 0, 2);
+      place("k2-kitchenCoffeeMachine.glb", C.cx - 8.3, 1.62, C.n + 1.1, 0, 2);
+      place("k2-sideTable.glb", C.cx - 2.6, 0.5, C.cz - 6.6, 0, 2); place("k2-sideTable.glb", C.cx + 2.6, 0.5, C.cz - 6.6, 0, 2);
+      loadG("k2-ceilingFan.glb").then((gltf) => { const fan = gltf.scene; fan.position.set(C.cx, 8.55, C.cz); fan.scale.setScalar(3); fan.traverse((o) => { if (o.isMesh) o.castShadow = true; }); T3.scene.add(fan); (T3.fans = T3.fans || []).push(fan); }).catch(() => {});
+      place("desk.glb", V.cx - 6, 0.5, V.cz - 5.5, 0, 2); place("desk.glb", V.cx + 5, 0.5, V.cz - 5.5, 0, 2);
+      place("desk-lamp.glb", V.cx - 6.7, 2.0, V.cz - 5.7, 0, 2); place("desk-lamp.glb", V.cx + 4.3, 2.0, V.cz - 5.7, 0, 2);
+      place("k2-radio.glb", V.cx + 5.6, 2.0, V.cz - 5.6, 0.6, 2);
+      place("k2-plantSmall1.glb", V.cx - 5.2, 2.0, V.cz - 5.8, 0, 2); place("k2-plantSmall1.glb", V.cx + 5.9, 2.0, V.cz - 5.3, 0, 2);
+      place("k2-televisionModern.glb", G.eE - 0.6, 1.55, G.cz + 6.8, -Math.PI / 2, 2.2);
+      [-3.6, 3.6].forEach((oz) => { for (let i = 0; i < 4; i++) { const x = G.cx - 8.4 + i * 5.6, north = oz < 0; place("k2-computerScreen.glb", x - 0.3, 1.02, G.cz + oz + (north ? 0.25 : -0.25), north ? Math.PI : 0, 2); place("k2-computerKeyboard.glb", x - 0.3, 1.02, G.cz + oz + (north ? -0.45 : 0.45), north ? Math.PI : 0, 2); } });
+      place("k2-table.glb", L.cx, 0.5, L.s - 4.5, 0, 2);
+      place("k2-chair.glb", L.cx - 1.2, 0.5, L.s - 5.7, 0, 2); place("k2-chair.glb", L.cx + 1.2, 0.5, L.s - 3.3, Math.PI, 2);
+      place("desk-lamp.glb", L.cx + 0.8, 2.0, L.s - 4.6, 0, 2);
+      [-3, 0, 3].forEach((oz) => place("k2-chair.glb", R.cx + 2, 0.5, R.cz + oz, -Math.PI / 2, 2));
+      ["k2-flower_redA.glb", "k2-flower_yellowA.glb", "k2-flower_purpleA.glb"].forEach((f, ci) => { for (let k = 0; k < 3; k++) { const an = (ci * 3 + k) / 9 * Math.PI * 2 + 0.3; place(f, Math.cos(an) * 5.6, -0.03, 41.5 + Math.sin(an) * 5.6, an, 2); } });
+      [[-20, 20], [18, 24], [-44, -8], [46, 20], [-20, -34], [19, -34], [8, 36], [-8, 36]].forEach(([gx, gz], gi) => place("k2-grass_large.glb", gx, -0.03, gz, gi * 0.8, 2));
+      place("k2-rock_largeA.glb", -32, -0.03, 36, 0.7, 2.2); place("k2-rock_smallA.glb", 30, -0.03, 40, 0, 2); place("k2-rock_smallA.glb", -24, -0.03, -34, 2, 2);
+    }
+  } catch (e) { /* wave 2 is decoration: the campus stands without it */ }
+
 
 
   T3.youAv = makeAvatar3(you.style || 0, you.name || "You", true, you.build || "male", you.role === "Faculty" ? "Faculty" : you.role === "Guest" ? "Guest" : null);
@@ -3357,6 +3390,7 @@ function threeLoop(t) {
   if (T3.clouds) T3.clouds.forEach((c, i) => { c.position.x += (0.01 + i * 0.0013) * dt * 60; if (c.position.x > 320) c.position.x = -320; });
   if (T3.rings) T3.rings.forEach((r) => { const s = ((t / 1700 + r.off) % 1); r.m.scale.setScalar(0.4 + s * 2.7); r.m.material.opacity = 0.5 * (1 - s); });
   if (T3.flags) T3.flags.forEach((f, i) => { f.rotation.y = Math.sin(t / 650 + i * 1.7) * 0.3; });
+  if (T3.fans) T3.fans.forEach((f) => { f.rotation.y += dt * 0.9; });
   if (T3.motes) { T3.motes.rotation.y = t * 0.000012; T3.motes.position.y = Math.sin(t / 2600) * 0.6; }
   if (T3.tram) T3.tram.position.x = Math.sin(t / 11000) * 135;
   if (IMM.view === "walk") {
