@@ -3288,7 +3288,8 @@ function initThree() {
       pushT(list, z.cx, 3.26, z.n + 0.19, z.w - 0.4, 0.12, 0.06);
       if (slats) for (let x = z.cx - z.w / 2 + 1.6; x < z.cx + z.w / 2 - 1; x += 2.2) pushT(list, x, 1.86, z.n + 0.19, 0.09, 2.62, 0.05);
     };
-    const buildInst = (list, mat) => { if (!list.length) return; const grp = new THREE.Group(); list.forEach((t) => { const m = new THREE.Mesh(trimGeo, mat); m.position.set(t.p[0], t.p[1], t.p[2]); m.scale.set(t.s[0], t.s[1], t.s[2]); grp.add(m); }); T3.scene.add(grp); };
+    /* Perf wave P3: buildInst now actually instances. One InstancedMesh per list replaces one Mesh per piece (about 145 draw calls across the trim lists and the Defense slats) */
+    const buildInst = (list, mat) => { if (!list.length) return; const im = new THREE.InstancedMesh(trimGeo, mat, list.length); const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(); list.forEach((t, i) => { P.set(t.p[0], t.p[1], t.p[2]); S.set(t.s[0], t.s[1], t.s[2]); M.compose(P, Q, S); im.setMatrixAt(i, M); }); im.instanceMatrix.needsUpdate = true; im.receiveShadow = true; T3.scene.add(im); };
     const patchTex = canvasTex(256, 256, (g, w, h) => { const gr = g.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, "rgba(255,255,255,0.9)"); gr.addColorStop(0.6, "rgba(255,255,255,0.38)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     const patchMat = new THREE.MeshBasicMaterial({ map: patchTex, color: 0xFFE9C4, transparent: true, opacity: 0.15, depthWrite: false });
     const patch = (x, z, w, d, op, mat) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat || patchMat); if (op !== undefined && !mat) { m.material = patchMat.clone(); m.material.opacity = op; } m.rotation.set(-Math.PI / 2, 0, -0.55); m.position.set(x, 0.515, z); T3.scene.add(m); return m; };
@@ -3367,7 +3368,7 @@ function initThree() {
       for (let x = z.cx - z.w / 2 + 0.9; x < z.cx + z.w / 2 - 0.5; x += 1.8) pushT(walnutList, x, 1.95, z.n + 0.2, 0.14, 2.9, 0.06);
       for (let i = 0; i < 5; i++) { const m = box3(z.w * 0.8, 0.55, 0.08, 0x8A6A4C, z.cx, 4.25, z.cz - 5.8 + i * 2.9); m.material = walnutMat; }
       carpet(z.cx, z.cz, 13, 7, 0x5E3833, 0);
-      for (let x = z.cx - z.w / 2 + 1.2; x < z.cx + z.w / 2 - 0.8; x += 1.05) { const sl = box3(0.3, 3.6, 0.1, 0x8A6A4C, x, 2.3, z.n + 0.55); sl.material = walnutMat; }
+      for (let x = z.cx - z.w / 2 + 1.2; x < z.cx + z.w / 2 - 0.8; x += 1.05) pushT(walnutList, x, 2.3, z.n + 0.55, 0.3, 3.6, 0.1);
       const glow2 = new THREE.Mesh(new THREE.PlaneGeometry(z.w - 2, 3.4), new THREE.MeshBasicMaterial({ color: 0xFF9A3C, transparent: true, opacity: 1.0 })); glow2.position.set(z.cx, 2.3, z.n + 0.42); T3.scene.add(glow2);
       const defLight = new THREE.PointLight(0xFF9A3C, 5, 8, 1.6); defLight.position.set(z.cx, 2.4, z.n + 1.1); T3.scene.add(defLight);
       const cred = box3(8, 0.95, 0.6, SW3.woodDark, z.cx, 0.98, z.s - 1.1); cred.material.map = T3.woodTex; cred.material.needsUpdate = true;
