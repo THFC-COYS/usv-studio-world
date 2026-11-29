@@ -2237,11 +2237,11 @@ const IMM_ZONES = [
   { id: "simlab", name: "Simulation Lab", sub: "Practice against the machine", x: 760, y: 60, w: 680, h: 300, tint: "rgba(14,116,144,.34)" },
   { id: "studioB", name: "Game Dev Lab", sub: "Playtests and builds", x: 1520, y: 60, w: 620, h: 420, tint: "rgba(124,58,237,.32)" },
   { id: "commons", name: "The Commons", sub: "Where the campus meets", x: 850, y: 520, w: 500, h: 360, tint: "rgba(242,101,34,.20)" },
-  { id: "critique", name: "Critique Wall", sub: "Work in the open", x: 60, y: 560, w: 620, h: 420, tint: "rgba(29,158,117,.30)" },
+  { id: "critique", name: "Critique Wall", sub: "Work in the open", x: 60, y: 560, w: 620, h: 420, tint: "rgba(29,158,117,.30)", spawn: { x: 370, y: 905 } },
   { id: "defense", name: "Defense Room", sub: "Mastery is proved here", x: 1520, y: 560, w: 620, h: 420, tint: "rgba(163,45,45,.32)" },
   { id: "library", name: "Learning Resource Center", sub: "Sources, tutors, quiet", x: 760, y: 980, w: 320, h: 360, tint: "rgba(146,104,20,.34)" },
   { id: "gallery", name: "The Gallery", sub: "The audience is in the room", x: 1120, y: 980, w: 320, h: 360, tint: "rgba(180,120,10,.34)", sheet: "galleryPanel", sheetTitle: "The Gallery" },
-  { id: "classroom", name: "The Classroom", sub: "Mission Control in 3D · ENT 595", x: 90, y: 1010, w: 620, h: 320, tint: "rgba(37,99,235,.30)" },
+  { id: "classroom", name: "The Classroom", sub: "Mission Control in 3D · ENT 595", x: 90, y: 1010, w: 620, h: 320, tint: "rgba(37,99,235,.30)", spawn: { x: 400, y: 1245 }, face: { x: 0, y: -1 } },
 ];
 const IMM_PORTALS = [
   { id: "faculty", name: "Faculty Row", x: 1020, y: 8, w: 180, h: 54, sheet: "facultyRowPanel", title: "Faculty Row" },
@@ -2478,7 +2478,7 @@ const GO_NAMES = { commons: "The Commons", studioA: "Venture Studio", studioB: "
 function goToPlace(v) {
   if (IMM.sitting) standUp();
   const z = IMM_ZONES.find((zz) => zz.id === v);
-  if (z) { const cx = z.x + z.w / 2, cy = z.y + z.h / 2; IMM.x = cx; IMM.y = cy; IMM.tx = cx; IMM.ty = cy; try { T3.camSnap = true; } catch (err) {} showToast(GO_NAMES[v] + ". " + (GO_JOBS[v] || "")); return; }
+  if (z) { const cx = z.spawn ? z.spawn.x : z.x + z.w / 2, cy = z.spawn ? z.spawn.y : z.y + z.h / 2; if (z.face) { IMM.dirX = z.face.x; IMM.dirY = z.face.y; } IMM.x = cx; IMM.y = cy; IMM.tx = cx; IMM.ty = cy; try { T3.camSnap = true; } catch (err) {} showToast(GO_NAMES[v] + ". " + (GO_JOBS[v] || "")); return; }
   const p = IMM_PORTALS.find((pp) => pp.id === v);
   if (p) { IMM.x = IMM.tx = p.x + p.w / 2; IMM.y = IMM.ty = p.y + p.h / 2; try { T3.camSnap = true; } catch (err) {} openSheet(p.sheet, p.title); showToast(GO_NAMES[v] + ". " + (GO_JOBS[v] || "")); }
 }
@@ -2676,7 +2676,7 @@ function makeAvatar3(styleIdx, name, isYou, build, sub) {
   const female = build === "female";
   const effHair = female && st.hairStyle === "short" ? "long" : st.hairStyle;
   const grp = new THREE.Group();
-  const mat = (hex) => new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.85 });
+  const mat = (hex) => { const mm = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: 0.85 }); mm.envMapIntensity = 0.55; return mm; };
   const skin = mat(st.skin), shirt = mat(st.shirt), hairM = mat(st.hair), dark = mat("#44536B");
   skin.roughness = 0.6; hairM.roughness = 0.62; try { if (typeof T3 !== "undefined" && T3.envMap) { skin.envMap = T3.envMap; skin.envMapIntensity = 0.35; } } catch (e) {} shirt.roughness = 0.95; shirt.bumpMap = avTex("fabric"); shirt.bumpScale = 0.02; dark.map = avTex("denim"); dark.roughness = 0.92;
   const legGeo = new THREE.CylinderGeometry(0.14, 0.115, 1.0, 10); legGeo.translate(0, -0.46, 0);
@@ -2800,6 +2800,14 @@ function desk3(x, z, rot, parent) {
   box3(0.18, 0.85, 1.3, 0x6d5133, 1.5, 0.42, 0, g);
   (parent || T3.scene).add(g); return g;
 }
+function scaleSceneEnv(root) {
+  if (!root || !root.traverse) return;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach((m) => { if (m && m.isMeshStandardMaterial && !m.envMap && !(m.userData && m.userData.__iblScaled)) { m.envMapIntensity = 0.55; m.userData = m.userData || {}; m.userData.__iblScaled = true; } });
+  });
+}
 function initThree() {
   if (T3.ready || !window.THREE) return;
   const wrap = $("imm3d");
@@ -2827,6 +2835,16 @@ function initThree() {
     const cube = new THREE.CubeTexture([skyFace, skyFace, face("#8FB6DE", "#BDD6EE", "#BDD6EE"), gndFace, skyFace, skyFace]);
     cube.needsUpdate = true;
     T3.envMap = cube;
+    // Night wave B1: image-based lighting via PMREM RoomEnvironment, so PBR surfaces stop reading flat
+    try {
+      if (THREE.PMREMGenerator && THREE.RoomEnvironment) {
+        const pmrem = new THREE.PMREMGenerator(T3.renderer);
+        const envRT = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04);
+        T3.scene.environment = envRT.texture;
+        T3.pmremEnv = envRT.texture;
+        if (window.__swHealth) window.__swHealth.ibl = "waveB1";
+      }
+    } catch (e) { console.error("[SW] ibl", e); }
     // soft drifting clouds
     T3.clouds = [];
     const cloudC = document.createElement("canvas"); cloudC.width = 256; cloudC.height = 128;
@@ -3434,6 +3452,7 @@ function initThree() {
   });
   cvs.addEventListener("wheel", (e) => { e.preventDefault(); T3.dist = Math.max(11, Math.min(46, T3.dist + e.deltaY * 0.03)); T3.lastOrbit = performance.now(); }, { passive: false });
   window.addEventListener("resize", resizeThree);
+  try { scaleSceneEnv(T3.scene); } catch (e) {}
   T3.ready = true;
   requestAnimationFrame(threeLoop);
 }
@@ -3477,6 +3496,7 @@ function threeLoop(t) {
   const dt = Math.min(0.05, (t - (T3.lastT || t)) / 1000 || 0.016); T3.lastT = t;
   if (T3.mixer) T3.mixer.update(dt);
   T3.frame++;
+  if (T3.frame % 180 === 0) { try { scaleSceneEnv(T3.scene); } catch (e) {} }
   const yx = w2uX(IMM.x), yz = w2uZ(IMM.y);
   setAvatar3Photo(T3.youAv, you.photo || null);
   const moving = !!IMM.moving && !IMM.sitting;
