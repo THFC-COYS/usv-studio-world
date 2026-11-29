@@ -941,7 +941,7 @@ async function dbLoadOffices() {
     if (row.owner === currentSession.user.id) {
       myOffice = { id: row.id, name: row.name, title: row.title || "Faculty, University of Silicon Valley", course: row.course || "Your courses and committee work live here", hours: row.hours || "Set in your profile; students see them on your door", blurb: row.blurb || "This is your real office on Faculty Row, created when you registered. Students who log in see this door.", open: row.is_open !== false, mine: true, ownerId: row.owner,
         pinned: ["Your nameplate, hung by the system when you registered"] };
-    } else if (!OFFICES.some((o) => o.name === row.name)) {
+    } else if (!OFFICES.some((o) => o.name.replace(/^(Prof\.|Dr\.)\s+/i, "").trim().toLowerCase() === row.name.replace(/^(Prof\.|Dr\.)\s+/i, "").trim().toLowerCase())) {
       OFFICES.push({ id: row.id, name: row.name, title: row.title || "Faculty, University of Silicon Valley", course: row.course || "", hours: row.hours || "By appointment", blurb: row.blurb || "A faculty office on Faculty Row.", open: row.is_open !== false, ownerId: row.owner, pinned: [] });
     }
   });
@@ -2315,9 +2315,9 @@ function drawImmMap() {
     g.fillStyle = z.tint; g.fillRect(z.x * sx, z.y * sy, z.w * sx, z.h * sy);
     g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 1; g.strokeRect(z.x * sx + .5, z.y * sy + .5, z.w * sx - 1, z.h * sy - 1);
   });
-  g.font = "700 16px system-ui, sans-serif"; g.fillStyle = "rgba(255,255,255,0.78)"; g.textAlign = "left";
+  g.font = "700 15px system-ui, sans-serif"; g.fillStyle = "rgba(8,18,38,0.88)"; g.textAlign = "left";
   const SHORT = { studioA: "VENTURE", simlab: "SIM LAB", studioB: "GAME LAB", commons: "COMMONS", critique: "CRITIQUE", defense: "DEFENSE", library: "LRC", gallery: "GALLERY" };
-  IMM_ZONES.forEach((z) => { if (z.w * sx > 56) g.fillText(SHORT[z.id] || z.name.replace(/^The /, "").toUpperCase(), z.x * sx + 7, z.y * sy + 19); });
+  IMM_ZONES.forEach((z) => { if (z.w * sx > 40) g.fillText(SHORT[z.id] || z.name.replace(/^The /, "").toUpperCase(), z.x * sx + 7, z.y * sy + 19); });
   const pulse = 3.4 + Math.sin(Date.now() / 280) * 1.1;
   IMM_PORTALS.forEach((pt) => {
     g.beginPath(); g.arc((pt.x + pt.w / 2) * sx, (pt.y + pt.h / 2) * sy, pulse + 2.4, 0, 7);
@@ -2354,7 +2354,7 @@ let youHome = null, remoteHomes = [];
 function enterCampus() {
   if (IMM.open) return;
   IMM.open = true; window.__immOpen = true;
-  document.body.style.overflow = "hidden";
+  document.body.style.overflow = "hidden"; document.body.classList.add("imm-open");
   $("immersive").hidden = false;
   if ($("immMapWrap")) $("immMapWrap").hidden = false;
   if (!IMM.mapTimer) IMM.mapTimer = setInterval(drawImmMap, 500);
@@ -2379,7 +2379,10 @@ function enterCampus() {
 function exitCampus() {
   if (!IMM.open) return;
   IMM.open = false; window.__immOpen = false;
-  document.body.style.overflow = "";
+  document.body.style.overflow = ""; document.body.classList.remove("imm-open");
+  try { standUp(); } catch (e) {}
+  try { CLASSROOMS.forEach((c) => { if (mySeats[c.id]) { mySeats[c.id] = null; trackClass(c); } }); } catch (e) {}
+  try { syncSitHint(); } catch (e) {}
   while (IMM.stack.length) closeSheet();
   $("immersive").hidden = true;
   if ($("immMapWrap")) $("immMapWrap").hidden = true;
@@ -2525,6 +2528,7 @@ const ZONE3_FLOORS = { studioA: 0xE7E9EC, studioB: 0xE8E6EF, simlab: 0x2E3440, c
 function w2uX(px) { return (px - 1100) / 20; }
 function w2uZ(py) { return (py - 700) / 20; }
 function applyImmMode() {
+  IMM.tx = IMM.x; IMM.ty = IMM.y;
   T3.camSnap = true;
   try { if (!IMM.modeAuto) localStorage.setItem("sw-mode", IMM.mode); } catch (e) {}
   const is3d = IMM.mode === "3d";
