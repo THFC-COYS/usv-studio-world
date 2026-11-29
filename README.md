@@ -84,3 +84,9 @@ Enter the Campus defaults to a full 3D world (Three.js): a third-person avatar b
 ## Enter the Campus (immersive mode)
 
 The overview page is the map; the campus itself is a place. **Enter the Campus** (hero button) drops you into a full-screen 2,200 by 1,400 world: you spawn in the Commons, the camera follows your avatar, and you walk by clicking or tapping anywhere (arrow keys and WASD work too). Eight rooms are laid out as real space: Venture Studio, Simulation Lab, Game Dev Lab, the Commons, Critique Wall, Defense Room, Learning Resource Center, and the Gallery. Glowing doors on the four edges lead inside Faculty Row, the Entrepreneurship Studio, the Classrooms, and the Departments; walking up to a door and pausing opens it, and the working rooms (offices, classrooms, advisors, crew studios, gallery, observatory) present as interior sheets over the floor, exactly as they function on the overview page. The 90-second tour now runs inside the campus: your avatar walks the route and the doors open on cue, with no page scrolling. There are no simulated people anywhere: every person on either floor is a real, signed-in account, and the presence pill counts real people only.
+
+
+## Credits
+
+- The Classroom 3D set: "classroom" by Jonathan Granskog, via Poly Pizza, licensed CC-BY 4.0 (attribution here and in the Classrooms panel).
+- Furniture and props: Kenney (CC0) and the k2 kit (CC0).

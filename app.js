@@ -2241,6 +2241,7 @@ const IMM_ZONES = [
   { id: "defense", name: "Defense Room", sub: "Mastery is proved here", x: 1520, y: 560, w: 620, h: 420, tint: "rgba(163,45,45,.32)" },
   { id: "library", name: "Learning Resource Center", sub: "Sources, tutors, quiet", x: 760, y: 980, w: 320, h: 360, tint: "rgba(146,104,20,.34)" },
   { id: "gallery", name: "The Gallery", sub: "The audience is in the room", x: 1120, y: 980, w: 320, h: 360, tint: "rgba(180,120,10,.34)", sheet: "galleryPanel", sheetTitle: "The Gallery" },
+  { id: "classroom", name: "The Classroom", sub: "Mission Control in 3D · ENT 595", x: 90, y: 1010, w: 620, h: 320, tint: "rgba(37,99,235,.30)" },
 ];
 const IMM_PORTALS = [
   { id: "faculty", name: "Faculty Row", x: 1020, y: 8, w: 180, h: 54, sheet: "facultyRowPanel", title: "Faculty Row" },
@@ -2400,8 +2401,8 @@ if ($("immCamBtn")) $("immCamBtn").addEventListener("click", () => { const b = $
 function syncImmToggles() { const m = $("immMicBtn"), c = $("immCamBtn"); if (m) m.textContent = you.mic ? "Mic: On" : "Mic: Off"; if (c) c.textContent = you.cam ? "Camera: On" : "Camera: Off"; }
 document.querySelectorAll(".pad-btn").forEach((b) => { const dir = b.dataset.pad; const on = (e) => { e.preventDefault(); PAD[dir] = true; const st = { up: [0, -34], down: [0, 34], left: [-34, 0], right: [34, 0] }[dir]; if (st && IMM.open) { IMM.tx = Math.max(50, Math.min(WORLD_W - 50, IMM.x + st[0])); IMM.ty = Math.max(50, Math.min(WORLD_H - 50, IMM.y + st[1])); } }; const off = () => { PAD[dir] = false; }; b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off); b.addEventListener("lostpointercapture", off); b.addEventListener("contextmenu", (e) => e.preventDefault()); });
 if ($("immHelpBtn")) $("immHelpBtn").addEventListener("click", () => { if ($("coachCard")) $("coachCard").hidden = false; });
-const GO_JOBS = { commons: "The quad. Meet, linger, see who is around.", studioA: "Build the venture. Run the board.", studioB: "Build and playtest games.", simlab: "Run the scenario. Watch it back.", critique: "Work on the wall. Feedback in the open.", defense: "Prove it in front of the board.", library: "Read, research, get human help.", gallery: "Finished work, shown properly.", studios: "Your crew's working rooms.", observatory: "Leadership view. A human on call.", faculty: "Offices, office hours, digital twins.", classrooms: "Mission Control is ENT 595.", advisors: "Operators who have done it.", departments: "Every department, a named human in charge." };
-const GO_NAMES = { commons: "The Commons", studioA: "Venture Studio", studioB: "Game Dev Lab", simlab: "Simulation Lab", critique: "Critique Wall", defense: "Defense Room", library: "Learning Resource Center", gallery: "The Gallery", studios: "Crew Studios", observatory: "The Observatory", faculty: "Faculty Row", classrooms: "Classrooms", advisors: "Industry Advisors", departments: "Departments" };
+const GO_JOBS = { commons: "The quad. Meet, linger, see who is around.", studioA: "Build the venture. Run the board.", studioB: "Build and playtest games.", simlab: "Run the scenario. Watch it back.", critique: "Work on the wall. Feedback in the open.", defense: "Prove it in front of the board.", library: "Read, research, get human help.", gallery: "Finished work, shown properly.", studios: "Your crew's working rooms.", observatory: "Leadership view. A human on call.", faculty: "Offices, office hours, digital twins.", classrooms: "Mission Control is ENT 595.", classroom: "Mission Control, in 3D. Rows, a board, a teacher desk.", advisors: "Operators who have done it.", departments: "Every department, a named human in charge." };
+const GO_NAMES = { commons: "The Commons", studioA: "Venture Studio", studioB: "Game Dev Lab", simlab: "Simulation Lab", critique: "Critique Wall", defense: "Defense Room", library: "Learning Resource Center", gallery: "The Gallery", studios: "Crew Studios", observatory: "The Observatory", faculty: "Faculty Row", classrooms: "Classrooms", classroom: "The Classroom", advisors: "Industry Advisors", departments: "Departments" };
 function goToPlace(v) {
   if (IMM.sitting) standUp();
   const z = IMM_ZONES.find((zz) => zz.id === v);
@@ -3324,6 +3325,35 @@ function initThree() {
       ["k2-flower_redA.glb", "k2-flower_yellowA.glb", "k2-flower_purpleA.glb"].forEach((f, ci) => { for (let k = 0; k < 4; k++) { const an = (ci * 4 + k) / 12 * Math.PI * 2 + 0.3; place2(f, Math.cos(an) * 4.3, 0.0, 41.5 + Math.sin(an) * 4.3, an, 3.6); } });
       [[-20, 20], [18, 24], [-44, -8], [46, 20], [-20, -34], [19, -34], [8, 36], [-8, 36]].forEach(([gx, gz], gi) => place2("k2-grass_large.glb", gx, -0.03, gz, gi * 0.8, 2));
       place2("k2-rock_largeA.glb", -32, -0.03, 36, 0.7, 2.2); place2("k2-rock_smallA.glb", 30, -0.03, 40, 0, 2); place2("k2-rock_smallA.glb", -24, -0.03, -34, 2, 2);
+      try {
+        const cz9 = IMM_ZONES.find((zz) => zz.id === "classroom");
+        if (cz9) {
+          const placeClassroom = () => {
+            try {
+              const emb = window.GLB_CLASSROOM; if (!emb) return;
+              const bin = atob(emb); const buf = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+              new GLTFLoader().parse(buf.buffer, "", (gltf) => {
+                try {
+                  const sc = gltf.scene;
+                  const bb = new THREE.Box3().setFromObject(sc);
+                  const size = new THREE.Vector3(); bb.getSize(size);
+                  const s = Math.min(((cz9.w / 20) * 0.94) / Math.max(size.x, 0.01), ((cz9.h / 20) * 0.94) / Math.max(size.z, 0.01));
+                  sc.scale.setScalar(s);
+                  const bb2 = new THREE.Box3().setFromObject(sc);
+                  const cen = new THREE.Vector3(); bb2.getCenter(cen);
+                  sc.position.set(w2uX(cz9.x + cz9.w / 2) - cen.x, -bb2.min.y, w2uZ(cz9.y + cz9.h / 2) - cen.z);
+                  sc.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+                  T3.scene.add(sc);
+                  if (window.__swHealth) window.__swHealth.classroom = true;
+                } catch (e) { console.error("[SW] classroom place", e); }
+              }, (err) => console.error("[SW] classroom parse", err));
+            } catch (e) { console.error("[SW] classroom load", e); }
+          };
+          if (window.GLB_CLASSROOM) placeClassroom();
+          else { const sEl = document.createElement("script"); sEl.src = "assets-classroom.js"; sEl.onload = placeClassroom; document.head.appendChild(sEl); }
+        }
+      } catch (e) { console.error("[SW] classroom block", e); }
     }
   } catch (e) { /* wave 2 is decoration: the campus stands without it */ }
 
