@@ -3140,7 +3140,8 @@ function initThree() {
       for (let i = 0; i < 5; i++) { const m = box3(z.w * 0.8, 0.55, 0.08, 0x8A6A4C, z.cx, 4.25, z.cz - 5.8 + i * 2.9); m.material = walnutMat; }
       carpet(z.cx, z.cz, 13, 7, 0x5E3833, 0);
       for (let x = z.cx - z.w / 2 + 1.2; x < z.cx + z.w / 2 - 0.8; x += 1.05) { const sl = box3(0.3, 3.6, 0.1, 0x8A6A4C, x, 2.3, z.n + 0.55); sl.material = walnutMat; }
-      const glow2 = new THREE.Mesh(new THREE.PlaneGeometry(z.w - 2, 3.4), new THREE.MeshBasicMaterial({ color: 0xFF9A3C, transparent: true, opacity: 0.5 })); glow2.position.set(z.cx, 2.3, z.n + 0.42); T3.scene.add(glow2);
+      const glow2 = new THREE.Mesh(new THREE.PlaneGeometry(z.w - 2, 3.4), new THREE.MeshBasicMaterial({ color: 0xFF9A3C, transparent: true, opacity: 1.0 })); glow2.position.set(z.cx, 2.3, z.n + 0.42); T3.scene.add(glow2);
+      const defLight = new THREE.PointLight(0xFF9A3C, 18, 13, 1.6); defLight.position.set(z.cx, 2.4, z.n + 1.8); T3.scene.add(defLight);
       const cred = box3(8, 0.95, 0.6, SW3.woodDark, z.cx, 0.98, z.s - 1.1); cred.material.map = T3.woodTex; cred.material.needsUpdate = true;
       const ctop = box3(8.3, 0.07, 0.75, SW3.woodDark, z.cx, 1.49, z.s - 1.1); ctop.material.map = T3.woodTex; ctop.material.needsUpdate = true;
       [-3, 0, 3].forEach((off, si) => { for (let b = 0; b < 2 + (si % 2); b++) box3(0.5, 0.07, 0.36, [0x7A4A3A, 0x2E4A6B, 0x51624A][(si + b) % 3], z.cx + off, 1.56 + b * 0.075, z.s - 1.1); });
@@ -3194,8 +3195,8 @@ function initThree() {
     const G = zcS("gallery");
     S.push({ x: G.cx - 0.8, z: G.cz + 3.6, ry: Math.PI, hip: 1.06 }, { x: G.cx + 0.8, z: G.cz + 3.6, ry: Math.PI, hip: 1.06 });
     const R = zcS("critique");
-    [-3, 0, 3].forEach((oz) => S.push({ x: R.cx + 2, z: R.cz + oz, ry: -Math.PI / 2, hip: 0.95 }));
-    S.push({ x: L.cx - 1.2, z: L.s - 5.35, ry: 0, hip: 0.95 }, { x: L.cx + 1.2, z: L.s - 3.65, ry: Math.PI, hip: 0.95 });
+    [-2.6, 0, 2.6].forEach((oz) => S.push({ x: R.cx + 3.8, z: R.cz + oz, ry: -Math.PI / 2, hip: 0.95 }));
+    S.push({ x: L.cx - 1.2, z: L.s - 5.35, ry: 0, hip: 0.95 }, { x: L.cx + 1.2, z: L.s - 3.35, ry: Math.PI, hip: 0.95 });
     const V = zcS("studioA");
     [[-7, 2], [6, 3], [0, -4]].forEach(([ox, oz]) => S.push({ x: V.cx + ox, z: V.cz + oz + 1.15, ry: Math.PI, hip: 0.95 }));
     const GD = zcS("studioB");
@@ -3255,20 +3256,20 @@ function initThree() {
       place2("k2-kitchenCabinet.glb", C.cx + 2.1, 0.5, C.n + 0.8, 0, 2); place2("k2-kitchenCabinet.glb", C.cx + 3.8, 0.5, C.n + 0.8, 0, 2);
       place2("k2-kitchenStove.glb", C.cx + 5.5, 0.5, C.n + 0.8, 0, 2);
       place2("k2-kitchenCabinetUpper.glb", C.cx + 2.1, 2.45, C.n + 0.55, 0, 2); place2("k2-kitchenCabinetUpper.glb", C.cx + 3.8, 2.45, C.n + 0.55, 0, 2); place2("k2-kitchenCabinetUpper.glb", C.cx + 5.5, 2.45, C.n + 0.55, 0, 2);
-      place2("k2-kitchenCoffeeMachine.glb", C.cx - 8.3, 1.62, C.n + 1.1, 0, 2);
+      place2("k2-kitchenCoffeeMachine.glb", C.cx - 5.2, 1.6, C.n + 1.1, 0.4, 3);
       place2("k2-sideTable.glb", C.cx - 2.6, 0.5, C.cz - 6.6, 0, 2); place2("k2-sideTable.glb", C.cx + 2.6, 0.5, C.cz - 6.6, 0, 2);
       load2("k2-ceilingFan.glb").then((gltf) => { const fan = gltf.scene; fan.position.set(C.cx, 8.55, C.cz); fan.scale.setScalar(3); fan.traverse((o) => { if (o.isMesh) o.castShadow = true; }); T3.scene.add(fan); (T3.fans = T3.fans || []).push(fan); }).catch(() => {});
       place2("desk.glb", V.cx - 6, 0.5, V.cz - 5.5, 0, 2); place2("desk.glb", V.cx + 5, 0.5, V.cz - 5.5, 0, 2);
       place2("desk-lamp.glb", V.cx - 6.7, 2.0, V.cz - 5.7, 0, 2); place2("desk-lamp.glb", V.cx + 4.3, 2.0, V.cz - 5.7, 0, 2);
       place2("k2-radio.glb", V.cx + 5.6, 2.0, V.cz - 5.6, 0.6, 2);
       place2("k2-plantSmall1.glb", V.cx - 5.2, 2.0, V.cz - 5.8, 0, 2); place2("k2-plantSmall1.glb", V.cx + 5.9, 2.0, V.cz - 5.3, 0, 2);
-      place2("k2-televisionModern.glb", G.eE - 0.6, 1.55, G.cz + 6.8, -Math.PI / 2, 2.2);
+      const tvp = box3(0.12, 3.4, 4.6, 0xC8A97A, G.eE - 0.35, 1.9, G.cz + 6.8); place2("k2-televisionModern.glb", G.eE - 0.75, 1.7, G.cz + 6.8, -Math.PI / 2, 2.6);
       [-3.6, 3.6].forEach((oz) => { for (let i = 0; i < 4; i++) { const x = G.cx - 8.4 + i * 5.6, north = oz < 0; place2("k2-computerScreen.glb", x - 0.3, 1.02, G.cz + oz + (north ? 0.25 : -0.25), north ? Math.PI : 0, 2); place2("k2-computerKeyboard.glb", x - 0.3, 1.02, G.cz + oz + (north ? -0.45 : 0.45), north ? Math.PI : 0, 2); } });
       place2("k2-table.glb", L.cx, 0.5, L.s - 4.5, 0, 2);
-      place2("k2-chair.glb", L.cx - 1.2, 0.5, L.s - 5.35, 0, 2); place2("k2-chair.glb", L.cx + 1.2, 0.5, L.s - 3.65, Math.PI, 2);
+      place2("k2-chair.glb", L.cx - 1.2, 0.5, L.s - 5.35, 0, 2); place2("k2-chair.glb", L.cx + 1.2, 0.5, L.s - 3.35, Math.PI, 2);
       place2("desk-lamp.glb", L.cx + 0.8, 2.0, L.s - 4.6, 0, 2);
-      [-3, 0, 3].forEach((oz) => place2("k2-chair.glb", R.cx + 2, 0.5, R.cz + oz, -Math.PI / 2, 2));
-      ["k2-flower_redA.glb", "k2-flower_yellowA.glb", "k2-flower_purpleA.glb"].forEach((f, ci) => { for (let k = 0; k < 3; k++) { const an = (ci * 3 + k) / 9 * Math.PI * 2 + 0.3; place(f, Math.cos(an) * 5.6, -0.03, 41.5 + Math.sin(an) * 5.6, an, 2); } });
+      [-2.6, 0, 2.6].forEach((oz) => place2("k2-chair.glb", R.cx + 3.8, 0.5, R.cz + oz, -Math.PI / 2, 2));
+      ["k2-flower_redA.glb", "k2-flower_yellowA.glb", "k2-flower_purpleA.glb"].forEach((f, ci) => { for (let k = 0; k < 4; k++) { const an = (ci * 4 + k) / 12 * Math.PI * 2 + 0.3; place2(f, Math.cos(an) * 4.3, 0.0, 41.5 + Math.sin(an) * 4.3, an, 3.6); } });
       [[-20, 20], [18, 24], [-44, -8], [46, 20], [-20, -34], [19, -34], [8, 36], [-8, 36]].forEach(([gx, gz], gi) => place2("k2-grass_large.glb", gx, -0.03, gz, gi * 0.8, 2));
       place2("k2-rock_largeA.glb", -32, -0.03, 36, 0.7, 2.2); place2("k2-rock_smallA.glb", 30, -0.03, 40, 0, 2); place2("k2-rock_smallA.glb", -24, -0.03, -34, 2, 2);
     }
