@@ -2707,7 +2707,7 @@ IMM.view = "walk";
 const T3 = { ready: false, remoteMeshes: new Map(), frame: 0 };
 const ZONE3_COLORS = { studioA: 0x2b4c8c, simlab: 0x12708c, studioB: 0x6d3fc4, commons: 0x9a5a24, critique: 0x1d8a68, defense: 0x93322e, library: 0x8a6a1c, gallery: 0xa8780f, classroom: 0x2563eb, faculty: 0x1f3a5f };
 /* Wave C2 (look spec Section 1): the value ladder. Floors step down from white, the trim ring is slate, text colors live in the navy family or orangeText only */
-const SW3 = { wall: 0xF4F2ED, wallFeature: 0xE9E2D2, wallTrim: 0xE3DED2, plinth: 0xB9B2A4, ground: 0x9AA78F, led: 0x2E7CF6, wood: 0xA9805A, woodDark: 0x6E5136, fabric: 0xD8D3C8, slate: 0x46536B, navy: 0x0F2040, navyText: 0x16294F, bodyText: 0x33475E, orange: 0xF26522, orangeText: 0x9A3F0E, gold: 0xE3A008, metal: 0x9AA7B4, metalDark: 0x5B6672, glass: 0xBFD9EA, plant: 0x4E7A45 };
+const SW3 = { wall: 0xF4F2ED, wallFeature: 0xE9E2D2, wallTrim: 0xE3DED2, plinth: 0xB9B2A4, ground: 0x9AA78F, led: 0xA8DCF0, wood: 0xA9805A, woodDark: 0x6E5136, fabric: 0xD8D3C8, slate: 0x46536B, navy: 0x0F2040, navyText: 0x16294F, bodyText: 0x33475E, orange: 0xF26522, orangeText: 0x9A3F0E, gold: 0xE3A008, metal: 0x9AA7B4, metalDark: 0x5B6672, glass: 0xBFD9EA, plant: 0x4E7A45 };
 const ZONE3_FLOORS = { studioA: 0xDCE0E5, studioB: 0xD9D5E2, simlab: 0x2E3440, commons: 0xE4DCCB, critique: 0xE7DFCE, defense: 0xDEDBD4, library: 0xE1D9C6, gallery: 0xEBE8E1, classroom: 0xE3DED2, faculty: 0xD9CFBB };
 function w2uX(px) { return (px - 1100) / 20; }
 function w2uZ(py) { return (py - 700) / 20; }
@@ -2748,9 +2748,9 @@ function labelSprite(text, sub, wUnits) {
   let sw = 0; if (sub) { g.font = "600 58px system-ui, sans-serif"; sw = g.measureText(sub).width; }
   const pillW = Math.min(1004, Math.max(190, Math.max(tw, sw) + 130));
   g.shadowColor = "rgba(10,22,44,0.30)"; g.shadowBlur = 22; g.shadowOffsetY = 8;
-  g.fillStyle = "rgba(255,255,255,0.92)"; g.beginPath(); g.roundRect((1024 - pillW) / 2, 10, pillW, (sub ? 236 : 172), 40); g.fill();
+  const pillGrad = g.createLinearGradient(0, 10, 0, 10 + (sub ? 236 : 172)); pillGrad.addColorStop(0, "rgba(219,240,250,0.95)"); pillGrad.addColorStop(1, "rgba(178,220,242,0.88)"); g.fillStyle = pillGrad; g.beginPath(); g.roundRect((1024 - pillW) / 2, 10, pillW, (sub ? 236 : 172), 40); g.fill(); g.fillStyle = "rgba(255,255,255,0.5)"; g.beginPath(); g.roundRect((1024 - pillW) / 2 + 26, 22, pillW - 52, 16, 8); g.fill();
   g.shadowColor = "transparent"; g.shadowBlur = 0; g.shadowOffsetY = 0;
-  g.strokeStyle = "rgba(15,32,64,0.14)"; g.lineWidth = 3; g.beginPath(); g.roundRect((1024 - pillW) / 2, 10, pillW, (sub ? 236 : 172), 40); g.stroke();
+  g.strokeStyle = "rgba(46,156,196,0.5)"; g.lineWidth = 3; g.beginPath(); g.roundRect((1024 - pillW) / 2, 10, pillW, (sub ? 236 : 172), 40); g.stroke();
   g.fillStyle = "#F26522"; g.beginPath(); g.roundRect((1024 - pillW) / 2 + 12, 34, 14, (sub ? 236 : 172) - 48, 7); g.fill();
   g.fillStyle = "#16294F"; g.font = "800 86px system-ui, sans-serif";
   g.fillText(text, 512, sub ? 118 : 122);
@@ -3119,7 +3119,7 @@ function initThree() {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? 0.55 : span + 0.6, 0.6, alongZ ? span + 0.6 : 0.55), pm);
     beam.position.y = 4.7;
     if (!T3.__curtainAlpha) { const ac = document.createElement("canvas"); ac.width = 64; ac.height = 256; const ag = ac.getContext("2d"); const agr = ag.createLinearGradient(0, 0, 0, 256); agr.addColorStop(0, "rgba(255,255,255,1)"); agr.addColorStop(0.75, "rgba(255,255,255,0.35)"); agr.addColorStop(1, "rgba(255,255,255,0.12)"); ag.fillStyle = agr; ag.fillRect(0, 0, 64, 256); T3.__curtainAlpha = new THREE.CanvasTexture(ac); }
-    const curtain = new THREE.Mesh(new THREE.PlaneGeometry(span, 4.4), new THREE.MeshBasicMaterial({ color: 0xF26522, transparent: true, opacity: 0.11, alphaMap: T3.__curtainAlpha, side: THREE.DoubleSide, depthWrite: false }));
+    const curtain = new THREE.Mesh(new THREE.PlaneGeometry(span, 4.4), new THREE.MeshBasicMaterial({ color: 0x9FD8EF, transparent: true, opacity: 0.13, alphaMap: T3.__curtainAlpha, side: THREE.DoubleSide, depthWrite: false }));
     const strip = new THREE.Mesh(new THREE.BoxGeometry(alongZ ? 0.12 : span, 0.06, alongZ ? span : 0.12), new THREE.MeshStandardMaterial({ color: 0x0B1B33, emissive: SW3.led, emissiveIntensity: 2.3, roughness: 0.4 }));
     strip.position.y = 4.32;
     curtain.position.y = 2.2; if (alongZ) curtain.rotation.y = Math.PI / 2;
@@ -3228,7 +3228,7 @@ function initThree() {
     const patch = (x, z, w, d, op, mat) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat || patchMat); if (op !== undefined && !mat) { m.material = patchMat.clone(); m.material.opacity = op; } m.rotation.set(-Math.PI / 2, 0, -0.55); m.position.set(x, 0.515, z); T3.scene.add(m); return m; };
     const carpetTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { g.fillStyle = "rgba(60,50,40,0.05)"; g.fillRect((i * 37.7) % w, (i * 91.3) % h, 1.5, 1.5); } g.strokeStyle = "rgba(40,35,30,0.20)"; g.lineWidth = 10; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 3; g.strokeRect(30, 30, w - 60, h - 60); });
     const carpet = (x, z, w, d, tint, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: carpetTex, color: tint, roughness: 1 })); m.rotation.set(-Math.PI / 2, 0, ry || 0); m.position.set(x, 0.52, z); m.receiveShadow = true; T3.scene.add(m); return m; };
-    const signTex = (name) => canvasTex(512, 128, (g, w, h) => { g.fillStyle = "#0F2040"; g.fillRect(0, 0, w, h); g.fillStyle = "#F26522"; g.fillRect(28, 22, 6, 84); g.fillStyle = "#ffffff"; g.font = "800 44px system-ui"; g.fillText(name.toUpperCase(), 52, 72); g.fillStyle = "#9db8d9"; g.font = "600 19px system-ui"; g.fillText("U N I V E R S I T Y   O F   S I L I C O N   V A L L E Y", 52, 104); });
+    const signTex = (name) => canvasTex(512, 128, (g, w, h) => { g.fillStyle = "#0F2040"; g.fillRect(0, 0, w, h); g.fillStyle = "#7FD4F2"; g.fillRect(0, 0, w, 5); g.fillStyle = "#F26522"; g.fillRect(28, 22, 6, 84); g.fillStyle = "#ffffff"; g.font = "800 44px system-ui"; g.fillText(name.toUpperCase(), 52, 72); g.fillStyle = "#9db8d9"; g.font = "600 19px system-ui"; g.fillText("U N I V E R S I T Y   O F   S I L I C O N   V A L L E Y", 52, 104); });
     const sign = (id, name) => { const z = zc(id); const m = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), new THREE.MeshBasicMaterial({ map: signTex(name) })); m.position.set(z.cx + z.w / 4, 2.5, z.n + 0.22); T3.scene.add(m); };
     const threshold = (id, planters) => { const z = zc(id); box3(7, 0.04, 1.0, 0x3A4150, z.cx, 0.52, z.s - 0.7); if (planters) { shrub3(z.cx - 4.8, z.s - 0.7); shrub3(z.cx + 4.8, z.s - 0.7); } };
     const lapGeo = new THREE.BoxGeometry(0.92, 0.05, 0.62), lapScrGeo = new THREE.BoxGeometry(0.92, 0.6, 0.04);
@@ -3255,7 +3255,7 @@ function initThree() {
       carpet(z.cx, z.cz + 2.5, 21, 5.5, 0x8E99A8, 0);
       sign("studioA", "Cogswell Center"); threshold("studioA", false); } catch (e) { swFail("density:studioA", e); }
     /* --- build the trim --- */
-    buildInst(trimList, new THREE.MeshStandardMaterial({ color: SW3.wallTrim, roughness: 0.9 }));
+    buildInst(trimList, new THREE.MeshStandardMaterial({ color: 0x93A3B5, metalness: 0.55, roughness: 0.42, envMap: T3.envMap, envMapIntensity: 0.7 }));
     buildInst(walnutList, walnutMat);
     buildInst(darkTrimList, new THREE.MeshStandardMaterial({ color: 0x2A3040, roughness: 0.85 }));
   } catch (e) { swFail("build:density", e); /* density only: the campus stands without it */ }
