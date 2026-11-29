@@ -2669,8 +2669,6 @@ function avTex(kind) {
   else { g.fillStyle = "#44536B"; g.fillRect(0, 0, 128, 128); g.lineWidth = 1; for (let d = -128; d < 256; d += 3) { g.strokeStyle = (d / 3) % 2 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.08)"; g.beginPath(); g.moveTo(d, 0); g.lineTo(d + 128, 128); g.stroke(); } for (let i = 0; i < 400; i++) { g.fillStyle = Math.random() < 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.09)"; g.fillRect(Math.random() * 128, Math.random() * 128, 1.4, 2.2); } g.fillStyle = "rgba(230,200,150,0.45)"; g.fillRect(62, 0, 2, 128); }
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; window.__avTex[kind] = t; return t;
 }
-let __shadowTex = null;
-function avatarShadowTex() { if (__shadowTex) return __shadowTex; const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"); const rg = g.createRadialGradient(64, 64, 6, 64, 64, 62); rg.addColorStop(0, "rgba(10,16,28,0.40)"); rg.addColorStop(1, "rgba(10,16,28,0)"); g.fillStyle = rg; g.fillRect(0, 0, 128, 128); __shadowTex = new THREE.CanvasTexture(c); return __shadowTex; }
 function makeAvatar3(styleIdx, name, isYou, build, sub) {
   const st = AVATAR_STYLES[styleIdx % AVATAR_STYLES.length];
   const female = build === "female";
@@ -2711,8 +2709,6 @@ function makeAvatar3(styleIdx, name, isYou, build, sub) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.2, 28), new THREE.MeshBasicMaterial({ color: 0xe3a008, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; grp.add(ring);
   }
-  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.62, 20), new THREE.MeshBasicMaterial({ map: avatarShadowTex(), transparent: true, depthWrite: false }));
-  sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; grp.add(sh);
   const label = labelSprite(name || "You", sub || null, 5); label.position.y = 3.3; grp.add(label);
   const micB = badgeSprite("mic", false); micB.position.set(-0.68, 3.02, 0); grp.add(micB);
   const camB = badgeSprite("cam", false); camB.position.set(0.68, 3.02, 0); grp.add(camB);
@@ -2869,6 +2865,9 @@ function initThree() {
   sun.shadow.camera.left = -85; sun.shadow.camera.right = 85; sun.shadow.camera.top = 85; sun.shadow.camera.bottom = -85;
   sun.shadow.camera.far = 340; sun.shadow.bias = -0.0004;
   T3.scene.add(sun);
+  // Night wave B2: keep a handle on the sun so the render loop can track the player with it
+  T3.sun = sun; T3.scene.add(sun.target);
+  if (window.__swHealth) window.__swHealth.b2 = "waveB2-sun-follow";
   const fill = new THREE.DirectionalLight(0xBFD6FF, 0.28); fill.position.set(-40, 30, -50); T3.scene.add(fill);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: SW3.ground, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.35; T3.scene.add(ground);
@@ -3010,7 +3009,8 @@ function initThree() {
     if (!PERF_MOBILE && THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass && THREE.ShaderPass && THREE.FXAAShader) {
       T3.composer = new THREE.EffectComposer(T3.renderer);
       T3.composer.addPass(new THREE.RenderPass(T3.scene, T3.camera));
-      T3.composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(1280, 720), 0.38, 0.55, 0.85));
+      T3.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(1280, 720), 0.38, 0.55, 0.85);
+      T3.composer.addPass(T3.bloom);
       T3.fxaa = new THREE.ShaderPass(THREE.FXAAShader);
       T3.composer.addPass(T3.fxaa);
     }
@@ -3498,6 +3498,22 @@ function threeLoop(t) {
   T3.frame++;
   if (T3.frame % 180 === 0) { try { scaleSceneEnv(T3.scene); } catch (e) {} }
   const yx = w2uX(IMM.x), yz = w2uZ(IMM.y);
+  // Night wave B2: in walk view the sun follows the player with a tight 34-unit shadow box, so real shadows stay crisp and the fake blob shadows are gone. Overview keeps the campus-wide box and gets its own exposure and bloom level, which ends the blown-out white slab without darkening walk view.
+  const over2 = IMM.view !== "walk";
+  if (T3.sun) {
+    const mode2 = over2 ? "over" : "walk";
+    if (T3.__sunMode !== mode2) {
+      T3.__sunMode = mode2;
+      const sc2 = T3.sun.shadow.camera, half2 = over2 ? 85 : 17;
+      sc2.left = -half2; sc2.right = half2; sc2.top = half2; sc2.bottom = -half2; sc2.updateProjectionMatrix();
+    }
+    if (over2) { T3.sun.position.set(48, 78, 30); T3.sun.target.position.set(0, 0, 0); }
+    else { T3.sun.position.set(yx + 48, 78, yz + 30); T3.sun.target.position.set(yx, 0, yz); }
+    T3.sun.target.updateMatrixWorld();
+  }
+  const wantExp = over2 ? 0.8 : 1.0;
+  if (Math.abs(T3.renderer.toneMappingExposure - wantExp) > 0.005) T3.renderer.toneMappingExposure += (wantExp - T3.renderer.toneMappingExposure) * lerpK(0.06, dt);
+  if (T3.bloom) { const wb2 = over2 ? 0.12 : 0.38; if (Math.abs(T3.bloom.strength - wb2) > 0.005) T3.bloom.strength += (wb2 - T3.bloom.strength) * lerpK(0.06, dt); }
   setAvatar3Photo(T3.youAv, you.photo || null);
   const moving = !!IMM.moving && !IMM.sitting;
   if (IMM.sitting) { T3.youAv.grp.rotation.y = IMM.sitting.ry; sitPose(T3.youAv, true); }
