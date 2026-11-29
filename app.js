@@ -2821,7 +2821,7 @@ function initThree() {
     screenPlane(5.8, 3.2, termTex, s.cx - 6, 2.6, s.cz - 1.4, -0.32);
     screenPlane(5.8, 3.2, termTex, s.cx + 6, 2.6, s.cz - 1.4, -0.32); }
   { const s = zoneC("studioA");
-    screenPlane(9.5, 4.6, boardTex, s.cx, 2.9, s.cz - s.d / 2 + 0.45, 0); }
+    screenPlane(9.5, 4.6, boardTex, s.cx + s.w / 2 - 0.45, 2.9, s.cz, -Math.PI / 2); }
   { const s = zoneC("studioB");
     for (let i = 0; i < 3; i++) {
       const cab = box3(1.6, 3.6, 1.4, 0x232a35, s.cx + s.w / 2 - 2.2, 2.1, s.cz - 6 + i * 5.5);
@@ -2996,7 +2996,7 @@ function initThree() {
     }
     // Venture Studio dressed as the Cogswell Center: sticky-note wall and standing desks
     { const z = zc("studioA");
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(z.w * 0.66, 3.1), new THREE.MeshStandardMaterial({ map: stickyTex, roughness: 0.95 })); wall.position.set(z.cx, 1.95, z.n + 0.16); T3.scene.add(wall);
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(z.w * 0.66, 3.1), new THREE.MeshStandardMaterial({ map: stickyTex, roughness: 0.95 })); wall.position.set(z.cx, 1.95, z.n + 0.32); T3.scene.add(wall);
       for (let i = 0; i < 4; i++) { const x = z.cx - 9 + i * 6; box3(2.7, 0.12, 1.15, 0xf2f4f7, x, 1.06, z.cz + 2.5); const eb = box3(2.7, 0.14, 1.15, SW3.wood, x, 0.97, z.cz + 2.5); eb.material.map = woodTex; glow(1.15, 0.68, 0.06, 0x9fd8ff, x, 1.62, z.cz + 2.05); }
     }
     // Game Dev Lab: rows of glowing PC stations and a playtest screen
@@ -3024,7 +3024,6 @@ function initThree() {
     // Defense Room: board table, chairs, presentation screen, seal
     { const z = zc("defense");
       box3(7.4, 3.0, 0.12, 0x14181F, z.cx, 2.5, z.n + 0.55);
-      const bp = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 2.6), new THREE.MeshStandardMaterial({ color: 0x05070a, emissive: 0xffffff, emissiveMap: boardTex, emissiveIntensity: 1.0, roughness: 0.32, metalness: 0.1, envMap: T3.envMap, envMapIntensity: 0.5 })); bp.position.set(z.cx + z.w / 2 - 0.3, 2.5, z.cz); bp.rotation.y = -Math.PI / 2; T3.scene.add(bp);
       const seal = new THREE.Mesh(new THREE.CircleGeometry(0.84, 26), new THREE.MeshStandardMaterial({ color: 0xF26522, roughness: 0.5, metalness: 0.25, emissive: 0xF26522, emissiveIntensity: 0.15 })); seal.position.set(z.cx, 4.6, z.n + 0.22); T3.scene.add(seal);
       const dt1 = box3(8.2, 0.24, 2.7, SW3.woodDark, z.cx, 0.98, z.cz); dt1.material.map = woodTex; const dt2 = box3(7.2, 0.82, 2.2, SW3.woodDark, z.cx, 0.95, z.cz); dt2.material.map = woodTex;
       [-3.2, 0, 3.2].forEach((ox) => { box3(0.72, 1.0, 0.72, SW3.slate, z.cx + ox, 1.0, z.cz - 2.1); box3(0.72, 1.0, 0.72, SW3.slate, z.cx + ox, 1.0, z.cz + 2.1); });
@@ -3141,7 +3140,7 @@ function initThree() {
       carpet(z.cx, z.cz, 13, 7, 0x5E3833, 0);
       for (let x = z.cx - z.w / 2 + 1.2; x < z.cx + z.w / 2 - 0.8; x += 1.05) { const sl = box3(0.3, 3.6, 0.1, 0x8A6A4C, x, 2.3, z.n + 0.55); sl.material = walnutMat; }
       const glow2 = new THREE.Mesh(new THREE.PlaneGeometry(z.w - 2, 3.4), new THREE.MeshBasicMaterial({ color: 0xFF9A3C, transparent: true, opacity: 1.0 })); glow2.position.set(z.cx, 2.3, z.n + 0.42); T3.scene.add(glow2);
-      const defLight = new THREE.PointLight(0xFF9A3C, 18, 13, 1.6); defLight.position.set(z.cx, 2.4, z.n + 1.8); T3.scene.add(defLight);
+      const defLight = new THREE.PointLight(0xFF9A3C, 9, 10, 1.6); defLight.position.set(z.cx, 2.4, z.n + 1.8); T3.scene.add(defLight);
       const cred = box3(8, 0.95, 0.6, SW3.woodDark, z.cx, 0.98, z.s - 1.1); cred.material.map = T3.woodTex; cred.material.needsUpdate = true;
       const ctop = box3(8.3, 0.07, 0.75, SW3.woodDark, z.cx, 1.49, z.s - 1.1); ctop.material.map = T3.woodTex; ctop.material.needsUpdate = true;
       [-3, 0, 3].forEach((off, si) => { for (let b = 0; b < 2 + (si % 2); b++) box3(0.5, 0.07, 0.36, [0x7A4A3A, 0x2E4A6B, 0x51624A][(si + b) % 3], z.cx + off, 1.56 + b * 0.075, z.s - 1.1); });
