@@ -2544,7 +2544,7 @@ function immLoop(now) {
       if (IMM.mode === "3d" && typeof T3 !== "undefined" && T3.yaw !== undefined) { const yaw = T3.yaw; mx = (-Math.sin(yaw)) * fwd + Math.cos(yaw) * rgt; my = (-Math.cos(yaw)) * fwd + (-Math.sin(yaw)) * rgt; }
       else { mx = rgt; my = -fwd; }
       if (IMM.sitting) standUp();
-      const len = Math.hypot(mx, my) || 1, sp = (immKeys.Shift ? 10.2 : 6) * dtF;
+      const len = Math.hypot(mx, my) || 1, sp = (immKeys.Shift ? 8.16 : 4.8) * dtF; // walk speeds tuned down 20 percent on Greg's live feedback, 2026-11-29 (was 10.2 sprint / 6 walk)
       const nx = Math.max(40, Math.min(WORLD_W - 40, IMM.x + (mx / len) * sp)), ny = Math.max(40, Math.min(WORLD_H - 40, IMM.y + (my / len) * sp));
       if (!wallHit(nx, IMM.y)) IMM.x = nx;
       if (!wallHit(IMM.x, ny)) IMM.y = ny;
@@ -2555,7 +2555,7 @@ function immLoop(now) {
     IMM.sprinting = !!(immKeys.Shift && dist > 4);
     if (dist > 4) {
       if (IMM.sitting) standUp();
-      const s = Math.min(dist, Math.max(1.4, Math.min(5.6, dist * 0.16)) * dtF);
+      const s = Math.min(dist, Math.max(1.12, Math.min(4.48, dist * 0.16)) * dtF); // click-to-walk approach caps tuned down 20 percent with the WASD speeds (was 1.4 floor / 5.6 cap)
       const ox = IMM.x, oy = IMM.y;
       const nx = IMM.x + (dx / dist) * s, ny = IMM.y + (dy / dist) * s;
       if (!wallHit(nx, IMM.y)) IMM.x = nx;
