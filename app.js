@@ -2190,6 +2190,7 @@ IMM_ZONES.forEach((z) => {
 IMM_PORTALS.forEach((p) => {
   const d = document.createElement("div");
   d.className = "imm-portal";
+  p.el = d;
   d.style.left = p.x + "px"; d.style.top = p.y + "px"; d.style.width = p.w + "px"; d.style.height = p.h + "px";
   if (p.w < p.h) d.style.writingMode = "vertical-rl";
   d.textContent = p.name;
@@ -2317,7 +2318,7 @@ if ($("immHomeBtn")) $("immHomeBtn").addEventListener("click", () => { IMM.x = I
 if ($("immMicBtn")) $("immMicBtn").addEventListener("click", () => { const b = $("micBtn"); if (b) b.click(); });
 if ($("immCamBtn")) $("immCamBtn").addEventListener("click", () => { const b = $("camBtn"); if (b) b.click(); });
 function syncImmToggles() { const m = $("immMicBtn"), c = $("immCamBtn"); if (m) m.textContent = you.mic ? "Mic: On" : "Mic: Off"; if (c) c.textContent = you.cam ? "Camera: On" : "Camera: Off"; }
-document.querySelectorAll(".pad-btn").forEach((b) => { const dir = b.dataset.pad; const on = (e) => { e.preventDefault(); PAD[dir] = true; }; const off = () => { PAD[dir] = false; }; b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off); b.addEventListener("lostpointercapture", off); b.addEventListener("contextmenu", (e) => e.preventDefault()); });
+document.querySelectorAll(".pad-btn").forEach((b) => { const dir = b.dataset.pad; const on = (e) => { e.preventDefault(); PAD[dir] = true; const st = { up: [0, -34], down: [0, 34], left: [-34, 0], right: [34, 0] }[dir]; if (st && IMM.open) { IMM.tx = Math.max(50, Math.min(WORLD_W - 50, IMM.x + st[0])); IMM.ty = Math.max(50, Math.min(WORLD_H - 50, IMM.y + st[1])); } }; const off = () => { PAD[dir] = false; }; b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off); b.addEventListener("lostpointercapture", off); b.addEventListener("contextmenu", (e) => e.preventDefault()); });
 if ($("immHelpBtn")) $("immHelpBtn").addEventListener("click", () => { if ($("coachCard")) $("coachCard").hidden = false; });
 if ($("immGoTo")) $("immGoTo").addEventListener("change", (e) => {
   const v = e.target.value; e.target.value = "";
@@ -2371,11 +2372,13 @@ function immLoop() {
     you.x = (IMM.x / WORLD_W) * 100; you.y = (IMM.y / WORLD_H) * 100;
     const z = immZoneAt(IMM.x, IMM.y);
     if ((z ? z.id : null) !== IMM.zone) updateImmCard(z);
-    const p = IMM_PORTALS.find((p) => IMM.x >= p.x - 8 && IMM.x <= p.x + p.w + 8 && IMM.y >= p.y - 8 && IMM.y <= p.y + p.h + 8);
+    const fx = IMM.x, fy = IMM.y + 40;
+    const p = IMM_PORTALS.find((p) => fx >= p.x - 26 && fx <= p.x + p.w + 26 && fy >= p.y - 26 && fy <= p.y + p.h + 26);
     if (p && $("immSheet").hidden) {
       if (IMM.dwellId === p.id) { IMM.dwellIdx = IMM_PORTALS.indexOf(p); if (++IMM.dwellT > 100) { openSheet(p.sheet, p.title); IMM.dwellId = null; IMM.dwellT = 0; IMM.dwellIdx = -1; } }
       else { IMM.dwellId = p.id; IMM.dwellT = 0; }
-    } else { IMM.dwellId = null; IMM.dwellT = 0; IMM.dwellIdx = -1; }
+      if (p.el) p.el.style.boxShadow = "0 0 " + Math.round(10 + IMM.dwellT * 0.4) + "px rgba(242,101,34,.9)";
+    } else { IMM.dwellId = null; IMM.dwellT = 0; IMM.dwellIdx = -1; IMM_PORTALS.forEach((q) => { if (q.el && q.el.style.boxShadow) q.el.style.boxShadow = ""; }); }
     if (IMM.frame % 90 === 0) {
       document.querySelectorAll("#space2d .person.remote").forEach((el) => immWorld.appendChild(el));
       const tally = {};
