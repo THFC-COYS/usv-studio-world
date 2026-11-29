@@ -2209,7 +2209,9 @@ document.addEventListener("keydown", (e) => { if (!IMM.open || /INPUT|TEXTAREA|S
 document.addEventListener("keyup", (e) => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; immKeys[k] = false; immKeys[e.key] = false; });
 function immZoneAt(x, y) { return IMM_ZONES.find((z) => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) || null; }
 function updateImmCard(z) {
+  const prevZ = IMM.zone;
   IMM.zone = z ? z.id : null;
+  if (z && z.id !== prevZ) { if (window.__suppressZT) window.__suppressZT = false; else showZoneTitle(z.name, z.sub); }
   $("immRoomLabel").textContent = z ? z.name : "Between rooms";
   if (!z || !ROOMS[z.id]) { $("immCard").hidden = true; return; }
   $("immCardTitle").textContent = z.name;
@@ -2218,6 +2220,41 @@ function updateImmCard(z) {
   if (z.sheet) { enter.style.display = ""; enter.onclick = () => openSheet(z.sheet, z.sheetTitle); }
   else enter.style.display = "none";
   $("immCard").hidden = false;
+}
+function showZoneTitle(name, sub) {
+  const zt = $("zoneTitle"); if (!zt) return;
+  $("zoneTitleName").textContent = name || "";
+  $("zoneTitleSub").textContent = sub || "";
+  zt.hidden = false;
+  requestAnimationFrame(() => zt.classList.add("on"));
+  clearTimeout(window.__ztOff); clearTimeout(window.__ztHide);
+  window.__ztOff = setTimeout(() => zt.classList.remove("on"), 2400);
+  window.__ztHide = setTimeout(() => { zt.hidden = true; }, 2950);
+}
+function drawImmMap() {
+  const cv = $("immMap"); if (!cv || !IMM.open) return;
+  const g = cv.getContext("2d"); if (!g) return;
+  const W = cv.width, H = cv.height, sx = W / WORLD_W, sy = H / WORLD_H;
+  g.clearRect(0, 0, W, H);
+  IMM_ZONES.forEach((z) => {
+    g.fillStyle = z.tint; g.fillRect(z.x * sx, z.y * sy, z.w * sx, z.h * sy);
+    g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 1; g.strokeRect(z.x * sx + .5, z.y * sy + .5, z.w * sx - 1, z.h * sy - 1);
+  });
+  const pulse = 3.4 + Math.sin(Date.now() / 280) * 1.1;
+  IMM_PORTALS.forEach((pt) => {
+    g.beginPath(); g.arc((pt.x + pt.w / 2) * sx, (pt.y + pt.h / 2) * sy, pulse + 2.4, 0, 7);
+    g.fillStyle = "rgba(242,101,34,.28)"; g.fill();
+    g.beginPath(); g.arc((pt.x + pt.w / 2) * sx, (pt.y + pt.h / 2) * sy, 3.2, 0, 7);
+    g.fillStyle = "#F26522"; g.fill();
+  });
+  Object.values(remotePeople).forEach((p) => {
+    const lx = parseFloat(p.el && p.el.style.left), ly = parseFloat(p.el && p.el.style.top);
+    if (isNaN(lx) || isNaN(ly)) return;
+    g.beginPath(); g.arc(lx / 100 * W, ly / 100 * H, 3.4, 0, 7); g.fillStyle = "#39d0c4"; g.fill();
+    g.strokeStyle = "rgba(255,255,255,.7)"; g.lineWidth = 1; g.stroke();
+  });
+  g.beginPath(); g.arc(IMM.x * sx, IMM.y * sy, 7.5, 0, 7); g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 2; g.stroke();
+  g.beginPath(); g.arc(IMM.x * sx, IMM.y * sy, 4.2, 0, 7); g.fillStyle = "#F26522"; g.fill();
 }
 function openSheet(panelId, title) {
   const panel = $(panelId); if (!panel) return;
@@ -2241,6 +2278,9 @@ function enterCampus() {
   IMM.open = true; window.__immOpen = true;
   document.body.style.overflow = "hidden";
   $("immersive").hidden = false;
+  if ($("immMapWrap")) $("immMapWrap").hidden = false;
+  if (!IMM.mapTimer) IMM.mapTimer = setInterval(drawImmMap, 500);
+  try { if (!sessionStorage.getItem("sw-title")) { sessionStorage.setItem("sw-title", "1"); window.__suppressZT = true; showZoneTitle("The Studio World", "Online education, rebuilt as a place"); } } catch (e) {}
   if (IMM.mode === undefined) { let pref = null; try { pref = localStorage.getItem("sw-mode"); } catch (e) {} IMM.modeAuto = !pref && !window.THREE; IMM.mode = pref || (window.THREE ? "3d" : "2d"); applyImmMode();
     if (IMM.modeAuto) { let tries = 0; const iv = setInterval(() => { tries++; if (window.THREE && IMM.modeAuto && IMM.mode === "2d") { IMM.mode = "3d"; IMM.modeAuto = false; applyImmMode(); clearInterval(iv); } else if (tries > 14 || !IMM.open) clearInterval(iv); }, 250); } }
   if (you.el && you.el.parentNode !== immWorld) {
@@ -2264,6 +2304,8 @@ function exitCampus() {
   document.body.style.overflow = "";
   while (IMM.stack.length) closeSheet();
   $("immersive").hidden = true;
+  if ($("immMapWrap")) $("immMapWrap").hidden = true;
+  if (IMM.mapTimer) { clearInterval(IMM.mapTimer); IMM.mapTimer = null; }
   if (youHome && you.el) youHome.parent.insertBefore(you.el, youHome.next);
   remoteHomes.forEach((r) => r.parent.insertBefore(r.el, r.next));
   remoteHomes = [];
