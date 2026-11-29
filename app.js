@@ -3786,7 +3786,7 @@ function buildHallway() {
   if (window.HALL_KIT) { try { buildHallStructure(); } catch (e) { swFail("build:hallway", e); } }
   else { const s = document.createElement("script"); s.src = "assets-hallway.js"; s.onload = () => { try { buildHallStructure(); } catch (e) { swFail("build:hallway", e); } }; s.onerror = () => swFail("build:hallway-asset", new Error("assets-hallway.js")); document.head.appendChild(s); }
   if (window.GLB_OFFICE) { try { buildGregOffice(); } catch (e) { swFail("build:office", e); } }
-  else { const s2 = document.createElement("script"); s2.src = "assets-office.js"; s2.onload = () => { try { buildGregOffice(); } catch (e) { swFail("build:office", e); } }; s2.onerror = () => swFail("build:office-asset", new Error("assets-office.js")); document.head.appendChild(s2); }
+  else { const s2 = document.createElement("script"); s2.src = "assets-office.js"; s2.onload = () => { const s3 = document.createElement("script"); s3.src = "assets-office2.js"; s3.onload = () => { try { buildGregOffice(); } catch (e) { swFail("build:office", e); } }; s3.onerror = () => swFail("build:office-asset", new Error("assets-office2.js")); document.head.appendChild(s3); }; s2.onerror = () => swFail("build:office-asset", new Error("assets-office.js")); document.head.appendChild(s2); }
 }
 function resizeThree() {
   if (!T3.ready) return;
