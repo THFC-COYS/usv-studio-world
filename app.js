@@ -939,10 +939,10 @@ async function dbLoadOffices() {
   if (error || !data) return;
   data.forEach((row) => {
     if (row.owner === currentSession.user.id) {
-      myOffice = { name: row.name, title: row.title || "Faculty, University of Silicon Valley", course: row.course || "Your courses and committee work live here", hours: row.hours || "Set in your profile; students see them on your door", blurb: row.blurb || "This is your real office on Faculty Row, created when you registered. Students who log in see this door.", open: row.is_open !== false, mine: true, ownerId: row.owner,
+      myOffice = { id: row.id, name: row.name, title: row.title || "Faculty, University of Silicon Valley", course: row.course || "Your courses and committee work live here", hours: row.hours || "Set in your profile; students see them on your door", blurb: row.blurb || "This is your real office on Faculty Row, created when you registered. Students who log in see this door.", open: row.is_open !== false, mine: true, ownerId: row.owner,
         pinned: ["Your nameplate, hung by the system when you registered"] };
     } else if (!OFFICES.some((o) => o.name === row.name)) {
-      OFFICES.push({ name: row.name, title: row.title || "Faculty, University of Silicon Valley", course: row.course || "", hours: row.hours || "By appointment", blurb: row.blurb || "A faculty office on Faculty Row.", open: row.is_open !== false, ownerId: row.owner, pinned: [] });
+      OFFICES.push({ id: row.id, name: row.name, title: row.title || "Faculty, University of Silicon Valley", course: row.course || "", hours: row.hours || "By appointment", blurb: row.blurb || "A faculty office on Faculty Row.", open: row.is_open !== false, ownerId: row.owner, pinned: [] });
     }
   });
   renderHallway();
@@ -1293,6 +1293,16 @@ async function renderOfficeDB(o, el) {
     </div>
     <form class="meet-form" id="meetForm"><input id="meetTopic" placeholder="What do you want to talk about?"><select id="meetSlot"><option>First available office hour</option><option>${o.hours}</option><option>Request a different time</option></select><button class="btn" type="submit">Send request</button></form>
     ${o.mine ? `<div class="rd-label">Your meeting inbox</div><div id="inboxList">${inbox.length ? inbox.map((r) => `<div class="inbox-item"><b>${r.requester_name || "A student"}</b>: ${r.topic || "Office hours visit"}<div class="note-meta">${r.slot || ""} · <button class="mini-btn" data-handled="${r.id}">Mark handled</button></div></div>`).join("") : `<p style="font-size:13.5px;color:var(--muted)">No open requests. When a student books you from this office, it lands here.</p>`}</div>` : ""}
+    ${o.mine && o.id ? `<div class="rd-label">Your office settings</div>
+    <form class="board-form" id="officeSettingsForm" style="flex-direction:column;align-items:stretch;gap:8px">
+      <input id="osTitle" placeholder="Your title" value="${String(o.title || "").replace(/"/g, "&quot;")}">
+      <input id="osCourse" placeholder="Course and work" value="${String(o.course || "").replace(/"/g, "&quot;")}">
+      <input id="osHours" placeholder="Office hours, as students see them" value="${String(o.hours || "").replace(/"/g, "&quot;")}">
+      <textarea id="osBlurb" placeholder="Welcome note: the first thing a visitor reads in your office">${o.blurb || ""}</textarea>
+      <label style="font-size:13.5px;color:var(--muted)">Your door: <select id="osOpen"><option value="true">Open: students can step inside</option><option value="false">Closed: the twin holds the office, meetings by request</option></select></label>
+      <button class="btn" type="submit">Save my office</button>
+    </form>
+    <p style="font-size:12px;color:var(--muted)">This is the first layer of making the office yours: door, hours, welcome note. Decor, colors, furniture, and wall pieces are the next layer.</p>` : ""}
     <div class="rd-label">Twin inbox: questions routed past the twin</div><div id="twinInbox"><p style="font-size:13.5px;color:var(--muted)">Loading...</p></div>
     <p id="officeMsg" style="margin-top:10px"></p>`;
   document.querySelectorAll("[data-shelf]").forEach((b) => b.addEventListener("click", () => {
@@ -1361,6 +1371,22 @@ async function renderOfficeDB(o, el) {
     logEvent("You", "requested a meeting with " + o.name);
     renderOfficeDB(o, el);
   });
+  const osForm = $("officeSettingsForm");
+  if (osForm) {
+    $("osOpen").value = String(o.open !== false);
+    osForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!sb || !o.id) return;
+      const patch = { title: $("osTitle").value.trim(), course: $("osCourse").value.trim(), hours: $("osHours").value.trim(), blurb: $("osBlurb").value.trim(), is_open: $("osOpen").value === "true" };
+      const { error } = await sb.from("offices").update(patch).eq("id", o.id);
+      if (error) { $("officeMsg").textContent = "The save did not land. Try again in a moment."; return; }
+      Object.assign(o, { title: patch.title, course: patch.course, hours: patch.hours, blurb: patch.blurb, open: patch.is_open });
+      if (typeof myOffice !== "undefined" && myOffice && myOffice.id === o.id) Object.assign(myOffice, o);
+      renderHallway();
+      logEvent("You", "updated your office settings");
+      renderOfficeDB(o, el);
+    });
+  }
   wireOfficeBoardNotebook(o, el); loadTwinInbox(o);
 }
 function renderOffice(o, el) { renderOfficeDB(o, el); }
