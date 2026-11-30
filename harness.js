@@ -270,6 +270,10 @@ ok(full.indexOf("10 * Math.sin(now / 2400") >= 0 && full.indexOf("8 * Math.cos(n
 //     in-game concept renders (stylized avatars, Spatial-style), embedded
 //     as data in assets-preview.js and lazy-loaded as the tour approaches
 //     the viewport; the vision band keeps its inline illustration.
+//     Final art direction (Greg, Nov 29 ~9:40 PM): the flat true-Spatial
+//     set replaced the polished set, chosen to avoid overpromising; the
+//     flatter renders compress smaller, so the embed-size floor in this
+//     section is 600 KB, not the polished set's 1 MB.
 ok(html.indexOf('id="gate"') >= 0 && html.indexOf('id="preview"') > html.indexOf('id="gate"') && html.indexOf('id="preview"') < html.indexOf('id="hud"'),
   "the preview lives inside the gate (it hides with the gate on entry, so no signed-in user sees a remnant)");
 ok(html.indexOf('id="preview"') > html.indexOf('id="authCard"'), "the preview sits below the hero and the dormant sign-in card");
@@ -305,7 +309,7 @@ ok(pv.indexOf("concept renders, not screenshots") >= 0, "the lede says plainly: 
 ok(pv.indexOf('class="pv-vision"') >= 0 && pv.indexOf("<svg") >= 0, "the closing vision band keeps its inline graphic treatment");
 let pva = "";
 try { pva = fs.readFileSync(process.argv[2].replace(/world\.js$/, "assets-preview.js"), "utf8"); } catch (e) {}
-ok(pva.length > 1000000, "assets-preview.js carries the four renders embedded (" + pva.length + " bytes)");
+ok(pva.length > 600000, "assets-preview.js carries the four renders embedded (" + pva.length + " bytes)");
 for (const key of ["student-home", "commons", "classrooms", "faculty-row"])
   ok(pva.indexOf('"' + key + '": "data:image/jpeg;base64,') >= 0, "assets-preview.js embeds the render: " + key);
 ok(html.indexOf("IntersectionObserver") >= 0 && html.indexOf("assets-preview.js") >= 0 && html.indexOf('rootMargin: "700px 0px"') >= 0,
