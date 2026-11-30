@@ -3,8 +3,8 @@ const src = fs.readFileSync(process.argv[2], "utf8");
 const a = src.indexOf("PURE CORE BEGIN"), b = src.indexOf("PURE CORE END");
 if (a < 0 || b < 0) { console.error("FAIL: pure core markers missing"); process.exit(1); }
 const core = src.slice(src.indexOf("const WORLD", a), src.lastIndexOf("/*", b));
-const run = new Function(core + "\n;return { WORLD, SPEEDS, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, fitMap, dayShift, streakInfo, availabilityState, sampleAvailAt, samplePhase };");
-const { WORLD, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, fitMap, dayShift, streakInfo, availabilityState, sampleAvailAt, samplePhase } = run();
+const run = new Function(core + "\n;return { WORLD, SPEEDS, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, clampBoom, fitMap, dayShift, streakInfo, availabilityState, sampleAvailAt, samplePhase };");
+const { WORLD, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, clampBoom, fitMap, dayShift, streakInfo, availabilityState, sampleAvailAt, samplePhase } = run();
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? "PASS" : "FAIL") + "  " + msg); if (!cond) fails++; };
 
@@ -162,7 +162,7 @@ ok(full.indexOf('from("achievements").insert') >= 0 && full.indexOf('from("achie
 const sitBody = full.slice(full.indexOf("function sitDown(seat)"), full.indexOf("function standUp()"));
 ok(sitBody.indexOf('awardBadge("take_your_seat")') >= 0 && sitBody.indexOf("zoneAt") >= 0, "sitting in a classroom-zone seat earns Take Your Seat");
 ok(full.slice(full.indexOf("async function renderClassroom()"), full.indexOf("async function renderClassroom()") + 300).indexOf('awardBadge("board_scholar")') >= 0, "opening the classroom panel earns Board Scholar");
-ok(full.slice(full.indexOf("function wireTwin"), full.indexOf("function wireTwin") + 500).indexOf('awardBadge("met_the_twin")') >= 0, "asking a twin earns Met the Twin");
+ok(full.slice(full.indexOf("function wireTwin("), full.indexOf("function wireTwin(") + 500).indexOf('awardBadge("met_the_twin")') >= 0, "asking a twin earns Met the Twin");
 ok(full.slice(full.indexOf("function renderOfficePanel"), full.indexOf("function renderOfficePanel") + 300).indexOf('awardBadge("office_hours")') >= 0, "opening an office panel earns Office Hours");
 ok(full.slice(full.indexOf("function wireMeet"), full.indexOf("async function renderInbox")).indexOf('awardBadge("connector")') >= 0, "a saved meeting request earns Connector");
 ok(full.indexOf('guard("home", showHome)') >= 0 && full.indexOf('guard("home:data"') >= 0, "enterCampus lands on the home, guarded, and kicks off its data load");
@@ -211,6 +211,53 @@ ok(full.indexOf('"Sample student"') >= 0 && full.indexOf("function showPersonCar
 ok(full.indexOf("function displaceSampleNear") >= 0, "a real student sitting down displaces a sample figure from the seat");
 ok(html.indexOf('id="personCard"') >= 0, "index.html carries the mini-profile card");
 ok(/\.avail-chip\.on\s*\{/.test(css) && /\.avdot\.fac\s*\{/.test(css) && /#personCard\s*\{/.test(css), "world.css styles the availability chips, faculty markers, and the mini-profile card");
+
+// 14. Fix wave 4: portrait placement, the twin figure, nameplate cap,
+//     arrow-key semantics, the camera boom clamp, and perceptible 2D drift.
+// (a) The portrait must hang PROUD of the office east wall's inner face.
+//     The GLB shell's outer face is the OFFICE_BOX east edge (x 41.6 in
+//     world units); its wall vertices step in at 0.889 of the half-width,
+//     putting the inner face at 41.42. The old picture plane at 41.56 lay
+//     inside that slab and could never be seen.
+const picM = full.match(/pic\.position\.set\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)/);
+ok(!!picM, "the portrait picture plane is placed in buildGregOffice");
+if (picM) {
+  const px = +picM[1], py = +picM[2], pz = +picM[3];
+  ok(px < 41.42 && px > 41.2, "portrait plane x " + px + " is proud of the east wall inner face (41.42) and inside the room");
+  ok(py > 1.6 && py < 2.7, "portrait centre y " + py + " hangs at picture height, inside the reframed entry view");
+  ok(pz > 21.55 && pz < 25.85, "portrait z " + pz + " is on the office's east wall span (21.55..25.85)");
+  const picIX = px * WORLD.px + WORLD.cx;
+  ok(picIX > OFFICE_BOX.x && picIX < OFFICE_BOX.x + OFFICE_BOX.w, "portrait plane (" + picIX.toFixed(0) + " IMM px) is within the office box in plan view");
+}
+ok(full.indexOf('window.__swHealth.officePortrait = "east wall inner face') >= 0, "the portrait placement records itself in __swHealth");
+// (b) The twin figure: Greg's photo-disc fallback on the plinth, GLB-ready
+//     slot, every part of the slot wired to the twin panel.
+ok(full.indexOf("function buildTwinFigure()") >= 0 && full.indexOf("photo-disc fallback") >= 0, "the twin figure is built as Greg's photo-disc fallback");
+ok(full.indexOf("T3.twinSlot = { grp: twinFig") >= 0 && full.indexOf("T3.twinFaceDisc") >= 0, "the twin slot is a single replaceable group (GLB-ready) with a face disc");
+ok(full.indexOf("function twinFaceTexture(img)") >= 0 && full.indexOf("g.arc(128, 128, 128") >= 0, "the face disc texture is a round crop of the portrait photo");
+ok((full.match(/wireTwinClicks\((plinth|plate|twinFig), twinRec\)/g) || []).length === 3, "plinth, plate, and figure are all wired to open the twin panel");
+ok(full.indexOf("immX: 1920, immY: 1162") >= 0 && full.indexOf("T3.twinSpot = { x: 41.0, z: 23.1 }") >= 0, "the twin proximity record sits on the figure's actual spot");
+const twinIX = 41.0 * WORLD.px + WORLD.cx, twinIY = 23.1 * WORLD.px + WORLD.cy;
+ok(twinIX > OFFICE_BOX.x && twinIX < OFFICE_BOX.x + OFFICE_BOX.w && twinIY > OFFICE_BOX.y && twinIY < OFFICE_BOX.y + OFFICE_BOX.h && twinIY > 1157,
+  "the twin figure stands inside the office, south of the desk volume (desk south face at IMM y 1157, figure at " + twinIY + ")");
+// (c) Nameplate cap.
+ok(full.indexOf("function clampNameplate(av)") >= 0 && full.indexOf("0.52 * d") >= 0 && full.indexOf("baseScale") >= 0, "avatar nameplates are distance-capped in render3D (0.52 units per unit of range)");
+ok((full.match(/clampNameplate\(/g) || []).length >= 5, "the cap applies to you, remotes, sample figures, and the host");
+// (d) Arrow keys turn the camera; they never move the avatar.
+ok(full.indexOf('keys["a"] || keys["arrowleft"]') < 0 && full.indexOf('keys["d"] || keys["arrowright"]') < 0, "ArrowLeft / ArrowRight are no longer strafe bindings");
+ok(full.indexOf('keys["arrowleft"] ? 1 : 0') >= 0 && full.indexOf("T3.camYaw += turn * 0.05 * dtF") >= 0, "ArrowLeft / ArrowRight turn the camera like a drag");
+ok(full.indexOf('keys["w"] || keys["arrowup"]') >= 0, "ArrowUp / ArrowDown remain movement keys, like W / S");
+// (e) The boom clamp, as pure geometry against the wall list.
+const cbFree = clampBoom(1100, 716, 1240, 716); // east across the Commons floor, clear of every furniture box
+ok(cbFree.x === 1240 && cbFree.y === 716, "clampBoom leaves an unobstructed boom untouched");
+const cbWall = clampBoom(1100, 560, 1100, 430); // avatar near the Commons north wall, boom through it
+ok(!hitWall(cbWall.x, cbWall.y, 4) && cbWall.y > 430 && cbWall.y <= 560, "clampBoom pulls the Commons boom out of the north wall (y=" + cbWall.y.toFixed(0) + ")");
+const cbHall = clampBoom(HALLC.cx, 1208, 1790, 1208); // hallway avatar, boom east into the solid wall between door bays
+ok(!hitWall(cbHall.x, cbHall.y, 4) && cbHall.x < 1790, "clampBoom pulls the hallway boom out of the east wall (x=" + cbHall.x.toFixed(0) + ")");
+ok(full.indexOf("clampBoom(IMM.x, IMM.y, u2wX(cPos.x), u2wY(cPos.z))") >= 0, "render3D routes the follow camera through clampBoom");
+// (f) 2D drift a viewer can actually see in ten seconds.
+ok(full.indexOf("14 * Math.sin(nowP / 2300") >= 0 && full.indexOf("10 * Math.cos(nowP / 2750") >= 0, "remote dots drift 14px on a ~14s cycle (visible at map scale)");
+ok(full.indexOf("10 * Math.sin(now / 2400") >= 0 && full.indexOf("8 * Math.cos(now / 2850") >= 0, "sample dots breathe on a ~15s cycle around their true anchor");
 
 console.log(fails ? "\n" + fails + " FAILURES" : "\nALL HARNESS CHECKS PASSED");
 process.exit(fails ? 1 : 0);

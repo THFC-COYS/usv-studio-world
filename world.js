@@ -86,6 +86,24 @@ function moveCollide(px, py, nx, ny) {
   if (!hitWall(x, ny)) y = ny;
   return { x, y };
 }
+/* Camera boom clamp (fix wave 4): the third-person camera used to sit at a
+   fixed 7.4-unit boom with no regard for the wall list, so in the office and
+   the Commons it sank into walls and showed their insides. March out along
+   the boom from the avatar and stop at the last sample before the wall
+   list objects: checking only the endpoint is not enough, since the point
+   past a wall is open air again and the boom would cross the wall to reach
+   it. Twenty samples worst case, one hitWall each: negligible. Returns the
+   avatar position itself if the first sample is already walled (the camera
+   then sits at the avatar, looking out, never inside a wall). */
+function clampBoom(ax, ay, cx, cy) {
+  let lx = ax, ly = ay;
+  for (let t = 0.05; t <= 1.0001; t += 0.05) {
+    const tt = Math.min(t, 1), x = ax + (cx - ax) * tt, y = ay + (cy - ay) * tt;
+    if (hitWall(x, y, 4)) return { x: lx, y: ly };
+    lx = x; ly = y;
+  }
+  return { x: cx, y: cy };
+}
 /* 2D fit: reserve a 64px top strip (HUD) and a 232px bottom dock on wide
    screens so no card ever parks under the chrome (fix wave 2 arithmetic). */
 function fitMap(vw, vh) {
@@ -1069,27 +1087,104 @@ function buildGregOffice() {
       });
       T3.scene.add(m);
       T3.officeReady = true; T3.officeState = "ready";
-      // The twin demo slot by the desk: plinth + plate, click opens the twin.
+      /* The twin demo slot, south-east of the desk on open floor (fix wave 4).
+         The old slot at (40.88, 22.26) stood INSIDE the model's desk volume
+         (desk spans x 38.61..41.39, z 21.73..22.84 in world units) and its
+         plate at z 21.5 hung north of the room's north wall face (21.6):
+         nothing of the slot was visible, so clicks on it could never land.
+         The slot now stands clear of the desk and the chair, in the entry
+         camera's frame, and the plate floats over the figure's head. */
+      const twinRec = { twin: true, name: "Prof. Greg Lucas", immX: 1920, immY: 1162 };
       const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.07, 24), new THREE.MeshStandardMaterial({ color: SW3.slate, roughness: 0.6 }));
-      plinth.position.set(40.88, 0.54, 22.26); T3.scene.add(plinth);
+      plinth.position.set(41.0, 0.54, 23.1); T3.scene.add(plinth);
       const plate = plateSprite("Prof. Greg Lucas", "Digital Twin · demo", 2.3);
-      plate.position.set(40.88, 2.05, 21.5); T3.scene.add(plate);
-      const twinRec = { twin: true, name: "Prof. Greg Lucas", immX: 1918, immY: 1145 };
-      plinth.userData.door = twinRec; plate.userData.door = twinRec;
-      (T3.clickTargets = T3.clickTargets || []).push(plinth, plate);
+      plate.position.set(41.0, 2.78, 23.02); T3.scene.add(plate);
+      /* Greg's digital twin figure: his standing FALLBACK (Greg, Nov 29: if
+         the selfie-based MetaPerson avatar does not work, "just do the
+         simpler version, just put my face or something on it"; MetaPerson
+         still sits empty, so the fallback is in force). A campus-style
+         figure on the plinth with his photo as the face (photo-disc). The
+         slot is GLB-ready: T3.twinSlot.grp is the only thing a future
+         MetaPerson export has to replace; wireTwinClicks re-points the
+         click targets at the replacement. The figure is decoration only:
+         never in remotes, never in the presence channel, never counted. */
+      const twinFig = buildTwinFigure();
+      twinFig.position.set(41.0, 0.575, 23.1); T3.scene.add(twinFig);
+      T3.twinSlot = { grp: twinFig, x: 41.0, z: 23.1 };
+      wireTwinClicks(plinth, twinRec); wireTwinClicks(plate, twinRec); wireTwinClicks(twinFig, twinRec);
+      if (window.__swHealth) window.__swHealth.twinFigure = "photo-disc fallback on the plinth";
       T3.officeDoors = [twinRec, { exit: true, name: "Hallway", immX: 1900, immY: 1228 }];
-      T3.twinSpot = { x: 40.88, z: 22.26 };
+      T3.twinSpot = { x: 41.0, z: 23.1 };
+      /* The framed portrait (fix wave 4). The old hang was buried: the
+         model's east wall is a slab whose inner face sits at x 41.42 (the
+         shell's outer face is 41.6; wall vertices step in at 0.889 of the
+         half-width), and the picture plane at 41.56 lay inside that slab,
+         while its centre at y 2.82 also sat above the fixed interior
+         camera's downward frame. It now hangs proud of the inner face at
+         picture height, beside the twin slot. Frame and plane are built
+         immediately; the photo texture applies when it decodes, and the
+         same decoded image feeds the twin's face disc. */
+      guard("build:portrait", () => {
+        box3(0.07, 1.39, 0.97, SW3.woodDark, 41.4, 2.3, 23.3);
+        const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.27), new THREE.MeshStandardMaterial({ color: 0xD8D2C2, roughness: 0.5 }));
+        pic.position.set(41.36, 2.3, 23.3); pic.rotation.y = -Math.PI / 2; T3.scene.add(pic);
+        T3.portraitPic = pic;
+        if (window.__swHealth) window.__swHealth.officePortrait = "east wall inner face, x 41.36";
+      });
       if (window.OFFICE_PORTRAIT) {
-        new THREE.TextureLoader().load("data:image/jpeg;base64," + window.OFFICE_PORTRAIT, (tex) => {
-          const fr = box3(0.06, 1.39, 0.97, SW3.woodDark, 41.6, 2.82, 23.22);
-          const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.27), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }));
-          pic.position.set(41.56, 2.82, 23.22); pic.rotation.y = -Math.PI / 2; T3.scene.add(pic);
-        }, undefined, (e) => swFail("build:portrait", e));
+        const img = new Image();
+        img.onload = () => guard("build:portrait-tex", () => {
+          const tex = new THREE.Texture(img); tex.encoding = THREE.sRGBEncoding; tex.needsUpdate = true;
+          if (T3.portraitPic) { T3.portraitPic.material.map = tex; T3.portraitPic.material.color.set(0xFFFFFF); T3.portraitPic.material.needsUpdate = true; }
+          if (T3.twinFaceDisc) { T3.twinFaceDisc.material.map = twinFaceTexture(img); T3.twinFaceDisc.material.color.set(0xFFFFFF); T3.twinFaceDisc.material.needsUpdate = true; }
+        });
+        img.onerror = (e) => swFail("build:portrait", e);
+        img.src = "data:image/jpeg;base64," + window.OFFICE_PORTRAIT;
       }
       if (window.__swHealth) window.__swHealth.office = "built";
       scaleEnv();
     } catch (e) { T3.officeState = "failed"; swFail("build:office-place", e); }
   }, (e) => { T3.officeState = "failed"; swFail("build:office", e); });
+}
+
+/* The twin figure and its click wiring (fix wave 4). Campus-style: legs,
+   torso, head, the same family as makeAvatar3, but no name label (the plate
+   carries the name) and no hair cap: the likeness is the photo disc. The
+   disc starts as a plain face-tone circle and takes the photo when the
+   portrait image decodes. Every mesh in the group is a click target for
+   the twin record, as are the plinth and the plate. */
+function wireTwinClicks(obj, rec) {
+  const ct = (T3.clickTargets = T3.clickTargets || []);
+  obj.traverse((o) => { if (o.isMesh || o.isSprite) { o.userData.door = rec; if (ct.indexOf(o) < 0) ct.push(o); } });
+}
+function twinFaceTexture(img) {
+  /* Crop a square on the face (the headshot's face sits centred near
+     (0.46, 0.34) of the frame) and draw it into a round disc texture. */
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const g = c.getContext("2d");
+  const sw = img.width * 0.66, sh = sw, sx = img.width * 0.46 - sw / 2, sy = img.height * 0.335 - sh / 2;
+  g.beginPath(); g.arc(128, 128, 128, 0, Math.PI * 2); g.clip();
+  g.drawImage(img, sx, sy, sw, sh, 0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+function buildTwinFigure() {
+  const grp = new THREE.Group();
+  const cloth = new THREE.MeshStandardMaterial({ color: SW3.navy, roughness: 0.65, envMapIntensity: 0.5 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2A3444, roughness: 0.8 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xE9BC93, roughness: 0.55, envMapIntensity: 0.35 });
+  for (const dx of [-0.1, 0.1]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.52, 10), dark);
+    leg.position.set(dx, 0.26, 0); leg.castShadow = true; grp.add(leg);
+  }
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.66, 14), cloth); torso.position.y = 0.85; torso.castShadow = true; grp.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.205, 20, 16), skin); head.position.y = 1.44; head.castShadow = true; grp.add(head);
+  const rim = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24), new THREE.MeshStandardMaterial({ color: 0x2A3444, roughness: 0.6 }));
+  rim.position.set(0, 1.44, 0.178); grp.add(rim);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.185, 24), new THREE.MeshStandardMaterial({ color: 0xE9BC93, roughness: 0.5 }));
+  disc.position.set(0, 1.44, 0.186); grp.add(disc);
+  T3.twinFaceDisc = disc;
+  return grp;
 }
 
 /* ---------- Avatars ---------- */
@@ -1105,7 +1200,8 @@ function makeAvatar3(color, name, isYou) {
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.205, 20, 16), skin); head.position.y = 0.92; head.castShadow = true; upper.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.215, 20, 12, 0, Math.PI * 2, 0, 1.75), dark); hair.position.y = 0.95; upper.add(hair);
   const label = labelSprite(name, null, isYou ? 2.9 : 2.6); label.position.y = 1.62; upper.add(label);
-  return { grp, upper, legL, legR };
+  label.userData.baseScale = { x: label.scale.x, y: label.scale.y };
+  return { grp, upper, legL, legR, label };
 }
 function sitPose(av, sit) {
   if (!av || av._sit === sit) return; av._sit = sit;
@@ -1118,6 +1214,7 @@ const keys = {};
 window.addEventListener("keydown", (e) => {
   const tag = e.target && e.target.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (e.key.indexOf("Arrow") === 0) e.preventDefault(); // arrows turn the camera (fix wave 4); never scroll the page, never walk
   keys[e.key.toLowerCase()] = true;
   if (e.key === "e" || e.key === "E") onActionKey();
   if (e.key === "Escape" && IMM.open) { if (!$("sheet").hidden) closeSheet(); else exitCampus(); }
@@ -1198,11 +1295,21 @@ function stepMovement(dtF) {
   const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
   let mx = 0, my = 0;
   if (!typing) {
+    /* ArrowLeft / ArrowRight TURN THE CAMERA, exactly like a horizontal
+       drag (fix wave 4). They used to be bound to strafing, so a student
+       pressing ArrowLeft to look around inside Greg's office walked
+       sideways out through the door gap and ended up in the hall without
+       ever taking the step-out action. Exiting the office now requires
+       the deliberate step-out (E at the door) or deliberately walking out
+       through the doorway on the movement keys. ArrowUp / ArrowDown stay
+       movement keys, the same convention as W / S. */
+    const turn = (keys["arrowleft"] ? 1 : 0) - (keys["arrowright"] ? 1 : 0);
+    if (turn) { T3.camYaw += turn * 0.05 * dtF; T3.lastDrag = performance.now(); }
     const F = { x: Math.sin(T3.camYaw), y: Math.cos(T3.camYaw) };
     if (keys["w"] || keys["arrowup"]) { mx += F.x; my += F.y; }
     if (keys["s"] || keys["arrowdown"]) { mx -= F.x; my -= F.y; }
-    if (keys["a"] || keys["arrowleft"]) { mx += F.y; my -= F.x; }
-    if (keys["d"] || keys["arrowright"]) { mx -= F.y; my += F.x; }
+    if (keys["a"]) { mx += F.y; my -= F.x; }
+    if (keys["d"]) { mx -= F.y; my += F.x; }
   }
   if (mx || my) {
     if (IMM.sitting) standUp();
@@ -1230,6 +1337,17 @@ function stepMovement(dtF) {
 }
 
 /* ---------- Camera and render loops ---------- */
+/* Cap an avatar's nameplate for close camera range (fix wave 4). The cap
+   is 0.52 world units of width per unit of camera distance, which at the
+   46-degree lens is roughly a third of the frame width; the authored base
+   scale is the ceiling, so nothing ever grows past its designed size. */
+function clampNameplate(av) {
+  if (!av || !av.label || !av.label.userData.baseScale || !T3.camera) return;
+  const b = av.label.userData.baseScale;
+  const d = T3.camera.position.distanceTo(av.grp.position);
+  const w = Math.min(b.x, Math.max(0.55, 0.52 * d));
+  av.label.scale.set(w, b.y * (w / b.x), 1);
+}
 function render3D(now, dtF) {
   const s = T3.scene;
   if (!you.av) { you.av = makeAvatar3(you.color, you.name, true); s.add(you.av.grp); }
@@ -1246,12 +1364,14 @@ function render3D(now, dtF) {
   guard("samples3d", updateSampleFigures3D);
   if (T3.host) T3.host.grp.position.y = 0.12 + Math.sin(now / 620) * 0.03;
   let cPos, cTgt;
-  /* Interior camera: INSIDE the room (fix wave 3). The old position sat south
-     of the office's south wall, so the view in was through the model's wall
-     and its open door leaf. From the south-centre of the room it frames the
-     avatar, the twin plinth, and the portrait on the east wall. The harness
-     pins this position inside OFFICE_BOX. */
-  if (insideOffice()) { cPos = new THREE.Vector3(40.3, 2.4, 25.3); cTgt = new THREE.Vector3(41.0, 0.9, 22.4); }
+  /* Interior camera: INSIDE the room (fix wave 3), reframed in fix wave 4.
+     The wave-3 frame aimed down at the desk (target y 0.9), which put the
+     portrait, hung at picture height on the east wall, above the top of
+     the frame even once it was out of the wall slab. The target now sits
+     at picture height toward the east wall, so the entry view holds the
+     avatar, the twin figure on its plinth, and the portrait together.
+     The harness pins this position inside OFFICE_BOX. */
+  if (insideOffice()) { cPos = new THREE.Vector3(40.15, 2.5, 25.45); cTgt = new THREE.Vector3(41.3, 1.55, 22.9); }
   else if (IMM.view === "overview") {
     const zc = IMM.zone || ZONES[0];
     cPos = new THREE.Vector3(w2uX(zc.x + zc.w / 2), 54, w2uZ(zc.y + zc.h / 2) + 7);
@@ -1262,7 +1382,23 @@ function render3D(now, dtF) {
     const ax = w2uX(IMM.x), az = w2uZ(IMM.y);
     cPos = new THREE.Vector3(ax - F.x * 7.4, 3.3, az - F.z * 7.4);
     cTgt = new THREE.Vector3(ax + F.x * 2.2, 1.15, az + F.z * 2.2);
+    /* Boom clamp (fix wave 4): pull the camera in along its own boom when
+       the full 7.4 units would put it inside a wall, and lower it in
+       proportion so the frame stays composed. */
+    const cl = clampBoom(IMM.x, IMM.y, u2wX(cPos.x), u2wY(cPos.z));
+    const full = Math.hypot(u2wX(cPos.x) - IMM.x, u2wY(cPos.z) - IMM.y), got = Math.hypot(cl.x - IMM.x, cl.y - IMM.y);
+    cPos.x = w2uX(cl.x); cPos.z = w2uZ(cl.y);
+    if (full > 0) cPos.y = 1.15 + (3.3 - 1.15) * (got / full);
   }
+  /* Nameplates are world-sized sprites: at the office's close camera range
+     your own 2.9-unit tag filled the top half of the screen (fix wave 4).
+     Cap every avatar nameplate at about a third of the frame width for
+     its current camera distance; at walking distance the cap never binds,
+     so distant tags keep their authored size and stay readable. */
+  clampNameplate(you.av);
+  for (const k of Object.keys(remotes)) if (remotes[k].av3) clampNameplate(remotes[k].av3);
+  for (const k of Object.keys(sampleAv3)) clampNameplate(sampleAv3[k]);
+  if (T3.host) clampNameplate(T3.host);
   const k = T3.camSnap ? 1 : 0.14;
   T3.camPos.lerp(cPos, k); T3.camTgt.lerp(cTgt, k); T3.camSnap = false;
   T3.camera.position.copy(T3.camPos); T3.camera.lookAt(T3.camTgt);
@@ -1407,9 +1543,15 @@ function syncDots() {
     r.x += ((r.tx != null ? r.tx : r.x) - r.x) * 0.2; r.y += ((r.ty != null ? r.ty : r.y) - r.y) * 0.2;
     /* A gentle idle drift around the true position (amendment 1): the marker
        breathes inside its space; the anchor never lies about where the
-       person is. 2D dots only; 3D figures stand at the tracked position. */
+       person is. 2D dots only; 3D figures stand at the tracked position.
+       Fix wave 4: the original breathing (9px over a 51-second cycle) was
+       real but invisible at map scale, where the fit halves every pixel:
+       about 2 screen pixels in ten seconds. The drift now runs 14px over
+       a ~14-second cycle, roughly 7 screen pixels of ease in ten seconds:
+       plainly alive to anyone watching a space card, still a small radius
+       around the true anchor. */
     const dh = k.charCodeAt(0) * 1.7 + k.charCodeAt(k.length - 1), nowP = performance.now();
-    r.dot.style.left = (r.x + 9 * Math.sin(nowP / 8200 + dh)) + "px"; r.dot.style.top = (r.y + 7 * Math.cos(nowP / 9700 + dh * 1.3)) + "px";
+    r.dot.style.left = (r.x + 14 * Math.sin(nowP / 2300 + dh)) + "px"; r.dot.style.top = (r.y + 10 * Math.cos(nowP / 2750 + dh * 1.3)) + "px";
     r.dot.classList.toggle("sitting", !!(r.data && r.data.sitting));
   }
   guard("samples2d", syncSampleDots);
@@ -1603,7 +1745,13 @@ function syncSampleDots() {
     const p = samplePosAt(s, now);
     if (rec.x == null || rec.zone !== p.zone || Math.hypot(p.x - rec.x, p.y - rec.y) > 120) { rec.x = p.x; rec.y = p.y; rec.zone = p.zone; }
     else { rec.x += (p.x - rec.x) * 0.06; rec.y += (p.y - rec.y) * 0.06; }
-    rec.el.style.left = rec.x + "px"; rec.el.style.top = rec.y + "px";
+    /* Dot-only breathing (fix wave 4), same reasoning as the remote dots:
+       samplePosAt itself wanders on 38-46 second sines, too slow to read
+       at map scale in ten seconds. The rendered dot eases around the
+       tracked anchor on a ~15-second cycle; the anchor, the 3D figure,
+       and the home's who-is-here all keep the true position. */
+    const sph = s.phase * 9 + s.name.length;
+    rec.el.style.left = (rec.x + 10 * Math.sin(now / 2400 + sph)) + "px"; rec.el.style.top = (rec.y + 8 * Math.cos(now / 2850 + sph * 1.3)) + "px";
     rec.el.classList.toggle("sitting", !!p.seated);
   }
 }
