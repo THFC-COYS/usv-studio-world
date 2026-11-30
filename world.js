@@ -114,6 +114,21 @@ function streakInfo(dayKeys, todayKey) {
   for (let i = 0; i < 7; i++) if (set.has(dayShift(weekStart, i))) week++;
   return { streak, week, total: set.size };
 }
+
+/* Faculty availability (phase 2, amendment 2). The derivation is the whole
+   rule: no live session means OUT, never an exception; a live session is
+   AVAILABLE unless the faculty member set themselves Busy. Sample faculty
+   (amendment 3) rotate on a 50-minute cycle, 20 available / 10 busy / 20
+   out, with phases spread so the roster is never all available at once. */
+function availabilityState(present, avail) {
+  if (!present) return "out";
+  return avail === "busy" ? "busy" : "available";
+}
+function samplePhase(i, n) { return Math.round(i * 50 / Math.max(1, n)); }
+function sampleAvailAt(minuteOfDay, phase) {
+  const m = (((minuteOfDay + phase) % 50) + 50) % 50;
+  return m < 20 ? "available" : m < 30 ? "busy" : "out";
+}
 /* ================= PURE CORE END ================= */
 
 const $ = (id) => document.getElementById(id);
@@ -261,6 +276,38 @@ function hallOffices() {
   return out;
 }
 
+/* Faculty availability, resolved live (amendment 2). A real office is IN
+   only while a real session for its owner (or its named person) is on the
+   presence channel; the session's self-set status picks available vs busy.
+   Sample offices follow the sample rotation. Signed out is OUT, always. */
+function computeOfficeState(o) {
+  if (!o) return "out";
+  if (presenceChannel) {
+    const st = presenceChannel.presenceState();
+    for (const k of Object.keys(st)) {
+      const m = st[k] && st[k][0]; if (!m) continue;
+      if ((o.ownerId && k === o.ownerId) || (!o.ownerId && m.name && normName(m.name) === normName(o.name))) return availabilityState(true, m.avail);
+    }
+  }
+  if (typeof SAMPLE_FACULTY_NAMES !== "undefined" && SAMPLES_ON && SAMPLE_FACULTY_NAMES.indexOf(o.name) >= 0) return sampleFacultyState(o.name);
+  return "out";
+}
+function availChipHTML(o) {
+  const s = computeOfficeState(o);
+  return s === "available" ? '<span class="avail-chip on">In office · Available for 1:1</span>'
+    : s === "busy" ? '<span class="avail-chip busy">In office · Busy</span>'
+    : '<span class="avail-chip out">Not in right now</span>';
+}
+let currentOfficePanel = null;
+function refreshOfficeChip() {
+  const chip = $("officeAvailChip");
+  if (chip && currentOfficePanel) chip.innerHTML = availChipHTML(currentOfficePanel);
+}
+function refreshDoorLights() {
+  if (!T3.doorLights) return;
+  for (const d of T3.doorLights) { const s = d.office ? computeOfficeState(d.office) : "out"; d.mat.color.setHex(s === "available" ? 0x2FBF71 : s === "busy" ? 0xE8A33D : 0x3A4149); }
+}
+
 /* ---------- Auth and the gate ---------- */
 let authMode = "login";
 function setAuthMode(m) {
@@ -377,6 +424,7 @@ function enterCampus() {
   syncZone(true);
   guard("home", showHome);
   guard("home:data", () => { loadHomeData(); });
+  guard("samples", initSamples);
 }
 function exitCampus() {
   IMM.open = false;
@@ -391,7 +439,14 @@ function exitCampus() {
 let presenceChannel = null, presenceTimer = null;
 const remotes = {}; // key -> { data, av3, dot, x, y }
 function myPresenceKey() { return currentSession.user.id; }
-function myPresenceState() { return { name: you.name, x: Math.round(IMM.x), y: Math.round(IMM.y), dirX: IMM.dirX, dirY: IMM.dirY, color: you.color, sitting: IMM.sitting ? 1 : 0 }; }
+let myAvail = "available"; // faculty self-set status (amendment 2): rides the presence payload, dies with the session
+function myPresenceState() { return { name: you.name, x: Math.round(IMM.x), y: Math.round(IMM.y), dirX: IMM.dirX, dirY: IMM.dirY, color: you.color, sitting: IMM.sitting ? 1 : 0, role: myProfile ? myProfile.role : "Student", avail: myAvail }; }
+function setMyAvail(v) {
+  myAvail = v === "busy" ? "busy" : "available";
+  if (presenceChannel) { try { presenceChannel.track(myPresenceState()); } catch (e) {} }
+  guard("doorLights", refreshDoorLights);
+  guard("officeChip", refreshOfficeChip);
+}
 function startPresence() {
   if (!sb || presenceChannel || !currentSession) return;
   presenceChannel = sb.channel("campus-floor-v1", { config: { presence: { key: myPresenceKey() } } });
@@ -410,22 +465,41 @@ function renderRemotePresence() {
     seen.add(key); upsertRemote(key, m);
   }
   for (const k of Object.keys(remotes)) if (!seen.has(k)) removeRemote(k);
-  const pc = $("presenceCount"); if (pc) pc.textContent = n;
-  const pw = $("presenceWord"); if (pw) pw.textContent = n === 1 ? "person" : "people";
+  const totalHere = n + samplePresentCount();
+  const pc = $("presenceCount"); if (pc) pc.textContent = totalHere;
+  const pw = $("presenceWord"); if (pw) pw.textContent = totalHere === 1 ? "person" : "people";
   guard("dots", syncDots);
   guard("commonsPanel", () => { if (sheetKind === "commons") renderCommonsPanel(); });
+  guard("facultyPanel", () => { if (sheetKind === "faculty") renderFacultyPanel(); });
+  guard("homePresence", updateHomePresence);
+  guard("officeChip", refreshOfficeChip);
+  guard("doorLights", refreshDoorLights);
 }
 function upsertRemote(key, m) {
   let r = remotes[key];
   if (!r) {
     r = remotes[key] = { x: m.x, y: m.y, av3: null, dot: null };
     if (typeof makeAvatar3 === "function" && T3.ready) { try { r.av3 = makeAvatar3(m.color, m.name, false); T3.scene.add(r.av3.grp); } catch (e) { swFail("remote:avatar", e); } }
-    const d = document.createElement("div"); d.className = "avdot"; d.style.background = "#" + (m.color || 0x274690).toString(16).padStart(6, "0");
-    d.innerHTML = esc(initials(m.name)) + '<span class="avname">' + esc(m.name) + "</span>";
+    const d = document.createElement("div"); d.className = "avdot clickable"; d.style.background = "#" + (m.color || 0x274690).toString(16).padStart(6, "0");
+    if (m.role === "Faculty") d.classList.add("fac");
+    d.innerHTML = esc(initials(m.name)) + '<span class="avname">' + esc(m.name) + (m.role === "Faculty" ? ' <span class="avtag">Faculty</span>' : "") + "</span>";
+    d.addEventListener("click", (e) => { e.stopPropagation(); const md = r.data || m; const z = zoneAt(md.x || 0, md.y || 0); showPersonCard(md.name || "Someone", md.role === "Faculty" ? "Faculty" : "Student", [z ? "In " + z.name + " right now." : "On campus right now."], e.clientX, e.clientY); });
     $("world2d").appendChild(d); r.dot = d;
   }
   r.data = m; r.tx = m.x; r.ty = m.y;
 }
+/* Mini-profile card: the inspection surface for every marker (amendments
+   1 and 3). Real people show their role; sample people show their sample
+   tag, plainly. */
+function showPersonCard(title, tag, lines, x, y) {
+  const card = $("personCard"); if (!card) return;
+  $("personBody").innerHTML = "<h3>" + esc(title) + '</h3><span class="pc-tag">' + esc(tag) + "</span>" + (lines || []).map((l) => "<p>" + esc(l) + "</p>").join("");
+  card.hidden = false;
+  card.style.left = Math.min(window.innerWidth - 246, Math.max(10, x - 115)) + "px";
+  card.style.top = Math.min(window.innerHeight - 200, Math.max(66, y - 160)) + "px";
+}
+$("personClose").addEventListener("click", () => { $("personCard").hidden = true; });
+document.addEventListener("click", (e) => { const c = $("personCard"); if (c && !c.hidden && !e.target.closest("#personCard")) c.hidden = true; });
 function removeRemote(key) {
   const r = remotes[key]; if (!r) return;
   if (r.av3 && T3.scene) T3.scene.remove(r.av3.grp);
@@ -929,6 +1003,7 @@ function renderHallway3D() {
   if (T3.hallGroup) T3.scene.remove(T3.hallGroup);
   const g = new THREE.Group(); T3.scene.add(g); T3.hallGroup = g;
   T3.hallDoors = [];
+  T3.doorLights = [];
   T3.clickTargets = (T3.clickTargets || []).filter((m) => !m.userData.hallDoorMesh);
   const offices = hallOffices();
   const spots = [{ side: "E", bay: 1 }, { side: "W", bay: 0 }, { side: "E", bay: 0 }, { side: "W", bay: 1 }, { side: "E", bay: 2 }, { side: "W", bay: 2 }];
@@ -945,9 +1020,17 @@ function renderHallway3D() {
     plate.position.set(ux + (sp.side === "W" ? 0.55 : -0.55), 3.15, uz); g.add(plate);
     const rec = { immX: sp.side === "W" ? HALLC.wallW - 18 : HALLC.wallE + 18, immY: bayY, office: o, greg: !!(o && /Greg Lucas/.test(o.name)), reserved: !o };
     T3.hallDoors.push(rec);
+    /* The door light (amendment 2): one cheap emissive dot beside the plate,
+       green when the office is in and available, amber when busy, dark when
+       out. Color is state, refreshed on presence sync, never animated. */
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0x3A4149 });
+    const lightDot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), lightMat);
+    lightDot.position.set(ux + (sp.side === "W" ? 0.55 : -0.55), 2.74, uz); g.add(lightDot);
+    T3.doorLights.push({ office: o, mat: lightMat });
     panel.userData.door = rec; panel.userData.hallDoorMesh = true; plate.userData.door = rec; plate.userData.hallDoorMesh = true;
     T3.clickTargets.push(panel, plate);
   });
+  refreshDoorLights();
 }
 function buildGregOffice() {
   if (T3.officeState !== "idle") return;
@@ -1054,6 +1137,7 @@ function sitDown(seat) {
   syncHints();
   const sz = zoneAt(seat.immX, seat.immY);
   if (sz && sz.id === "classroom") awardBadge("take_your_seat");
+  displaceSampleNear(seat.immX, seat.immY);
 }
 function standUp() {
   if (!IMM.sitting) return;
@@ -1159,6 +1243,7 @@ function render3D(now, dtF) {
     r.av3.grp.rotation.y = Math.atan2(r.data.dirX || 0, r.data.dirY || -1);
     sitPose(r.av3, !!r.data.sitting);
   }
+  guard("samples3d", updateSampleFigures3D);
   if (T3.host) T3.host.grp.position.y = 0.12 + Math.sin(now / 620) * 0.03;
   let cPos, cTgt;
   /* Interior camera: INSIDE the room (fix wave 3). The old position sat south
@@ -1295,9 +1380,11 @@ function build2D() {
     w.appendChild(st);
   }
   const d = document.createElement("div");
-  d.className = "avdot"; d.id = "youDot";
+  d.className = "avdot clickable"; d.id = "youDot";
+  if (myProfile && myProfile.role === "Faculty") d.classList.add("fac");
   d.style.background = "#" + you.color.toString(16).padStart(6, "0");
-  d.innerHTML = esc(initials(you.name)) + '<span class="avname">' + esc(you.name) + "</span>";
+  d.innerHTML = esc(initials(you.name)) + '<span class="avname">' + esc(you.name) + (myProfile && myProfile.role === "Faculty" ? ' <span class="avtag">Faculty</span>' : "") + "</span>";
+  d.addEventListener("click", (e) => { e.stopPropagation(); showPersonCard(you.name, (myProfile && myProfile.role ? myProfile.role : "Student") + " · you", ["This is you, on the campus map."], e.clientX, e.clientY); });
   w.appendChild(d); you.el = d;
   w.addEventListener("click", (e) => {
     if (e.target !== w && !(e.target.classList && e.target.classList.contains("stamp"))) return;
@@ -1318,9 +1405,14 @@ function syncDots() {
   for (const k of Object.keys(remotes)) {
     const r = remotes[k]; if (!r.dot) continue;
     r.x += ((r.tx != null ? r.tx : r.x) - r.x) * 0.2; r.y += ((r.ty != null ? r.ty : r.y) - r.y) * 0.2;
-    r.dot.style.left = r.x + "px"; r.dot.style.top = r.y + "px";
+    /* A gentle idle drift around the true position (amendment 1): the marker
+       breathes inside its space; the anchor never lies about where the
+       person is. 2D dots only; 3D figures stand at the tracked position. */
+    const dh = k.charCodeAt(0) * 1.7 + k.charCodeAt(k.length - 1), nowP = performance.now();
+    r.dot.style.left = (r.x + 9 * Math.sin(nowP / 8200 + dh)) + "px"; r.dot.style.top = (r.y + 7 * Math.cos(nowP / 9700 + dh * 1.3)) + "px";
     r.dot.classList.toggle("sitting", !!(r.data && r.data.sitting));
   }
+  guard("samples2d", syncSampleDots);
 }
 
 /* ---------- Sheets ---------- */
@@ -1423,6 +1515,8 @@ function renderHome() {
       ? posts.map((p) => '<div class="week-post"><span class="si-type">' + esc(p.type || "Post") + "</span> <b>" + esc(p.title || "") + "</b></div>").join("")
       : '<p class="o-blurb">' + (classPostsOk ? "Nothing on the board right now." : "The board is still loading. It will appear here, and it lives in the classroom panel.") + "</p>")
     + "</section>";
+  /* (a2) WHO IS HERE NOW: real presence plus the authorized sample layer */
+  h += '<section class="home-card"><h3>Who is here now</h3><div id="homePresence">' + homePresenceHTML() + "</div></section>";
   /* (b) STREAKS */
   h += '<section class="home-card"><h3>Your streak</h3>';
   if (homeState.days) {
@@ -1443,6 +1537,131 @@ function renderHome() {
     + "</div></section>";
   el.innerHTML = h;
   const mb = $("homeMapBtn"); if (mb) mb.addEventListener("click", hideHome);
+}
+
+/* ================= SAMPLE LAYER (Greg-authorized, Nov 29) =================
+   Sample students and faculty, so the campus feels alive before real
+   cohorts arrive. ONE SWITCH: set SAMPLES_ON to false and the whole layer
+   vanishes (no dots, no figures, no counts, sample offices read as out).
+   Samples are LOCAL RENDER DATA ONLY: they never enter the realtime
+   presence channel, never claim panel seats, and never write to the
+   database. Positions derive from the wall clock, so every visitor sees
+   the same cast in the same places. On inspection they are labeled:
+   sample students carry a "Sample student" tag in their mini-profile, and
+   sample faculty offices carry the panel's SAMPLE OFFICE framing. Real
+   people always render first in lists and always win seats: a real
+   student sitting where a sample figure sits displaces the sample. */
+const SAMPLES_ON = true;
+const SAMPLE_FACULTY_NAMES = ["Dr. Osei", "Ruth D."];
+const SAMPLE_STUDENTS = [
+  { name: "Maya Chen", program: "Game Design", zones: ["commons", "classroom"], anchors: { commons: { x: 985, y: 705 }, classroom: { x: 330, y: 1120 } }, period: 7.5, phase: 0.0 },
+  { name: "Jordan Ellis", program: "Computer Science", zones: ["commons"], anchors: { commons: { x: 1215, y: 745 } }, period: 9, phase: 0.22 },
+  { name: "Priya Nair", program: "Data Science", zones: ["classroom", "commons"], anchors: { classroom: { x: 470, y: 1115 }, commons: { x: 1090, y: 800 } }, period: 8.5, phase: 0.37 },
+  { name: "Tomás Rivera", program: "Cybersecurity", seatedAt: { x: 300, y: 1212 }, period: 9, phase: 0.44 },
+  { name: "Aisha Bello", program: "Game Design", seatedAt: { x: 428, y: 1292 }, period: 9, phase: 0.53 },
+  { name: "Noah Kim", program: "Software Engineering", zones: ["commons", "classroom"], anchors: { commons: { x: 1150, y: 660 }, classroom: { x: 255, y: 1130 } }, period: 6.5, phase: 0.61 },
+  { name: "Sofia Marino", program: "Digital Arts", zones: ["commons"], anchors: { commons: { x: 1045, y: 815 } }, period: 9, phase: 0.78 },
+];
+function samplePosAt(s, now) {
+  if (s.override && now < s.override.until) return { x: s.override.x, y: s.override.y, zone: s.override.zone, seated: false };
+  if (s.seatedAt) return { x: s.seatedAt.x, y: s.seatedAt.y, zone: "classroom", seated: true };
+  const t = now / 1000, zone = s.zones[Math.floor(t / (s.period * 60) + s.phase) % s.zones.length], a = s.anchors[zone], ph = s.phase * 11 + s.name.length;
+  return { x: a.x + 28 * Math.sin(t / 46 + ph) + 12 * Math.sin(t / 17 + ph * 2), y: a.y + 20 * Math.cos(t / 38 + ph) + 9 * Math.cos(t / 21 + ph), zone, seated: false };
+}
+function sampleFacultyState(name) {
+  const i = SAMPLE_FACULTY_NAMES.indexOf(name); if (i < 0) return "out";
+  return sampleAvailAt(Math.floor(Date.now() / 60000), samplePhase(i, SAMPLE_FACULTY_NAMES.length));
+}
+function samplePresentCount() {
+  if (!SAMPLES_ON) return 0;
+  let n = SAMPLE_STUDENTS.length;
+  for (const f of SAMPLE_FACULTY_NAMES) if (sampleFacultyState(f) !== "out") n++;
+  return n;
+}
+const sampleDots = {};
+let samplesInit = false;
+function initSamples() {
+  if (!SAMPLES_ON || samplesInit) return;
+  samplesInit = true;
+  const w = $("world2d"); if (!w) return;
+  for (const s of SAMPLE_STUDENTS) {
+    const d = document.createElement("div");
+    d.className = "avdot sample clickable";
+    d.style.background = "#" + colorFor(s.name).toString(16).padStart(6, "0");
+    d.innerHTML = esc(initials(s.name)) + '<span class="avname">' + esc(s.name) + "</span>";
+    d.addEventListener("click", (e) => { e.stopPropagation(); const p = samplePosAt(s, Date.now()); const z = ZONES.find((zz) => zz.id === p.zone); showPersonCard(s.name, "Sample student", [s.program + ".", p.seated ? "Seated in " + (z ? z.name : "the classroom") + "." : "In " + (z ? z.name : "the building") + " right now."], e.clientX, e.clientY); });
+    w.appendChild(d);
+    sampleDots[s.name] = { el: d, x: null, y: null, zone: null };
+  }
+  setInterval(() => { if (IMM.open) { guard("sampleTick", () => { updateHomePresence(); refreshDoorLights(); refreshOfficeChip(); }); } }, 5000);
+}
+function syncSampleDots() {
+  if (!SAMPLES_ON) return;
+  const now = Date.now();
+  for (const s of SAMPLE_STUDENTS) {
+    const rec = sampleDots[s.name]; if (!rec) continue;
+    const p = samplePosAt(s, now);
+    if (rec.x == null || rec.zone !== p.zone || Math.hypot(p.x - rec.x, p.y - rec.y) > 120) { rec.x = p.x; rec.y = p.y; rec.zone = p.zone; }
+    else { rec.x += (p.x - rec.x) * 0.06; rec.y += (p.y - rec.y) * 0.06; }
+    rec.el.style.left = rec.x + "px"; rec.el.style.top = rec.y + "px";
+    rec.el.classList.toggle("sitting", !!p.seated);
+  }
+}
+const sampleAv3 = {};
+function updateSampleFigures3D() {
+  if (!SAMPLES_ON || !T3.scene) return;
+  const now = Date.now();
+  for (const s of SAMPLE_STUDENTS) {
+    let a = sampleAv3[s.name];
+    if (!a) { try { a = sampleAv3[s.name] = makeAvatar3(colorFor(s.name), s.name, false); T3.scene.add(a.grp); } catch (e) { continue; } }
+    const p = samplePosAt(s, now);
+    a.grp.position.set(w2uX(p.x), 0.12, w2uZ(p.y));
+    a.grp.rotation.y = p.seated ? Math.PI : Math.sin(now / 9000 + s.phase * 5) * 0.7;
+    sitPose(a, !!p.seated);
+  }
+}
+function displaceSampleNear(x, y) {
+  if (!SAMPLES_ON) return;
+  const now = Date.now();
+  for (const s of SAMPLE_STUDENTS) { const p = samplePosAt(s, now); if (Math.hypot(p.x - x, p.y - y) < 34) s.override = { x: x + 52, y: y + 16, until: now + 90000, zone: p.zone }; }
+}
+
+/* Who is here now (home block, amendments 1-3): real presence first, then
+   the sample cast; available faculty called out by name at the top. */
+function homePresenceHTML() {
+  const groups = [["commons", "The Commons"], ["classroom", "The Classrooms"], ["faculty", "Faculty Row"], ["building", "Around the building"]];
+  const by = { commons: [], classroom: [], faculty: [], building: [] };
+  const add = (name, zid, fac) => { (by[zid] || by.building).push({ name, fac }); };
+  const zidOf = (x, y) => { const z = zoneAt(x, y); return z ? z.id : "building"; };
+  add(you.name + " (you)", zidOf(IMM.x, IMM.y), !!(myProfile && myProfile.role === "Faculty"));
+  if (presenceChannel) {
+    const st = presenceChannel.presenceState();
+    for (const k of Object.keys(st)) {
+      if (currentSession && k === currentSession.user.id) continue;
+      const m = st[k] && st[k][0];
+      if (m && m.name) add(m.name, zidOf(m.x || 0, m.y || 0), m.role === "Faculty");
+    }
+  }
+  if (SAMPLES_ON) {
+    const now = Date.now();
+    for (const s of SAMPLE_STUDENTS) add(s.name, samplePosAt(s, now).zone, false);
+    for (const f of SAMPLE_FACULTY_NAMES) if (sampleFacultyState(f) !== "out") add(f, "faculty", true);
+  }
+  let h = "";
+  for (const o of hallOffices()) if (computeOfficeState(o) === "available") h += '<div class="avail-callout">● ' + esc(o.name) + " is in and available for 1:1</div>";
+  let total = 0;
+  for (const g of groups) {
+    const list = by[g[0]]; if (!list.length) continue;
+    total += list.length;
+    list.sort((a, b) => (b.fac ? 1 : 0) - (a.fac ? 1 : 0));
+    h += '<div class="hp-row"><span class="hp-zone">' + g[1] + " · " + list.length + '</span><span class="hp-names">' + list.map((p) => esc(p.name)).join(", ") + "</span></div>";
+  }
+  if (total <= 1) h += '<p class="o-blurb">It is quiet right now. The campus fills in as people sign in.</p>';
+  return h;
+}
+function updateHomePresence() {
+  const el = $("homePresence");
+  if (el) el.innerHTML = homePresenceHTML();
 }
 
 function renderCommonsPanel() {
@@ -1467,7 +1686,7 @@ function renderFacultyPanel() {
   const body = $("sheetBody"); if (!body) return;
   const offices = hallOffices();
   body.innerHTML = '<div class="office"><p class="o-blurb">Faculty Row: a door for every faculty member, a twin on duty at every desk, and office hours that never close. Pick a door.</p>'
-    + '<div class="hallway">' + offices.map((o, i) => '<button class="door-frame" data-office="' + i + '"><span class="door' + (o.open ? "" : " closed") + '"></span><span class="nameplate">' + esc(o.name) + '</span><span class="door-state">' + (o.open ? "Door open" : "Away · twin on duty") + "</span></button>").join("")
+    + '<div class="hallway">' + offices.map((o, i) => '<button class="door-frame" data-office="' + i + '"><span class="door' + (o.open ? "" : " closed") + '"></span><span class="nameplate">' + esc(o.name) + '</span><span class="door-state">' + (o.open ? "Door open" : "Away · twin on duty") + "</span>" + availChipHTML(o) + "</button>").join("")
     + '<div class="door-frame vacant"><span class="door closed"></span><span class="nameplate">Reserved</span><span class="door-state">Next faculty office</span></div>'
     + "</div></div>";
   body.querySelectorAll("[data-office]").forEach((b) => b.addEventListener("click", () => { const o = offices[+b.dataset.office]; if (o) renderOfficePanel(o); }));
@@ -1489,6 +1708,7 @@ async function officeShelf(o) {
 function renderOfficePanel(o) {
   openSheet("office", o.name);
   const body = $("sheetBody"); if (!body) return;
+  currentOfficePanel = o;
   awardBadge("office_hours");
   const mine = !!(o.mine && currentSession);
   const thread = twinThreads[o.name] || [{ from: "twin", text: "I am the digital twin of " + o.name + ", chartered on their expertise, their late policy, and their teaching style. Ask me anything about the course at any hour, or ask for the human and I will book you in." }];
@@ -1496,10 +1716,11 @@ function renderOfficePanel(o) {
   const sent = meetState[o.name];
   body.innerHTML = '<div class="office">'
     + '<div class="od-sub">' + esc(o.title || "") + (mine ? " · Your office" : "") + (o.ownerId ? "" : " · Sample office") + "</div>"
-    + "<h3>" + esc(o.name) + "</h3>"
+    + "<h3>" + esc(o.name) + '</h3><div id="officeAvailChip">' + availChipHTML(o) + "</div>"
     + "<p>" + esc(o.blurb || "") + "</p>"
     + '<div class="rd-label">Course and work</div><p>' + esc(o.course || "") + "</p>"
     + '<div class="rd-label">Office hours</div><p>' + esc(o.hours || "") + "</p>"
+    + (mine && myProfile && myProfile.role === "Faculty" ? '<div class="rd-label">Your availability</div><div class="avail-toggle"><button type="button" data-avail="available"' + (myAvail === "available" ? ' class="on"' : "") + '>Available for 1:1</button><button type="button" data-avail="busy"' + (myAvail === "busy" ? ' class="on"' : "") + ">Busy</button></div><p class='o-blurb'>Students see this on your door, in the directory, and on their home. It lasts while you are signed in.</p>" : "")
     + (/Greg Lucas/.test(o.name) ? '<button class="primary-btn" id="stepInside" type="button">Step inside the 3D office</button>' : "")
     + '<div class="rd-label">Resource shelf</div><div class="shelf" id="obShelf"><p class="o-blurb">Loading the shelf...</p></div><div class="shelf-view" id="shelfView"></div>'
     + (mine ? '<div class="add-resource"><input id="resTitle" placeholder="Add a resource: title"><select id="resType"><option>Notes</option><option>Slides</option><option>Video</option><option>Reading</option><option>Link</option></select><input type="file" id="resFile"><button class="btn" id="resAdd" type="button">Put it on my shelf</button></div>' : "")
@@ -1521,6 +1742,28 @@ function renderOfficePanel(o) {
     + '<div class="rd-label">Twin inbox: questions routed past the twin</div><div id="twinInbox"><p class="o-blurb">Loading...</p></div>'
     + '<p id="officeMsg"></p></div>';
   const si = $("stepInside"); if (si) si.addEventListener("click", () => { closeSheet(); openDoor({ greg: true }); });
+  body.querySelectorAll("[data-avail]").forEach((b) => b.addEventListener("click", () => { setMyAvail(b.dataset.avail); body.querySelectorAll("[data-avail]").forEach((x) => x.classList.toggle("on", x.dataset.avail === myAvail)); }));
+  guard("panel:avail", () => {
+    /* The meeting control leads with the live option when the teacher is in
+       and available (amendment 2): "Ask for a 1:1 now" opens the same proven
+       form with the immediate slot preselected, so the request itself is
+       the knock and the flag rides the slot into the office inbox. Absent
+       or busy, the form alone shows, labeled honestly. */
+    const mb = $("meetBtn"); if (!mb || mine) return;
+    const state = computeOfficeState(o);
+    if (state === "available") {
+      const now = document.createElement("button");
+      now.className = "primary-btn"; now.id = "meetNowBtn"; now.type = "button"; now.textContent = "Ask for a 1:1 now";
+      mb.parentNode.insertBefore(now, mb);
+      const slot = $("meetSlot"); const opt = document.createElement("option");
+      opt.textContent = "Right now: a 1:1 in the office"; slot.insertBefore(opt, slot.firstChild);
+      now.addEventListener("click", () => { const f = $("meetForm"); if (!f) return; f.classList.add("open"); f.hidden = false; slot.value = opt.textContent; const t = $("meetTopic"); if (t) t.focus(); });
+    } else {
+      const note = document.createElement("p"); note.className = "o-blurb";
+      note.textContent = state === "busy" ? "In the office, but busy right now. The request form is the knock that waits: it lands in the office inbox." : "Not in right now. Leave a request and it lands in the office inbox; the twin holds the office in the meantime.";
+      mb.parentNode.insertBefore(note, mb);
+    }
+  });
   guard("panel:shelf", () => renderShelfSection(o, mine));
   guard("panel:board", () => renderBoardSection(o, mine));
   guard("panel:notebook", () => renderNotebookSection(o, mine));

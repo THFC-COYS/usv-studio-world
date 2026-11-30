@@ -205,3 +205,28 @@ label input, label select { margin-top: 4px; font-weight: 400; color: var(--ink)
 .badge-chip.earned { border: 1px solid var(--gold); background: #FDF6E3; }
 .badge-chip.earned b { color: var(--navy); }
 .badge-chip.earned span { color: var(--orange-d); font-weight: 700; }
+
+/* ---------- Presence + availability (phase 2 amendments) ---------- */
+.avail-chip { display: inline-block; font-size: 11.5px; font-weight: 800; letter-spacing: .03em; padding: 3px 9px; border-radius: 999px; margin-top: 6px; }
+.avail-chip.on { background: #E2F5E9; color: #177245; border: 1px solid #9AD8B4; }
+.avail-chip.busy { background: #FBF0DA; color: #96660F; border: 1px solid #EAD09A; }
+.avail-chip.out { background: #EEF1F6; color: var(--muted); border: 1px solid var(--line); }
+.door-frame .avail-chip { display: block; width: fit-content; margin: 6px auto 0; }
+#officeAvailChip { margin: 2px 0 6px; }
+.avail-toggle { display: flex; gap: 7px; margin: 4px 0 6px; }
+.avail-toggle button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 13px; font-weight: 700; cursor: pointer; color: var(--muted); }
+.avail-toggle button.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+.avdot.fac { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(199,154,59,.45), 0 2px 8px rgba(15,32,64,.35); }
+.avdot .avtag { background: var(--gold); color: #fff; border-radius: 999px; padding: 0 5px; font-size: 9.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.avdot.clickable { pointer-events: auto; cursor: pointer; }
+#personCard { position: fixed; z-index: 46; width: 230px; background: rgba(255,255,255,.97); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 12px 14px; }
+#personCard h3 { margin: 0 24px 4px 0; color: var(--navy); font-size: 16px; }
+#personCard p { margin: 4px 0 0; font-size: 13px; color: #33475E; }
+#personCard .sheet-close { position: absolute; top: 6px; right: 10px; }
+.pc-tag { display: inline-block; background: var(--navy); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; }
+.hp-row { display: flex; gap: 10px; padding: 6px 0; align-items: baseline; }
+.hp-zone { font-weight: 800; color: var(--navy); min-width: 168px; font-size: 13.5px; }
+.hp-names { font-size: 13.5px; color: #33475E; }
+.avail-callout { background: #E2F5E9; border: 1px solid #9AD8B4; color: #14532D; border-radius: 9px; padding: 7px 11px; font-size: 13.5px; font-weight: 600; margin-bottom: 8px; }
+.primary-btn { background: var(--orange); color: #fff; border: 0; border-radius: 999px; padding: 8px 16px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 10px rgba(242,101,34,.35); margin: 6px 0; }
+.primary-btn:hover { filter: brightness(1.06); }

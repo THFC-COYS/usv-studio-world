@@ -3,8 +3,8 @@ const src = fs.readFileSync(process.argv[2], "utf8");
 const a = src.indexOf("PURE CORE BEGIN"), b = src.indexOf("PURE CORE END");
 if (a < 0 || b < 0) { console.error("FAIL: pure core markers missing"); process.exit(1); }
 const core = src.slice(src.indexOf("const WORLD", a), src.lastIndexOf("/*", b));
-const run = new Function(core + "\n;return { WORLD, SPEEDS, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, fitMap, dayShift, streakInfo };");
-const { WORLD, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, fitMap, dayShift, streakInfo } = run();
+const run = new Function(core + "\n;return { WORLD, SPEEDS, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, fitMap, dayShift, streakInfo, availabilityState, sampleAvailAt, samplePhase };");
+const { WORLD, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, fitMap, dayShift, streakInfo, availabilityState, sampleAvailAt, samplePhase } = run();
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? "PASS" : "FAIL") + "  " + msg); if (!cond) fails++; };
 
@@ -172,6 +172,45 @@ let html = "";
 try { html = fs.readFileSync(process.argv[2].replace(/world\.js$/, "index.html"), "utf8"); } catch (e) {}
 ok(html.indexOf('id="home"') >= 0 && html.indexOf('id="homeBtn"') >= 0 && html.indexOf('id="homeBody"') >= 0, "index.html carries the home layer, its HUD button, and its render target");
 ok(/\.home-card\s*\{/.test(css) && /#home\s*\{/.test(css), "world.css styles the home layer and its cards");
+
+// 13. Phase 2 amendments: 2D presence, faculty availability, sample layer.
+//     The availability derivation in all three states, and the sample
+//     rotation's never-all-available invariant, are pinned as pure math.
+ok(availabilityState(true, "available") === "available", "present + available derives AVAILABLE");
+ok(availabilityState(true, "busy") === "busy", "present + busy derives BUSY");
+ok(availabilityState(true, undefined) === "available", "present with no self-set status defaults to AVAILABLE");
+ok(availabilityState(false, "available") === "out", "absent derives OUT even if a stale status says available");
+ok(availabilityState(false, "busy") === "out", "absent derives OUT even if a stale status says busy");
+ok(sampleAvailAt(0, 0) === "available" && sampleAvailAt(25, 0) === "busy" && sampleAvailAt(40, 0) === "out", "the sample rotation walks available -> busy -> out on its 50-minute cycle");
+for (const n of [2, 3, 4]) {
+  const phases = Array.from({ length: n }, (_, i) => samplePhase(i, n));
+  let allAvail = -1, allOut = -1;
+  for (let m = 0; m < 1440; m++) {
+    const states = phases.map((p) => sampleAvailAt(m, p));
+    if (states.every((s) => s === "available") && allAvail < 0) allAvail = m;
+    if (states.every((s) => s === "out") && allOut < 0) allOut = m;
+  }
+  ok(allAvail < 0, "a sample roster of " + n + " is never all available at once (checked all 1440 minutes)");
+  if (n === 2) ok(allOut < 0, "the shipped 2-person sample roster always has someone in (checked all 1440 minutes)");
+}
+ok(full.indexOf("const SAMPLES_ON = true") >= 0 && full.indexOf("SAMPLE LAYER (Greg-authorized") >= 0, "the sample layer is fenced behind the single SAMPLES_ON switch");
+const rosterSlice = full.slice(full.indexOf("const SAMPLE_STUDENTS"), full.indexOf("function samplePosAt"));
+ok((rosterSlice.match(/program:/g) || []).length >= 6 && (rosterSlice.match(/program:/g) || []).length <= 8, "the sample roster carries 6-8 students (" + (rosterSlice.match(/program:/g) || []).length + ")");
+ok(full.indexOf('"Dr. Osei", "Ruth D."') >= 0, "the sample faculty are the offices the campus already carries (Osei, Ruth D.)");
+const presSlice = full.slice(full.indexOf("function myPresenceState"), full.indexOf("function startPresence"));
+ok(presSlice.indexOf("role:") >= 0 && presSlice.indexOf("avail: myAvail") >= 0, "the presence payload carries role and the faculty self-set status");
+ok(presSlice.indexOf("SAMPLE") < 0, "sample people are never written into the realtime presence channel");
+ok(full.indexOf("function computeOfficeState") >= 0 && full.indexOf("availabilityState(true, m.avail)") >= 0, "office state derives from live presence through the pure rule");
+ok(full.slice(full.indexOf("function renderFacultyPanel"), full.indexOf("function renderFacultyPanel") + 1200).indexOf("availChipHTML(o)") >= 0, "the office directory shows the availability chip per office");
+ok(full.indexOf('id="officeAvailChip"') >= 0, "the office panel header carries the live availability chip");
+ok(full.indexOf('data-avail="available"') >= 0 && full.indexOf("function setMyAvail") >= 0, "faculty get the Available / Busy self-set control in their own panel");
+ok(full.indexOf("Ask for a 1:1 now") >= 0 && full.indexOf("Right now: a 1:1 in the office") >= 0, "an available teacher's panel leads with the immediate 1:1, flagged on the request slot");
+ok(full.indexOf("T3.doorLights") >= 0 && full.indexOf("function refreshDoorLights") >= 0, "3D hallway doors carry availability lights refreshed from office state");
+ok(full.indexOf('id="homePresence"') >= 0 && full.indexOf("is in and available for 1:1") >= 0, "the home shows who is here now and calls out available faculty by name");
+ok(full.indexOf('"Sample student"') >= 0 && full.indexOf("function showPersonCard") >= 0, "sample students are labeled in their mini-profile on inspection");
+ok(full.indexOf("function displaceSampleNear") >= 0, "a real student sitting down displaces a sample figure from the seat");
+ok(html.indexOf('id="personCard"') >= 0, "index.html carries the mini-profile card");
+ok(/\.avail-chip\.on\s*\{/.test(css) && /\.avdot\.fac\s*\{/.test(css) && /#personCard\s*\{/.test(css), "world.css styles the availability chips, faculty markers, and the mini-profile card");
 
 console.log(fails ? "\n" + fails + " FAILURES" : "\nALL HARNESS CHECKS PASSED");
 process.exit(fails ? 1 : 0);
