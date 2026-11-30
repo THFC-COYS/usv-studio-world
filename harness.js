@@ -262,11 +262,21 @@ ok(full.indexOf("10 * Math.sin(now / 2400") >= 0 && full.indexOf("8 * Math.cos(n
 // 15. The public preview: a signed-out tour inside the gate, below the hero
 //     and the auth card, fenced off from the gate logic it must never touch.
 //     It renders the destination (the campus as it is becoming) and says so.
+//     Coming-soon landing (Greg, Nov 29 late evening): the landing is the
+//     whole public face. The sign-in card is dormant (present for world.js,
+//     hidden and unreachable), a coming-soon panel stands in its place, and
+//     the tour closes on a coming-soon band instead of a sign-in CTA.
 ok(html.indexOf('id="gate"') >= 0 && html.indexOf('id="preview"') > html.indexOf('id="gate"') && html.indexOf('id="preview"') < html.indexOf('id="hud"'),
   "the preview lives inside the gate (it hides with the gate on entry, so no signed-in user sees a remnant)");
-ok(html.indexOf('id="preview"') > html.indexOf('id="authCard"'), "the preview sits below the hero and the sign-in card");
+ok(html.indexOf('id="preview"') > html.indexOf('id="authCard"'), "the preview sits below the hero and the dormant sign-in card");
 ok(html.indexOf('id="authCard"') >= 0 && html.indexOf('id="authForm"') >= 0 && html.indexOf('id="sysStatus"') >= 0 && html.indexOf('id="sysDot"') >= 0,
   "gate markers unchanged: auth card, auth form, and the systems footer are all still present");
+ok(html.indexOf('id="comingSoon"') >= 0 && html.indexOf('id="comingSoon"') > html.indexOf('class="gate-inner"') && html.indexOf('id="comingSoon"') < html.indexOf('id="preview"'),
+  "the coming-soon panel stands in the gate where the sign-in card stood, above the tour");
+ok(/id="authCard" hidden/.test(html) && /#authCard\s*\{\s*display:\s*none/.test(css),
+  "the sign-in card is dormant: present for world.js, hidden in markup and in CSS, invisible and unreachable until launch");
+ok(html.indexOf('class="sys-live"') >= 0 && /\.sys-live\s*\{\s*display:\s*none/.test(css) && html.indexOf("gate-foot-line") >= 0,
+  "the systems status machinery is fenced out of sight; the footer shows a plain static line");
 ok(/#gate\s*\{[^}]*position:\s*fixed/.test(css) && /#preview\s*\{/.test(css) && /\.pv-sec\s*\{/.test(css) && /\.pv-cta\s*\{/.test(css),
   "world.css keeps the fixed gate and carries the fenced preview styles");
 const pv = html.slice(html.indexOf('id="preview"'), html.indexOf('id="hud"'));
@@ -277,7 +287,8 @@ ok(pv.indexOf("as it is becoming") >= 0 && pv.indexOf("preview of what is being 
   "the tour frames itself plainly: the campus as it is becoming, a preview of what is being built");
 ok((pv.match(/as (it|they) will be/g) || []).length >= 4, "every section caption carries the 'as it will be' register (illustrations, never screenshots)");
 ok(pv.indexOf("owns outright") >= 0 && pv.indexOf("leaves something behind") >= 0, "the closing vision band carries ownership and the class legacy");
-ok(pv.indexOf('href="#authCard"') >= 0 && /sign in to enter/i.test(pv), "the tour ends in a sign-in call to action anchored back to the card");
+ok(pv.indexOf('href="#authCard"') < 0 && !/sign in/i.test(pv) && /doors open soon/i.test(pv) && pv.indexOf("pv-soon-pill") >= 0,
+  "the tour closes on a coming-soon band: no sign-in anchor, no sign-in copy, the doors-open-soon close with its pill");
 ok(pv.indexOf("<img") < 0 && pv.indexOf("http") < 0, "the preview uses no external images or links: every visual is inline SVG/CSS");
 ok(pv.indexOf("—") < 0 && !/\bwe\b/i.test(pv), "preview copy follows Greg's laws: no em dashes, no first person plural");
 

@@ -269,3 +269,29 @@ label input, label select { margin-top: 4px; font-weight: 400; color: var(--ink)
   .pv-head h2 { font-size: 28px; }
   .pv-visual { min-width: 0; }
 }
+
+/* ---------- Coming soon: the landing is the whole public face ----------
+   Greg's order, Nov 29 late evening: the landing page previews the
+   campus, everything else is coming soon, and the sign-in card comes
+   off the gate. The card itself stays in the DOM (world.js binds its
+   controls at load; removing it would halt the script) but hidden and
+   unreachable: the hidden attribute, the global [hidden] reset above,
+   and this explicit rule are three locks on the same door. Launch
+   restores the card by removing the attribute and this rule only.
+   The systems-status machinery in the footer gets the same treatment:
+   world.js still writes to it, out of sight, and the visible footer
+   is one plain static line. */
+#authCard { display: none !important; }
+.gate-footer .sys-live { display: none; }
+.gate-foot-line { letter-spacing: .01em; }
+.gate-soon { width: 360px; }
+.soon-kicker { font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--orange-d); }
+.soon-title { font-size: 25px; line-height: 1.12; margin: 7px 0 10px; color: var(--navy2); letter-spacing: -0.01em; }
+.soon-copy { font-size: 14.5px; color: #33475E; margin: 0 0 6px; }
+.soon-list { list-style: none; margin: 6px 0 16px; padding: 0; }
+.soon-list li { padding: 8px 0 7px; border-top: 1px solid var(--line); }
+.soon-list b { display: block; font-size: 14px; color: var(--navy); }
+.soon-list span { font-size: 12.5px; color: var(--muted); }
+.soon-btn { display: block; text-align: center; text-decoration: none; padding: 11px 18px; }
+.soon-note { font-size: 12.5px; color: var(--muted); margin: 12px 0 0; }
+.pv-soon-pill { display: inline-block; border: 1px solid rgba(255,255,255,.45); border-radius: 999px; padding: 8px 18px; font-weight: 700; font-size: 13.5px; letter-spacing: .04em; color: #fff; }
