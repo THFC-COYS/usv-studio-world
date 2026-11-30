@@ -38,26 +38,53 @@
     <!-- Dormant until launch: world.js binds this card's controls at load,
          so it stays in the DOM, hidden and unreachable. Restoring sign-in
          at launch means removing the hidden attribute and the #authCard
-         display rule in world.css; nothing else changes. -->
-    <div class="gate-card" id="authCard" hidden aria-hidden="true">
+         display rule in world.css, plus removing the COMING-SOON LOCK
+         below (the inert attribute, the disabled controls, and the
+         capture-phase interceptor script); nothing else changes. -->
+    <div class="gate-card" id="authCard" hidden aria-hidden="true" inert>
       <div class="auth-tabs">
-        <button type="button" id="tabLogin" class="active">Log in</button>
-        <button type="button" id="tabSignup">Sign up</button>
+        <button type="button" id="tabLogin" class="active" disabled>Log in</button>
+        <button type="button" id="tabSignup" disabled>Sign up</button>
       </div>
       <form id="authForm">
         <div id="nameRow" hidden>
-          <label>Your name<input id="authName" autocomplete="name" placeholder="e.g. Maya Chen"></label>
+          <label>Your name<input id="authName" autocomplete="name" placeholder="e.g. Maya Chen" disabled></label>
           <label>You are a
-            <select id="authRole"><option>Student</option><option>Faculty</option></select>
+            <select id="authRole" disabled><option>Student</option><option>Faculty</option></select>
           </label>
         </div>
-        <label>Email<input id="authEmail" type="email" autocomplete="email" placeholder="you@usv.edu"></label>
-        <label>Password<input id="authPassword" type="password" autocomplete="current-password" placeholder="Password"></label>
-        <button class="btn" id="authSubmit" type="submit">Log in</button>
+        <label>Email<input id="authEmail" type="email" autocomplete="email" placeholder="you@usv.edu" disabled></label>
+        <label>Password<input id="authPassword" type="password" autocomplete="current-password" placeholder="Password" disabled></label>
+        <button class="btn" id="authSubmit" type="submit" disabled>Log in</button>
         <p class="auth-msg" id="authMsg"></p>
-        <button class="linklike" id="forgotBtn" type="button">Forgot password</button>
+        <button class="linklike" id="forgotBtn" type="button" disabled>Forgot password</button>
       </form>
     </div>
+    <script>
+    /* COMING-SOON LOCK: registration and sign-in are closed while the
+       site is in coming-soon mode. This capture-phase interceptor is
+       registered before world.js loads, so a submit from #authForm or
+       a click on any control inside #authCard can never reach the
+       handlers in world.js or the network, even if the card is
+       unhidden through devtools. It collects nothing and sends
+       nothing. Remove this script at launch together with the hidden,
+       inert, and disabled locks on #authCard. */
+    (function () {
+      function blockAuth(e) {
+        var card = document.getElementById("authCard");
+        if (!card) return;
+        if (e.type === "submit" && e.target && e.target.id === "authForm") {
+          e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        } else if (e.type === "click" && card.contains(e.target)) {
+          e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        }
+      }
+      document.addEventListener("submit", blockAuth, true);
+      document.addEventListener("click", blockAuth, true);
+      var form = document.getElementById("authForm");
+      if (form) form.addEventListener("submit", blockAuth, true);
+    })();
+    </script>
   </div>
   <!-- ======================= PUBLIC PREVIEW (signed-out tour) ======================= -->
   <section id="preview">

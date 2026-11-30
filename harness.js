@@ -283,6 +283,17 @@ ok(html.indexOf('id="comingSoon"') >= 0 && html.indexOf('id="comingSoon"') > htm
   "the coming-soon panel stands in the gate where the sign-in card stood, above the tour");
 ok(/id="authCard" hidden/.test(html) && /#authCard\s*\{\s*display:\s*none/.test(css),
   "the sign-in card is dormant: present for world.js, hidden in markup and in CSS, invisible and unreachable until launch");
+ok(/id="authCard"[^>]*\binert\b/.test(html),
+  "coming-soon lock: the dormant sign-in card is inert, so its controls cannot be focused or activated while the lock is present");
+const authCardSlice = html.slice(html.indexOf('id="authCard"'), html.indexOf('id="preview"'));
+for (const cid of ["tabLogin", "tabSignup", "authName", "authRole", "authEmail", "authPassword", "authSubmit", "forgotBtn"]) {
+  const tag = authCardSlice.match(new RegExp('id="' + cid + '"[^>]*>'));
+  ok(!!tag && /\bdisabled\b/.test(tag[0]), "coming-soon lock: auth control is disabled: " + cid);
+}
+ok(html.indexOf("COMING-SOON LOCK") >= 0 && html.indexOf('document.addEventListener("submit", blockAuth, true)') >= 0 && html.indexOf('form.addEventListener("submit", blockAuth, true)') >= 0 && html.indexOf("e.preventDefault()") >= 0 && html.indexOf("e.stopImmediatePropagation()") >= 0,
+  "coming-soon lock: a capture-phase interceptor blocks every #authForm submit and every click inside #authCard before world.js or the network can see it");
+ok((html.match(/<form\b/g) || []).length === 1 && html.indexOf('id="authForm"') >= 0,
+  "the dormant auth form is the only form element on the page: nothing else on the landing collects information");
 ok(html.indexOf('class="sys-live"') >= 0 && /\.sys-live\s*\{\s*display:\s*none/.test(css) && html.indexOf("gate-foot-line") >= 0,
   "the systems status machinery is fenced out of sight; the footer shows a plain static line");
 ok(/#gate\s*\{[^}]*position:\s*fixed/.test(css) && /#preview\s*\{/.test(css) && /\.pv-sec\s*\{/.test(css) && /\.pv-cta\s*\{/.test(css),
