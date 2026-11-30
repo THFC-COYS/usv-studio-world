@@ -17,7 +17,7 @@
       <p class="gate-sub">One building. Three spaces. A campus that belongs to the university and to the students who walk it.</p>
       <div class="gate-facts">
         <div class="gate-fact"><b>3</b><span>spaces: the Commons, the Classrooms, Faculty Row</span></div>
-        <div class="gate-fact"><b>2D + 3D</b><span>one shared world, your choice of view</span></div>
+        <div class="gate-fact"><b>2D first</b><span>your week, streaks, and badges at the door; the 3D layer is experimental</span></div>
         <div class="gate-fact"><b>Live</b><span>named people, real presence, doors with names on them</span></div>
       </div>
       <p class="gate-note">This is a campus for USV students and faculty. Sign in to enter.</p>
@@ -54,6 +54,7 @@
   <div class="hud-right">
     <span class="hud-presence"><b id="presenceCount">1</b> <span id="presenceWord">person</span> here</span>
     <span class="hud-who" id="whoami"></span>
+    <button class="btn small ghost" id="homeBtn" type="button">Home</button>
     <div class="go-wrap">
       <button class="btn small" id="goBtn" type="button">Go to</button>
       <div class="go-menu" id="goMenu" hidden>
@@ -68,6 +69,9 @@
     <button class="btn small ghost" id="exitBtn" type="button">Exit</button>
   </div>
 </header>
+
+<!-- ======================= HOME (2D, the front door) ======================= -->
+<main id="home" hidden><div class="home-inner" id="homeBody"></div></main>
 
 <!-- ======================= WORLD LAYERS ======================= -->
 <div id="gl" hidden></div>

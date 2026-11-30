@@ -3,8 +3,8 @@ const src = fs.readFileSync(process.argv[2], "utf8");
 const a = src.indexOf("PURE CORE BEGIN"), b = src.indexOf("PURE CORE END");
 if (a < 0 || b < 0) { console.error("FAIL: pure core markers missing"); process.exit(1); }
 const core = src.slice(src.indexOf("const WORLD", a), src.lastIndexOf("/*", b));
-const run = new Function(core + "\n;return { WORLD, SPEEDS, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, fitMap };");
-const { WORLD, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, fitMap } = run();
+const run = new Function(core + "\n;return { WORLD, SPEEDS, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, fitMap, dayShift, streakInfo };");
+const { WORLD, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, fitMap, dayShift, streakInfo } = run();
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? "PASS" : "FAIL") + "  " + msg); if (!cond) fails++; };
 
@@ -124,6 +124,54 @@ ok(/\.meet-form\.open\s*\{[^}]*display:\s*flex/.test(css), "world.css shows .mee
 ok(/from\("meeting_requests"\)\.insert/.test(meetSlice), "the meeting form submits into the meeting_requests table");
 const standBody = full.slice(full.indexOf("function standUp()"), full.indexOf("function standUp()") + 800);
 ok(standBody.indexOf("hitWall") >= 0 && standBody.indexOf("seat.ry") >= 0, "standUp steps off to a wall-checked spot beside the seat");
+
+// 12. Phase 2: the 2D home. Streak math across day, month, year, and leap
+//     boundaries, plus the wiring that earns badges and stores the data.
+ok(dayShift("2026-11-29", 1) === "2026-11-30", "dayShift crosses within a month");
+ok(dayShift("2026-11-30", 1) === "2026-12-01", "dayShift crosses a month boundary");
+ok(dayShift("2026-12-31", 1) === "2027-01-01", "dayShift crosses a year boundary");
+ok(dayShift("2027-01-01", -1) === "2026-12-31", "dayShift steps back across a year boundary");
+ok(dayShift("2028-02-28", 1) === "2028-02-29", "dayShift lands on the leap day");
+ok(dayShift("2028-02-29", 1) === "2028-03-01", "dayShift steps off the leap day");
+let si = streakInfo(["2026-11-27", "2026-11-28", "2026-11-29"], "2026-11-29");
+ok(si.streak === 3 && si.total === 3, "streak counts consecutive days ending today (" + si.streak + ")");
+si = streakInfo(["2026-11-30", "2026-12-01"], "2026-12-01");
+ok(si.streak === 2, "streak survives a month boundary (" + si.streak + ")");
+si = streakInfo(["2026-12-31", "2027-01-01"], "2027-01-01");
+ok(si.streak === 2, "streak survives a year boundary (" + si.streak + ")");
+si = streakInfo(["2028-02-28", "2028-02-29", "2028-03-01"], "2028-03-01");
+ok(si.streak === 3, "streak survives the leap day (" + si.streak + ")");
+si = streakInfo(["2026-11-25", "2026-11-26", "2026-11-28", "2026-11-29"], "2026-11-29");
+ok(si.streak === 2, "a missed day breaks the streak (" + si.streak + ")");
+si = streakInfo(["2026-11-27", "2026-11-28"], "2026-11-29");
+ok(si.streak === 2, "no check-in yet today keeps yesterday's streak alive (" + si.streak + ")");
+si = streakInfo(["2026-11-27"], "2026-11-29");
+ok(si.streak === 0, "a full missed day ends the streak (" + si.streak + ")");
+si = streakInfo(["2026-11-23", "2026-11-25", "2026-11-28"], "2026-11-28"); // Mon, Wed, Sat of one Sun-Sat week
+ok(si.week === 3, "week counts the days present Sunday to Saturday (" + si.week + ")");
+si = streakInfo(["2026-11-28"], "2026-11-29"); // Sat last week, today is Sunday: a new week
+ok(si.week === 0, "the week count resets on Sunday (" + si.week + ")");
+si = streakInfo(["2026-11-29", "2026-11-30", "2026-12-01"], "2026-12-01"); // Sun Nov 29 .. Tue Dec 1, one week
+ok(si.week === 3, "week counting crosses a month boundary inside one week (" + si.week + ")");
+si = streakInfo([], "2026-11-29");
+ok(si.streak === 0 && si.week === 0 && si.total === 0, "an empty history reads as zeros, never NaN");
+for (const key of ["first_entry", "take_your_seat", "board_scholar", "met_the_twin", "office_hours", "connector"])
+  ok(full.indexOf('key: "' + key + '"') >= 0, "badge defined: " + key);
+ok(full.indexOf('from("user_activity").upsert') >= 0, "entry records a per-day check-in in user_activity");
+ok(full.indexOf('from("achievements").insert') >= 0 && full.indexOf('from("achievements").select("key")') >= 0, "achievements persist to and load from the achievements table");
+const sitBody = full.slice(full.indexOf("function sitDown(seat)"), full.indexOf("function standUp()"));
+ok(sitBody.indexOf('awardBadge("take_your_seat")') >= 0 && sitBody.indexOf("zoneAt") >= 0, "sitting in a classroom-zone seat earns Take Your Seat");
+ok(full.slice(full.indexOf("async function renderClassroom()"), full.indexOf("async function renderClassroom()") + 300).indexOf('awardBadge("board_scholar")') >= 0, "opening the classroom panel earns Board Scholar");
+ok(full.slice(full.indexOf("function wireTwin"), full.indexOf("function wireTwin") + 500).indexOf('awardBadge("met_the_twin")') >= 0, "asking a twin earns Met the Twin");
+ok(full.slice(full.indexOf("function renderOfficePanel"), full.indexOf("function renderOfficePanel") + 300).indexOf('awardBadge("office_hours")') >= 0, "opening an office panel earns Office Hours");
+ok(full.slice(full.indexOf("function wireMeet"), full.indexOf("async function renderInbox")).indexOf('awardBadge("connector")') >= 0, "a saved meeting request earns Connector");
+ok(full.indexOf('guard("home", showHome)') >= 0 && full.indexOf('guard("home:data"') >= 0, "enterCampus lands on the home, guarded, and kicks off its data load");
+ok(full.indexOf("3D · Experimental") >= 0, "the view toggle labels 3D as experimental");
+ok(full.indexOf('mode: "2d"') >= 0, "the campus boots in 2D (2D first)");
+let html = "";
+try { html = fs.readFileSync(process.argv[2].replace(/world\.js$/, "index.html"), "utf8"); } catch (e) {}
+ok(html.indexOf('id="home"') >= 0 && html.indexOf('id="homeBtn"') >= 0 && html.indexOf('id="homeBody"') >= 0, "index.html carries the home layer, its HUD button, and its render target");
+ok(/\.home-card\s*\{/.test(css) && /#home\s*\{/.test(css), "world.css styles the home layer and its cards");
 
 console.log(fails ? "\n" + fails + " FAILURES" : "\nALL HARNESS CHECKS PASSED");
 process.exit(fails ? 1 : 0);

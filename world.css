@@ -178,3 +178,30 @@ label input, label select { margin-top: 4px; font-weight: 400; color: var(--ink)
   .hallway, .shelf { grid-template-columns: 1fr; }
   .board-cols { grid-template-columns: 1fr; }
 }
+
+/* ---------- The 2D home (phase 2: the front door) ---------- */
+#home { position: fixed; left: 0; right: 0; top: 56px; bottom: 0; z-index: 38; overflow-y: auto; background: linear-gradient(170deg, #F7F3EA, #EFF2F0); }
+.home-inner { max-width: 860px; margin: 0 auto; padding: 26px 20px 70px; }
+.home-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.home-head h2 { margin: 2px 0 4px; font-size: 28px; color: var(--navy); }
+.home-head .rd-label { margin: 0 0 6px; }
+.home-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(22,41,79,.06); }
+.home-card h3 { margin: 0 0 12px; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--navy); }
+.week-row { display: flex; gap: 12px; padding: 8px 10px; border-radius: 8px; align-items: baseline; }
+.week-row.today { background: #FFF3E8; }
+.week-day { font-weight: 800; color: var(--navy); min-width: 118px; font-size: 14px; }
+.week-what { font-size: 14px; color: #33475E; }
+.week-post { padding: 6px 10px; font-size: 14px; color: var(--ink); }
+.week-post .si-type { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--orange-d); margin-right: 6px; }
+.streak-row { display: flex; gap: 26px; align-items: center; flex-wrap: wrap; }
+.streak-big { font-size: 40px; font-weight: 800; color: var(--navy); line-height: 1; }
+.streak-big span { display: block; font-size: 12.5px; font-weight: 700; color: var(--orange-d); margin-top: 5px; letter-spacing: .04em; text-transform: uppercase; }
+.streak-cell b { display: block; font-size: 20px; color: var(--navy); }
+.streak-cell span { font-size: 12.5px; color: var(--muted); }
+.badge-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 9px; }
+.badge-chip { border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; background: #FBFAF6; }
+.badge-chip b { display: block; color: var(--muted); font-size: 14px; }
+.badge-chip span { font-size: 12.5px; color: var(--muted); }
+.badge-chip.earned { border: 1px solid var(--gold); background: #FDF6E3; }
+.badge-chip.earned b { color: var(--navy); }
+.badge-chip.earned span { color: var(--orange-d); font-weight: 700; }

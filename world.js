@@ -94,6 +94,26 @@ function fitMap(vw, vh) {
   const s = Math.min(availW / WORLD.w, availH / WORLD.h);
   return { s, ox: (vw - WORLD.w * s) / 2, oy: top + (availH - WORLD.h * s) / 2, top, bottom };
 }
+
+/* Streak math for the 2D home (phase 2). Days are YYYY-MM-DD keys; all
+   arithmetic runs on UTC midnights so a day boundary can never shift a key.
+   A streak counts back from today, or from yesterday when today has no
+   check-in yet: a streak dies only after a full missed day. The week runs
+   Sunday to Saturday and contains today. */
+function dayShift(key, n) {
+  const p = key.split("-"), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n));
+  return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
+}
+function streakInfo(dayKeys, todayKey) {
+  const set = new Set(dayKeys);
+  let streak = 0, cur = set.has(todayKey) ? todayKey : dayShift(todayKey, -1);
+  while (set.has(cur)) { streak++; cur = dayShift(cur, -1); }
+  const p = todayKey.split("-"), dow = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay();
+  const weekStart = dayShift(todayKey, -dow);
+  let week = 0;
+  for (let i = 0; i < 7; i++) if (set.has(dayShift(weekStart, i))) week++;
+  return { streak, week, total: set.size };
+}
 /* ================= PURE CORE END ================= */
 
 const $ = (id) => document.getElementById(id);
@@ -124,7 +144,7 @@ if (!sb) window.__swHealth.sb = "unavailable";
 const AV_COLORS = [0x2E5E4E, 0x274690, 0x93322E, 0x7C3AED, 0x1D8A68, 0xB45F06, 0x31597F, 0x6D3FC4];
 const you = { name: "Student", color: AV_COLORS[1], build: 0, el: null, av: null };
 let currentSession = null, myProfile = null;
-const IMM = { open: false, mode: "3d", view: "walk", x: 1100, y: 716, tx: 1100, ty: 716, dirX: 0, dirY: -1, moving: false, sitting: null, nearSeat: null, nearDoor: null, zone: null, lastT: 0, yaw: Math.PI };
+const IMM = { open: false, mode: "2d", view: "walk", x: 1100, y: 716, tx: 1100, ty: 716, dirX: 0, dirY: -1, moving: false, sitting: null, nearSeat: null, nearDoor: null, zone: null, lastT: 0, yaw: Math.PI }; // 2D first (phase 2): the map boots in 2D under the home; 3D is the experimental layer
 function colorFor(name) { let h = 0; for (let i = 0; i < String(name).length; i++) h = (h * 31 + String(name).charCodeAt(i)) >>> 0; return AV_COLORS[h % AV_COLORS.length]; }
 function logEvent(who, what) { /* activity feed is cut in this build; kept as a no-op so ported panel code runs unchanged */ }
 
@@ -353,15 +373,17 @@ function enterCampus() {
   guard("mode", () => setMode(IMM.mode));
   guard("presence", startPresence);
   guard("classrooms", () => { if (typeof initClassrooms === "function") initClassrooms(); });
-  showToast("Welcome in, " + you.name + ". The Commons is just ahead.");
+  showToast("Welcome in, " + you.name + ". Home first: your week, your streak, your badges.");
   syncZone(true);
+  guard("home", showHome);
+  guard("home:data", () => { loadHomeData(); });
 }
 function exitCampus() {
   IMM.open = false;
   const gateEl = $("gate");
   gateEl.style.display = ""; gateEl.hidden = false;
   $("hud").hidden = true; $("immHint").hidden = true;
-  $("gl").hidden = true; $("map2d").hidden = true; $("roomCard").hidden = true;
+  $("gl").hidden = true; $("map2d").hidden = true; $("roomCard").hidden = true; $("home").hidden = true;
   closeSheet();
 }
 
@@ -1030,6 +1052,8 @@ function sitDown(seat) {
   IMM.dirX = Math.sin(seat.ry); IMM.dirY = Math.cos(seat.ry); IMM.yaw = seat.ry;
   if (you.av) sitPose(you.av, true);
   syncHints();
+  const sz = zoneAt(seat.immX, seat.immY);
+  if (sz && sz.id === "classroom") awardBadge("take_your_seat");
 }
 function standUp() {
   if (!IMM.sitting) return;
@@ -1209,12 +1233,12 @@ function setMode(m) {
     $("viewBtn").style.display = ""; $("modeBtn").textContent = "2D view";
   } else {
     $("gl").hidden = true; $("map2d").hidden = false;
-    $("viewBtn").style.display = "none"; $("modeBtn").textContent = "3D view";
+    $("viewBtn").style.display = "none"; $("modeBtn").textContent = "3D · Experimental";
     build2D(); layout2D();
   }
   syncDots();
 }
-$("modeBtn").addEventListener("click", () => setMode(IMM.mode === "3d" ? "2d" : "3d"));
+$("modeBtn").addEventListener("click", () => { hideHome(); setMode(IMM.mode === "3d" ? "2d" : "3d"); });
 $("viewBtn").addEventListener("click", () => { IMM.view = IMM.view === "walk" ? "overview" : "walk"; $("viewBtn").textContent = IMM.view === "walk" ? "Overview" : "Walk view"; if (IMM.view === "walk") T3.camSnap = true; });
 window.addEventListener("resize", () => {
   if (T3.ready) { T3.renderer.setSize(window.innerWidth, window.innerHeight); T3.camera.aspect = window.innerWidth / window.innerHeight; T3.camera.updateProjectionMatrix(); }
@@ -1222,6 +1246,7 @@ window.addEventListener("resize", () => {
 });
 function goToPlace(id) {
   const z = ZONES.find((zz) => zz.id === id); if (!z) return;
+  hideHome();
   if (IMM.sitting) standUp();
   IMM.x = IMM.tx = z.spawn.x; IMM.y = IMM.ty = z.spawn.y;
   IMM.dirX = z.face.x; IMM.dirY = z.face.y; IMM.yaw = Math.atan2(z.face.x, z.face.y); T3.camSnap = true;
@@ -1311,6 +1336,115 @@ function openSheet(kind, title) {
 function closeSheet() { $("sheet").hidden = true; sheetKind = null; }
 $("sheetClose").addEventListener("click", closeSheet);
 
+/* ---------- The 2D home (phase 2: the front door) ----------
+   Greg's re-prioritization (Nov 29): 2D first. After sign-in the student
+   lands here: this week, their streak, their achievements. The campus map
+   is one tap away, unchanged; the 3D layer is the experimental presence
+   layer and is labeled as such. Storage rides the schema's Part 3 tables:
+   user_activity (one row per user per campus day) and achievements (one
+   row per user per badge key). Every load retries like the class board
+   does, and every failure degrades to a home without numbers; nothing in
+   this section can block or hang entry. */
+const BADGES = [
+  { key: "first_entry", name: "First Entry", how: "Enter the campus" },
+  { key: "take_your_seat", name: "Take Your Seat", how: "Sit in a classroom seat" },
+  { key: "board_scholar", name: "Board Scholar", how: "Open the class board" },
+  { key: "met_the_twin", name: "Met the Twin", how: "Chat with a faculty twin" },
+  { key: "office_hours", name: "Office Hours", how: "Open a faculty office" },
+  { key: "connector", name: "Connector", how: "Send a meeting request" },
+];
+/* The Mission Control week, authored from the class's real rhythm (ENT 595,
+   The Founder Residency): Board Meeting Tuesday, Build Lab Thursday, the
+   Operating Report due Sunday 11:59 PM PT. The reading list under it is NOT
+   authored: it renders whatever the class board actually holds. */
+const WEEK_RHYTHM = [
+  { dow: 2, day: "Tuesday", what: "Board Meeting", detail: "Class session, 6:30 to 8:00 PM PT" },
+  { dow: 4, day: "Thursday", what: "Build Lab", detail: "Class session, 6:30 to 8:00 PM PT" },
+  { dow: 0, day: "Sunday", what: "Operating Report due", detail: "One page, due 11:59 PM PT" },
+];
+const homeState = { days: null, badges: new Set(), loaded: false };
+function todayKeyPT() {
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date()); }
+  catch (e) { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+}
+async function homeRetry(fn) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try { const r = await fn(); if (r && !r.error) return r; } catch (e) {}
+    if (attempt < 2) await new Promise((res) => setTimeout(res, 700 * (attempt + 1)));
+  }
+  return null;
+}
+async function loadHomeData() {
+  if (!sb || !currentSession) { renderHome(); return; }
+  const uid = currentSession.user.id, today = todayKeyPT();
+  /* The check-in: one user_activity row per user per campus day (Pacific). */
+  await homeRetry(() => sb.from("user_activity").upsert({ user_id: uid, day: today }, { onConflict: "user_id,day", ignoreDuplicates: true }));
+  const act = await homeRetry(() => sb.from("user_activity").select("day").eq("user_id", uid).order("day", { ascending: false }).limit(400));
+  if (act && act.data) homeState.days = act.data.map((r) => String(r.day).slice(0, 10));
+  const ach = await homeRetry(() => sb.from("achievements").select("key").eq("user_id", uid));
+  if (ach && ach.data) homeState.badges = new Set(ach.data.map((r) => r.key));
+  homeState.loaded = true;
+  awardBadge("first_entry");
+  renderHome();
+}
+async function awardBadge(key) {
+  if (!BADGES.some((b) => b.key === key) || homeState.badges.has(key)) return;
+  homeState.badges.add(key);
+  const b = BADGES.find((x) => x.key === key);
+  showToast("Achievement earned: " + b.name + ".");
+  if (!$("home").hidden) renderHome();
+  if (sb && currentSession) { try { await sb.from("achievements").insert({ user_id: currentSession.user.id, key }); } catch (e) {} }
+}
+function showHome() {
+  closeSheet();
+  $("gl").hidden = true; $("map2d").hidden = true; $("roomCard").hidden = true; $("immHint").hidden = true;
+  $("home").hidden = false;
+  $("hudSpace").textContent = "Home";
+  renderHome();
+}
+function hideHome() {
+  if ($("home").hidden) return;
+  $("home").hidden = true;
+  if (IMM.open) { $("immHint").hidden = false; guard("mode", () => setMode(IMM.mode)); syncZone(true); }
+}
+$("homeBtn").addEventListener("click", () => { if (IMM.open) showHome(); });
+function renderHome() {
+  const el = $("homeBody"); if (!el) return;
+  const today = todayKeyPT(), tp = today.split("-");
+  const todayDow = new Date(Date.UTC(+tp[0], +tp[1] - 1, +tp[2])).getUTCDay();
+  const posts = (classPosts["mission"] || []).slice().sort((a, b) => ((a.type === "Syllabus") - (b.type === "Syllabus")) || (String(b.created_at).localeCompare(String(a.created_at))));
+  let h = '<div class="home-head"><div><div class="rd-label">Your home</div><h2>' + esc(you.name) + '</h2><p class="o-blurb">Mission Control · ENT 595: The Founder Residency</p></div>'
+    + '<button class="btn" id="homeMapBtn" type="button">Open the campus map</button></div>';
+  /* (a) THIS WEEK */
+  h += '<section class="home-card"><h3>This week</h3>'
+    + WEEK_RHYTHM.map((r) => '<div class="week-row' + (r.dow === todayDow ? " today" : "") + '"><span class="week-day">' + r.day + (r.dow === todayDow ? " · today" : "") + '</span><span class="week-what"><b>' + esc(r.what) + "</b> · " + esc(r.detail) + "</span></div>").join("")
+    + '<div class="rd-label">On the class board</div>'
+    + (posts.length
+      ? posts.map((p) => '<div class="week-post"><span class="si-type">' + esc(p.type || "Post") + "</span> <b>" + esc(p.title || "") + "</b></div>").join("")
+      : '<p class="o-blurb">' + (classPostsOk ? "Nothing on the board right now." : "The board is still loading. It will appear here, and it lives in the classroom panel.") + "</p>")
+    + "</section>";
+  /* (b) STREAKS */
+  h += '<section class="home-card"><h3>Your streak</h3>';
+  if (homeState.days) {
+    const s = streakInfo(homeState.days, today);
+    h += '<div class="streak-row"><div class="streak-big">' + s.streak + '<span>' + (s.streak === 1 ? " day" : " days") + ' in a row</span></div>'
+      + '<div class="streak-cell"><b>' + s.week + " of 7</b><span>days on campus this week</span></div>"
+      + '<div class="streak-cell"><b>' + s.total + "</b><span>days on campus all told</span></div></div>";
+  } else {
+    h += '<p class="o-blurb">Your streak is unavailable right now. It will catch up on your next visit; nothing about your week changes.</p>';
+  }
+  h += "</section>";
+  /* (c) ACHIEVEMENTS */
+  h += '<section class="home-card"><h3>Achievements</h3><div class="badge-row">'
+    + BADGES.map((b) => {
+      const earned = homeState.badges.has(b.key);
+      return '<div class="badge-chip' + (earned ? " earned" : "") + '"><b>' + esc(b.name) + "</b><span>" + (earned ? "Earned" : esc(b.how)) + "</span></div>";
+    }).join("")
+    + "</div></section>";
+  el.innerHTML = h;
+  const mb = $("homeMapBtn"); if (mb) mb.addEventListener("click", hideHome);
+}
+
 function renderCommonsPanel() {
   const body = $("sheetBody"); if (!body) return;
   const names = new Set([you.name + " (you)"]);
@@ -1355,6 +1489,7 @@ async function officeShelf(o) {
 function renderOfficePanel(o) {
   openSheet("office", o.name);
   const body = $("sheetBody"); if (!body) return;
+  awardBadge("office_hours");
   const mine = !!(o.mine && currentSession);
   const thread = twinThreads[o.name] || [{ from: "twin", text: "I am the digital twin of " + o.name + ", chartered on their expertise, their late policy, and their teaching style. Ask me anything about the course at any hour, or ask for the human and I will book you in." }];
   twinThreads[o.name] = thread;
@@ -1480,6 +1615,7 @@ function wireTwin(o, mine) {
   const form = $("chatForm"); if (!form) return;
   const thread = twinThreads[o.name];
   const ask = async (q) => {
+    awardBadge("met_the_twin");
     thread.push({ from: "student", text: q });
     thread.push({ from: "twin", text: "One moment." });
     renderOfficePanel(o);
@@ -1524,6 +1660,7 @@ function wireMeet(o, mine) {
     const ins = await sb.from("meeting_requests").insert({ office_owner: o.ownerId || null, office_name: o.name, requester: currentSession.user.id, requester_name: you.name, topic, slot: $("meetSlot").value });
     if (ins.error) { showToast("That request did not save. Try again."); return; }
     meetState[o.name] = true;
+    awardBadge("connector");
     showToast("Request sent to " + o.name + ".");
     renderOfficePanel(o);
   });
@@ -1594,6 +1731,7 @@ async function refetchBoardIfStale() {
   if (!sb || (classPostsLoaded && classPostsOk)) return;
   if (Date.now() - classPostsFetchAt < 4000) return; // debounce: panel opens and tab clicks share one retry
   if (await loadClassPosts() && sheetKind === "classrooms") renderClassroom();
+  if (!$("home").hidden) renderHome();
 }
 async function initClassrooms() {
   if (!sb) return;
@@ -1601,6 +1739,7 @@ async function initClassrooms() {
   (data || []).forEach((r) => { classState[r.classroom_id] = r; });
   sb.channel("classroom-state-rt").on("postgres_changes", { event: "UPDATE", schema: "public", table: "classroom_state" }, (p) => { classState[p.new.classroom_id] = p.new; if (sheetKind === "classrooms") renderClassroom(); }).subscribe();
   await loadClassPosts();
+  if (!$("home").hidden) renderHome();
   for (const c of CLASSROOMS) joinClassChannel(c.id);
 }
 function joinClassChannel(id) {
@@ -1628,6 +1767,7 @@ async function ensureMaterials() {
 }
 async function renderClassroom() {
   const body = $("sheetBody"); if (!body || sheetKind !== "classrooms") return;
+  awardBadge("board_scholar");
   const keepDraft = {};
   ["postKind", "postTitle", "postLink", "postBody", "screenTitle", "screenUrl"].forEach((fid) => { const el = document.getElementById(fid); if (el) keepDraft[fid] = el.value; });
   const c = CLASSROOMS.find((x) => x.id === currentClass) || CLASSROOMS[0];
@@ -1657,6 +1797,7 @@ async function renderClassroom() {
   body.querySelectorAll("[data-seat]").forEach((b) => b.addEventListener("click", async () => {
     const id = b.dataset.seat;
     mySeats[c.id] = mySeats[c.id] === id ? null : id;
+    if (mySeats[c.id]) awardBadge("take_your_seat");
     await trackClass(c);
     if (mySeats[c.id]) showToast("Seat " + id + " in " + c.name + " is yours. The screen is at the front.");
     renderClassroom();
