@@ -266,6 +266,10 @@ ok(full.indexOf("10 * Math.sin(now / 2400") >= 0 && full.indexOf("8 * Math.cos(n
 //     whole public face. The sign-in card is dormant (present for world.js,
 //     hidden and unreachable), a coming-soon panel stands in its place, and
 //     the tour closes on a coming-soon band instead of a sign-in CTA.
+//     Concept renders (Greg, Nov 29 ~9:30 PM): the four space panels are
+//     in-game concept renders (stylized avatars, Spatial-style), embedded
+//     as data in assets-preview.js and lazy-loaded as the tour approaches
+//     the viewport; the vision band keeps its inline illustration.
 ok(html.indexOf('id="gate"') >= 0 && html.indexOf('id="preview"') > html.indexOf('id="gate"') && html.indexOf('id="preview"') < html.indexOf('id="hud"'),
   "the preview lives inside the gate (it hides with the gate on entry, so no signed-in user sees a remnant)");
 ok(html.indexOf('id="preview"') > html.indexOf('id="authCard"'), "the preview sits below the hero and the dormant sign-in card");
@@ -285,11 +289,28 @@ for (const name of ["The Student Home", "The Commons", "The Classrooms", "Facult
 ok((pv.match(/<li>/g) || []).length >= 12, "each preview section carries its three 'in here' points (12+ list items)");
 ok(pv.indexOf("as it is becoming") >= 0 && pv.indexOf("preview of what is being built") >= 0,
   "the tour frames itself plainly: the campus as it is becoming, a preview of what is being built");
-ok((pv.match(/as (it|they) will be/g) || []).length >= 4, "every section caption carries the 'as it will be' register (illustrations, never screenshots)");
+ok((pv.match(/as (it|they) will be/g) || []).length >= 4, "every section caption carries the 'as it will be' register (concept renders, never screenshots)");
+ok((pv.match(/Concept render/g) || []).length >= 4, "every section caption names its panel a concept render");
 ok(pv.indexOf("owns outright") >= 0 && pv.indexOf("leaves something behind") >= 0, "the closing vision band carries ownership and the class legacy");
 ok(pv.indexOf('href="#authCard"') < 0 && !/sign in/i.test(pv) && /doors open soon/i.test(pv) && pv.indexOf("pv-soon-pill") >= 0,
   "the tour closes on a coming-soon band: no sign-in anchor, no sign-in copy, the doors-open-soon close with its pill");
-ok(pv.indexOf("<img") < 0 && pv.indexOf("http") < 0, "the preview uses no external images or links: every visual is inline SVG/CSS");
+ok((pv.match(/<img class="pv-img" data-pv="/g) || []).length === 4, "the four space panels are concept render images, filled by assets-preview.js");
+for (const key of ["student-home", "commons", "classrooms", "faculty-row"])
+  ok(pv.indexOf('data-pv="' + key + '"') >= 0, "concept render panel present: " + key);
+ok((pv.match(/alt="Concept render of/g) || []).length === 4, "every render carries alt text describing its space (also the fallback if an image fails)");
+ok(pv.indexOf('src="http') < 0 && pv.indexOf("http") < 0, "the preview still uses no external images or links: the renders are embedded data, the band is inline SVG");
+ok((html.match(/Illustrated preview/g) || []).length === 1 && html.indexOf('aria-label="Illustrated preview of the campus grounds"') >= 0,
+  "illustration wording survives only on the vision band, which keeps its illustration; the four space panels are concept renders");
+ok(pv.indexOf("concept renders, not screenshots") >= 0, "the lede says plainly: the panels are concept renders, not screenshots");
+ok(pv.indexOf('class="pv-vision"') >= 0 && pv.indexOf("<svg") >= 0, "the closing vision band keeps its inline graphic treatment");
+let pva = "";
+try { pva = fs.readFileSync(process.argv[2].replace(/world\.js$/, "assets-preview.js"), "utf8"); } catch (e) {}
+ok(pva.length > 1000000, "assets-preview.js carries the four renders embedded (" + pva.length + " bytes)");
+for (const key of ["student-home", "commons", "classrooms", "faculty-row"])
+  ok(pva.indexOf('"' + key + '": "data:image/jpeg;base64,') >= 0, "assets-preview.js embeds the render: " + key);
+ok(html.indexOf("IntersectionObserver") >= 0 && html.indexOf("assets-preview.js") >= 0 && html.indexOf('rootMargin: "700px 0px"') >= 0,
+  "the renders lazy-load: assets-preview.js is requested only as the tour approaches the viewport, never at hero load");
+ok(/\.pv-visual img\s*\{/.test(css) && css.indexOf("object-fit: cover") >= 0, "world.css frames the renders full-bleed in the panel (object-fit cover, 3:2)");
 ok(pv.indexOf("—") < 0 && !/\bwe\b/i.test(pv), "preview copy follows Greg's laws: no em dashes, no first person plural");
 
 // 16. Fix wave 5: office load reliability, the universal nameplate cap,
