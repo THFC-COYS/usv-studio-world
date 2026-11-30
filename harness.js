@@ -259,5 +259,27 @@ ok(full.indexOf("clampBoom(IMM.x, IMM.y, u2wX(cPos.x), u2wY(cPos.z))") >= 0, "re
 ok(full.indexOf("14 * Math.sin(nowP / 2300") >= 0 && full.indexOf("10 * Math.cos(nowP / 2750") >= 0, "remote dots drift 14px on a ~14s cycle (visible at map scale)");
 ok(full.indexOf("10 * Math.sin(now / 2400") >= 0 && full.indexOf("8 * Math.cos(now / 2850") >= 0, "sample dots breathe on a ~15s cycle around their true anchor");
 
+// 15. The public preview: a signed-out tour inside the gate, below the hero
+//     and the auth card, fenced off from the gate logic it must never touch.
+//     It renders the destination (the campus as it is becoming) and says so.
+ok(html.indexOf('id="gate"') >= 0 && html.indexOf('id="preview"') > html.indexOf('id="gate"') && html.indexOf('id="preview"') < html.indexOf('id="hud"'),
+  "the preview lives inside the gate (it hides with the gate on entry, so no signed-in user sees a remnant)");
+ok(html.indexOf('id="preview"') > html.indexOf('id="authCard"'), "the preview sits below the hero and the sign-in card");
+ok(html.indexOf('id="authCard"') >= 0 && html.indexOf('id="authForm"') >= 0 && html.indexOf('id="sysStatus"') >= 0 && html.indexOf('id="sysDot"') >= 0,
+  "gate markers unchanged: auth card, auth form, and the systems footer are all still present");
+ok(/#gate\s*\{[^}]*position:\s*fixed/.test(css) && /#preview\s*\{/.test(css) && /\.pv-sec\s*\{/.test(css) && /\.pv-cta\s*\{/.test(css),
+  "world.css keeps the fixed gate and carries the fenced preview styles");
+const pv = html.slice(html.indexOf('id="preview"'), html.indexOf('id="hud"'));
+for (const name of ["The Student Home", "The Commons", "The Classrooms", "Faculty Row"])
+  ok(pv.indexOf(name) >= 0, "preview section present: " + name);
+ok((pv.match(/<li>/g) || []).length >= 12, "each preview section carries its three 'in here' points (12+ list items)");
+ok(pv.indexOf("as it is becoming") >= 0 && pv.indexOf("preview of what is being built") >= 0,
+  "the tour frames itself plainly: the campus as it is becoming, a preview of what is being built");
+ok((pv.match(/as (it|they) will be/g) || []).length >= 4, "every section caption carries the 'as it will be' register (illustrations, never screenshots)");
+ok(pv.indexOf("owns outright") >= 0 && pv.indexOf("leaves something behind") >= 0, "the closing vision band carries ownership and the class legacy");
+ok(pv.indexOf('href="#authCard"') >= 0 && /sign in to enter/i.test(pv), "the tour ends in a sign-in call to action anchored back to the card");
+ok(pv.indexOf("<img") < 0 && pv.indexOf("http") < 0, "the preview uses no external images or links: every visual is inline SVG/CSS");
+ok(pv.indexOf("—") < 0 && !/\bwe\b/i.test(pv), "preview copy follows Greg's laws: no em dashes, no first person plural");
+
 console.log(fails ? "\n" + fails + " FAILURES" : "\nALL HARNESS CHECKS PASSED");
 process.exit(fails ? 1 : 0);
