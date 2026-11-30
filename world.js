@@ -31,7 +31,11 @@ function u2wY(u) { return u * WORLD.px + WORLD.cy; }
    modeled office sits east of the corridor; its box and south door are here. */
 const HALLC = { cx: 1682, wallW: 1646, wallE: 1718, top: 1012, bottom: 1310, doorsW: [1082, 1166, 1250], doorsE: [1082, 1166, 1250] };
 const OFFICE_BOX = { x: 1868, y: 1131, w: 64, h: 86 }; // Greg's office shell, IMM px
-const OFFICE_DOOR = { x: 1900, gap: 44, landIn: { x: 1900, y: 1196 }, landOut: { x: 1900, y: 1240 } };
+/* landIn sits well past the south threshold, inside the room; landOut sits in
+   the corridor in front of Greg's hall door (east middle bay, y 1166), NOT
+   south of the office box (fix wave 3: the old landOut stranded the avatar
+   outside the corridor on the open plate). The harness pins both anchors. */
+const OFFICE_DOOR = { x: 1900, gap: 44, landIn: { x: 1900, y: 1188 }, landOut: { x: 1682, y: 1166 } };
 
 /* Large furniture footprints (IMM px). The 3D dressing reads the same boxes,
    so what you see is exactly what you collide with. */
@@ -566,6 +570,29 @@ function floorTexture() { // pale large-format stone, four 1 m tiles per canvas
   speckle(g, 512, 512, 2200, 0.05);
   return texOf("floor", c);
 }
+function groundTexture() { // the landscape apron: soft mottled ground, no grid, no tiles
+  if (TEXC.ground) return TEXC.ground;
+  const [c, g] = cnv(512, 512);
+  g.fillStyle = "#B3BBA2"; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 26; i++) { const x = Math.random() * 512, y = Math.random() * 512, r = 60 + Math.random() * 170; const rg = g.createRadialGradient(x, y, 0, x, y, r); const tone = Math.random() > 0.5 ? "138,146,120" : "196,198,178"; rg.addColorStop(0, "rgba(" + tone + ",0.16)"); rg.addColorStop(1, "rgba(" + tone + ",0)"); g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  speckle(g, 512, 512, 3200, 0.035);
+  return texOf("ground", c);
+}
+function aoTexture() { // one soft radial gradient, reused by every contact-grounding patch
+  if (TEXC.ao) return TEXC.ao;
+  const [c, g] = cnv(128, 128);
+  const rg = g.createRadialGradient(64, 64, 6, 64, 64, 62);
+  rg.addColorStop(0, "rgba(24,20,12,0.62)"); rg.addColorStop(0.62, "rgba(24,20,12,0.28)"); rg.addColorStop(1, "rgba(24,20,12,0)");
+  g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); return (TEXC.ao = t);
+}
+/* A soft fake-AO patch: grounds furniture clusters and wall bases at zero
+   light cost (realism addendum, fix wave 3). One shared texture, depthWrite
+   off, drawn just above the floor it sits on. */
+function aoPatch(parent, w, d, x, z, y, op) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: aoTexture(), transparent: true, opacity: op == null ? 0.5 : op, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1; (parent || T3.scene).add(m); return m;
+}
 function carpetTexture() { // the hallway runner, drawn at the runner's own proportions
   if (TEXC.carpet) return TEXC.carpet;
   const [c, g] = cnv(256, 1024);
@@ -626,6 +653,16 @@ function initThree() {
   Object.assign(T3, { renderer, scene, camera, camPos: new THREE.Vector3(0, 3.4, 9), camTgt: new THREE.Vector3(0, 1, 0) });
   // The building plate and the light-guide spine.
   const plate = box3(112, 0.24, 52, 0xD8D2C2, -2, -0.12, 12.5, scene, { rough: 0.95, map: floorTexture(), repX: 16, repY: 8 }); plate.castShadow = false;
+  /* Ground the building (realism addendum, fix wave 3): a plaza border band
+     at the plate's edge, then a soft landscape apron running out into the
+     fog, so no reachable camera sees the rooms sitting as boxes on an
+     endless tiled void. One extra plane, one shared texture. */
+  guard("build:grounds", () => {
+    const band = box3(118, 0.1, 58, 0xC4B498, -2, -0.2, 12.5, scene, { rough: 1 }); band.castShadow = false;
+    const gt = groundTexture().clone(); gt.needsUpdate = true; gt.repeat.set(7, 7);
+    const apron = new THREE.Mesh(new THREE.PlaneGeometry(760, 760), new THREE.MeshStandardMaterial({ map: gt, roughness: 1, envMapIntensity: 0.25 }));
+    apron.rotation.x = -Math.PI / 2; apron.position.set(-2, -0.26, 12.5); apron.receiveShadow = true; scene.add(apron);
+  });
   const ledMat = new THREE.MeshStandardMaterial({ color: 0x0B1B33, emissive: SW3.led, emissiveIntensity: 0.9, roughness: 0.4 });
   const strip1 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 40), ledMat); strip1.position.set(0, 0.02, 12); scene.add(strip1);
   const strip2 = new THREE.Mesh(new THREE.BoxGeometry(62, 0.03, 0.18), ledMat); strip2.position.set(-4, 0.02, 24), scene.add(strip2);
@@ -694,6 +731,12 @@ function buildCommons() {
   const seat = (ux, uz, ry) => T3.seats.push({ ux, uz, ry, immX: u2wX(ux), immY: u2wY(uz) });
   seat(-4.8, -4.05, 0); seat(4.8, -4.05, 0); seat(-1.4, 5.05, Math.PI); seat(1.4, 5.05, Math.PI);
   seat(-8.1, -0.5, -Math.PI / 2); seat(-9.9, -0.5, Math.PI / 2);
+  // Contact grounding (realism addendum): soft AO under the clusters and the focal wall base.
+  guard("build:commons-ao", () => {
+    aoPatch(s, 5.8, 3.2, -4.8, -4.2, 0.135, 0.5); aoPatch(s, 5.8, 3.2, 4.8, -4.2, 0.135, 0.5); aoPatch(s, 6.4, 3.2, 0, 5.3, 0.135, 0.5);
+    aoPatch(s, 17, 1.8, 0, -8.45, 0.135, 0.32);
+    aoPatch(s, 2.4, 8.6, -10.9, 0.35, 0.135, 0.45); aoPatch(s, 4.0, 2.8, -9, -0.5, 0.135, 0.4); aoPatch(s, 2.2, 5.4, 10.5, 0, 0.135, 0.4);
+  });
   // The greeter: a person, protected. Local only, never a presence avatar.
   const host = makeAvatar3(SW3.teal, "Commons Host", false);
   host.grp.position.set(1.8, 0.12, 6.4); host.grp.rotation.y = Math.PI; s.add(host.grp);
@@ -793,6 +836,8 @@ function dressClassroom(z, floorY) {
   const bt2 = booksTexture(); bt2.anisotropy = 8;
   const shelf = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.6, 0.7), new THREE.MeshStandardMaterial({ map: bt2, roughness: 0.85 }));
   shelf.position.set(cxU - 14.2, floorY + 1.3, czU - 6.4); shelf.castShadow = true; s.add(shelf);
+  // Contact grounding (realism addendum): AO under the station rows and the teacher desk.
+  guard("build:classroom-ao", () => { rows.forEach((rz) => aoPatch(s, 26, 3.2, cxU, rz + 0.6, floorY + 0.015, 0.42)); aoPatch(s, 4.4, 2.4, cxU, czU - 5.2, floorY + 0.015, 0.45); });
 }
 
 /* ---------- Faculty Row: a code-built hallway, one modeled office ---------- */
@@ -839,6 +884,13 @@ function buildFaculty() {
     });
   });
   renderHallway3D();
+  // Contact grounding (realism addendum): AO along the corridor wall bases,
+  // a soft shadow apron under the freestanding office box, and under the bench.
+  guard("build:faculty-ao", () => {
+    aoPatch(s, 1.4, 15.4, w2uX(1658), w2uZ(1161), 0.135, 0.3); aoPatch(s, 1.4, 15.4, w2uX(1706), w2uZ(1161), 0.135, 0.3);
+    aoPatch(s, 5.0, 6.1, 40, 23.7, 0.135, 0.55);
+    aoPatch(s, 3.4, 1.6, 44.5, 32.6, 0.135, 0.4);
+  });
   // Greg's modeled office, behind its own guarded load chain.
   const chainFail = (e) => { T3.officeState = "failed"; swFail("build:office-chain", e); };
   setTimeout(() => { if (!T3.officeReady && (T3.officeState === "idle" || T3.officeState === "decoding")) { T3.officeState = "failed"; swFail("build:office-chain-timeout", new Error("office asset chain produced nothing in 25s")); } }, 25000);
@@ -896,6 +948,20 @@ function buildGregOffice() {
       m.scale.setScalar(1.6);
       m.position.set(40, 0.5, 23.7);
       m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      /* Park the model's own door leaf (fix wave 3). As shipped, the leaf
+         (node "Door", hinged at the east jamb) hangs swung into the room,
+         lying diagonally across the south doorway: it fills the entry
+         camera and blocks the interior. Its local rotation.z of -18deg is
+         what leaves it ajar across the opening; zeroing the swing lays it
+         flat along the interior face of the south wall, west of the hinge,
+         and a small offset seats it just off that face. The doorway is then
+         clear for the walker and every camera, permanently. */
+      guard("build:office-door", () => {
+        let door = null;
+        m.traverse((o) => { if (o.name === "Door") door = o; });
+        if (door) { door.rotation.z = 0; door.position.y -= 0.05; if (window.__swHealth) window.__swHealth.officeDoor = "parked-flat"; }
+        else if (window.__swHealth) window.__swHealth.officeDoor = "not-found";
+      });
       T3.scene.add(m);
       T3.officeReady = true; T3.officeState = "ready";
       // The twin demo slot by the desk: plinth + plate, click opens the twin.
@@ -965,7 +1031,18 @@ function sitDown(seat) {
   if (you.av) sitPose(you.av, true);
   syncHints();
 }
-function standUp() { if (!IMM.sitting) return; IMM.sitting = null; if (you.av) sitPose(you.av, false); syncHints(); }
+function standUp() {
+  if (!IMM.sitting) return;
+  const seat = IMM.sitting; IMM.sitting = null;
+  if (you.av) sitPose(you.av, false);
+  /* Step off BESIDE the seat, never stand on it (fix wave 3): try the way the
+     seat faces first, then behind it, then each side, and keep the first spot
+     the wall list allows. If none is open, stay where the seat put you. */
+  const fx = Math.sin(seat.ry), fy = Math.cos(seat.ry);
+  const tries = [[fx * 38, fy * 38], [-fx * 34, -fy * 34], [fy * 34, -fx * 34], [-fy * 34, fx * 34]];
+  for (const t of tries) { const nx = seat.immX + t[0], ny = seat.immY + t[1]; if (!hitWall(nx, ny)) { IMM.x = IMM.tx = nx; IMM.y = IMM.ty = ny; break; } }
+  syncHints();
+}
 $("sitHint").addEventListener("click", onActionKey);
 $("doorHint").addEventListener("click", () => { if (IMM.nearDoor) openDoor(IMM.nearDoor); });
 function insideOffice() { return IMM.x > OFFICE_BOX.x - 6 && IMM.x < OFFICE_BOX.x + OFFICE_BOX.w + 6 && IMM.y > OFFICE_BOX.y - 6 && IMM.y < OFFICE_BOX.y + OFFICE_BOX.h + 6; }
@@ -976,7 +1053,8 @@ function updateProximity() {
   let nd = null;
   if (IMM.mode === "3d") {
     const recs = (T3.hallDoors || []).concat(insideOffice() ? (T3.officeDoors || []) : []);
-    for (const d of recs) { if (Math.hypot(d.immX - IMM.x, d.immY - IMM.y) < 58) { nd = d; break; } }
+    let best = 58; // nearest door wins: at the office landing the exit must beat the twin, and vice versa
+    for (const d of recs) { const dist = Math.hypot(d.immX - IMM.x, d.immY - IMM.y); if (dist < best) { best = dist; nd = d; } }
   }
   IMM.nearDoor = nd;
   syncHints();
@@ -1059,7 +1137,12 @@ function render3D(now, dtF) {
   }
   if (T3.host) T3.host.grp.position.y = 0.12 + Math.sin(now / 620) * 0.03;
   let cPos, cTgt;
-  if (insideOffice()) { cPos = new THREE.Vector3(41.5, 2.5, 27.6); cTgt = new THREE.Vector3(39.2, 0.8, 22.0); }
+  /* Interior camera: INSIDE the room (fix wave 3). The old position sat south
+     of the office's south wall, so the view in was through the model's wall
+     and its open door leaf. From the south-centre of the room it frames the
+     avatar, the twin plinth, and the portrait on the east wall. The harness
+     pins this position inside OFFICE_BOX. */
+  if (insideOffice()) { cPos = new THREE.Vector3(40.3, 2.4, 25.3); cTgt = new THREE.Vector3(41.0, 0.9, 22.4); }
   else if (IMM.view === "overview") {
     const zc = IMM.zone || ZONES[0];
     cPos = new THREE.Vector3(w2uX(zc.x + zc.w / 2), 54, w2uZ(zc.y + zc.h / 2) + 7);
@@ -1429,7 +1512,10 @@ async function renderTwinInbox(o, mine) {
 }
 function wireMeet(o, mine) {
   const btn = $("meetBtn"); if (!btn) return;
-  btn.addEventListener("click", () => { const f = $("meetForm"); if (f) f.hidden = !f.hidden; });
+  /* The CSS contract is class-based (.meet-form is display:none until .open);
+     toggling the hidden attribute alone could never show the form, because
+     the class rule kept it none either way (fix wave 3: the dead button). */
+  btn.addEventListener("click", () => { const f = $("meetForm"); if (!f) return; const open = f.classList.toggle("open"); f.hidden = !open; });
   const form = $("meetForm");
   if (form) form.addEventListener("submit", async (e) => {
     e.preventDefault();

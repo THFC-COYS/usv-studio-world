@@ -4,7 +4,7 @@ const a = src.indexOf("PURE CORE BEGIN"), b = src.indexOf("PURE CORE END");
 if (a < 0 || b < 0) { console.error("FAIL: pure core markers missing"); process.exit(1); }
 const core = src.slice(src.indexOf("const WORLD", a), src.lastIndexOf("/*", b));
 const run = new Function(core + "\n;return { WORLD, SPEEDS, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, fitMap };");
-const { WORLD, ZONES, HALLC, OFFICE_BOX, zoneAt, hitWall, moveCollide, fitMap } = run();
+const { WORLD, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, fitMap } = run();
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? "PASS" : "FAIL") + "  " + msg); if (!cond) fails++; };
 
@@ -80,6 +80,50 @@ ok(full.indexOf("async function enterWith(session)") >= 0 && (full.match(/enterW
 ok(full.indexOf("async function loadClassPosts()") >= 0 && full.indexOf("attempt < 3") >= 0, "loadClassPosts retries the resources fetch (3 attempts with backoff)");
 ok(full.indexOf("async function refetchBoardIfStale()") >= 0 && full.indexOf("classPostsOk") >= 0, "a failed or empty board load is marked stale, not loaded");
 ok((full.match(/refetchBoardIfStale\(\)/g) || []).length >= 3, "panel open and classroom tab switches re-fetch a stale board");
+
+// 9. Greg's office anchors (fix wave 3: entry wedged at the doorway, and the
+//    exit dropped the avatar outside the corridor on the open plate).
+const li = OFFICE_DOOR.landIn, lo = OFFICE_DOOR.landOut;
+ok(li.x > OFFICE_BOX.x + 9 && li.x < OFFICE_BOX.x + OFFICE_BOX.w - 9 && li.y > OFFICE_BOX.y + 9 && li.y < OFFICE_BOX.y + OFFICE_BOX.h - 9,
+  "office landIn (" + li.x + "," + li.y + ") is inside the office bounds, clear of every wall");
+ok(!hitWall(li.x, li.y), "office landIn is open floor");
+ok(lo.x > HALLC.wallW && lo.x < HALLC.wallE && lo.y > HALLC.top && lo.y < HALLC.bottom,
+  "office landOut (" + lo.x + "," + lo.y + ") is inside the hallway corridor");
+ok(HALLC.doorsE.includes(lo.y), "office landOut is aligned with Greg's east door bay (y=" + lo.y + ")");
+ok(!hitWall(lo.x, lo.y), "office landOut is open floor");
+ok(!(lo.x > OFFICE_BOX.x - 6 && lo.x < OFFICE_BOX.x + OFFICE_BOX.w + 6 && lo.y > OFFICE_BOX.y - 6 && lo.y < OFFICE_BOX.y + OFFICE_BOX.h + 6),
+  "office landOut is not in or beside the office box");
+const dg0 = OFFICE_DOOR.x - OFFICE_DOOR.gap / 2, dg1 = OFFICE_DOOR.x + OFFICE_DOOR.gap / 2, doorY = OFFICE_BOX.y + OFFICE_BOX.h;
+let gapClear = true;
+for (let x = dg0 + 11; x <= dg1 - 11; x += 2) if (hitWall(x, doorY)) gapClear = false;
+ok(gapClear, "office doorway gap is walkable across its full 44px width");
+ok(hitWall(dg0 - 14, doorY) && hitWall(dg1 + 14, doorY), "office south wall is solid beside the doorway");
+
+// 10. The office interior camera must sit INSIDE the room and the GLB door
+//     leaf must be parked (fix wave 3: the camera sat outside the south wall
+//     and the open leaf filled its frame).
+const camM = full.match(/insideOffice\(\)\) \{ cPos = new THREE\.Vector3\(([-\d.]+), ([-\d.]+), ([-\d.]+)\); cTgt = new THREE\.Vector3\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)/);
+ok(!!camM, "render3D carries the office interior camera branch");
+if (camM) {
+  const camIX = +camM[1] * WORLD.px + WORLD.cx, camIY = +camM[3] * WORLD.px + WORLD.cy;
+  const tgtIX = +camM[4] * WORLD.px + WORLD.cx, tgtIY = +camM[6] * WORLD.px + WORLD.cy;
+  ok(camIX > OFFICE_BOX.x + 2 && camIX < OFFICE_BOX.x + OFFICE_BOX.w - 2 && camIY > OFFICE_BOX.y + 2 && camIY < OFFICE_BOX.y + OFFICE_BOX.h - 2,
+    "interior camera position (" + camIX.toFixed(0) + "," + camIY.toFixed(0) + ") is inside the office box");
+  ok(tgtIX > OFFICE_BOX.x && tgtIX < OFFICE_BOX.x + OFFICE_BOX.w && tgtIY > OFFICE_BOX.y && tgtIY < OFFICE_BOX.y + OFFICE_BOX.h,
+    "interior camera target (" + tgtIX.toFixed(0) + "," + tgtIY.toFixed(0) + ") is inside the office box");
+}
+ok(full.indexOf('o.name === "Door"') >= 0 && full.indexOf("officeDoor") >= 0 && full.indexOf("door.rotation.z = 0") >= 0,
+  "buildGregOffice parks the GLB door leaf flat (rotation.z = 0) and records it in __swHealth");
+
+// 11. The meeting form contract and the stand-up offset (fix wave 3: the
+//     Request-a-meeting button toggled an attribute the CSS never keyed on,
+//     and standing up left the avatar on the seat).
+const meetSlice = full.slice(full.indexOf("function wireMeet"), full.indexOf("async function renderInbox"));
+ok(meetSlice.indexOf('classList.toggle("open")') >= 0, "wireMeet opens the meeting form via the .open class");
+ok(/\.meet-form\.open\s*\{[^}]*display:\s*flex/.test(css), "world.css shows .meet-form.open as flex (and .meet-form alone as none)");
+ok(/from\("meeting_requests"\)\.insert/.test(meetSlice), "the meeting form submits into the meeting_requests table");
+const standBody = full.slice(full.indexOf("function standUp()"), full.indexOf("function standUp()") + 800);
+ok(standBody.indexOf("hitWall") >= 0 && standBody.indexOf("seat.ry") >= 0, "standUp steps off to a wall-checked spot beside the seat");
 
 console.log(fails ? "\n" + fails + " FAILURES" : "\nALL HARNESS CHECKS PASSED");
 process.exit(fails ? 1 : 0);
