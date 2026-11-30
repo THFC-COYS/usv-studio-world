@@ -3,8 +3,8 @@ const src = fs.readFileSync(process.argv[2], "utf8");
 const a = src.indexOf("PURE CORE BEGIN"), b = src.indexOf("PURE CORE END");
 if (a < 0 || b < 0) { console.error("FAIL: pure core markers missing"); process.exit(1); }
 const core = src.slice(src.indexOf("const WORLD", a), src.lastIndexOf("/*", b));
-const run = new Function(core + "\n;return { WORLD, SPEEDS, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, clampBoom, fitMap, dayShift, streakInfo, availabilityState, sampleAvailAt, samplePhase };");
-const { WORLD, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, clampBoom, fitMap, dayShift, streakInfo, availabilityState, sampleAvailAt, samplePhase } = run();
+const run = new Function(core + "\n;return { WORLD, SPEEDS, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, clampBoom, hallSignBoxes, fitMap, dayShift, streakInfo, availabilityState, sampleAvailAt, samplePhase };");
+const { WORLD, ZONES, HALLC, OFFICE_BOX, OFFICE_DOOR, zoneAt, hitWall, moveCollide, clampBoom, hallSignBoxes, fitMap, dayShift, streakInfo, availabilityState, sampleAvailAt, samplePhase } = run();
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? "PASS" : "FAIL") + "  " + msg); if (!cond) fails++; };
 
@@ -241,7 +241,7 @@ const twinIX = 41.0 * WORLD.px + WORLD.cx, twinIY = 23.1 * WORLD.px + WORLD.cy;
 ok(twinIX > OFFICE_BOX.x && twinIX < OFFICE_BOX.x + OFFICE_BOX.w && twinIY > OFFICE_BOX.y && twinIY < OFFICE_BOX.y + OFFICE_BOX.h && twinIY > 1157,
   "the twin figure stands inside the office, south of the desk volume (desk south face at IMM y 1157, figure at " + twinIY + ")");
 // (c) Nameplate cap.
-ok(full.indexOf("function clampNameplate(av)") >= 0 && full.indexOf("0.52 * d") >= 0 && full.indexOf("baseScale") >= 0, "avatar nameplates are distance-capped in render3D (0.52 units per unit of range)");
+ok(full.indexOf("function clampNameplate(av)") >= 0 && full.indexOf("0.36 * d") >= 0 && full.indexOf("baseScale") >= 0, "avatar nameplates are distance-capped in render3D (0.36 units per unit of range; re-pointed by fix wave 5 from the wave-4 0.52 coefficient, a stricter cap)");
 ok((full.match(/clampNameplate\(/g) || []).length >= 5, "the cap applies to you, remotes, sample figures, and the host");
 // (d) Arrow keys turn the camera; they never move the avatar.
 ok(full.indexOf('keys["a"] || keys["arrowleft"]') < 0 && full.indexOf('keys["d"] || keys["arrowright"]') < 0, "ArrowLeft / ArrowRight are no longer strafe bindings");
@@ -254,7 +254,7 @@ const cbWall = clampBoom(1100, 560, 1100, 430); // avatar near the Commons north
 ok(!hitWall(cbWall.x, cbWall.y, 4) && cbWall.y > 430 && cbWall.y <= 560, "clampBoom pulls the Commons boom out of the north wall (y=" + cbWall.y.toFixed(0) + ")");
 const cbHall = clampBoom(HALLC.cx, 1208, 1790, 1208); // hallway avatar, boom east into the solid wall between door bays
 ok(!hitWall(cbHall.x, cbHall.y, 4) && cbHall.x < 1790, "clampBoom pulls the hallway boom out of the east wall (x=" + cbHall.x.toFixed(0) + ")");
-ok(full.indexOf("clampBoom(IMM.x, IMM.y, u2wX(cPos.x), u2wY(cPos.z))") >= 0, "render3D routes the follow camera through clampBoom");
+ok(full.indexOf("clampBoom(IMM.x, IMM.y, u2wX(cPos.x), u2wY(cPos.z), inHall ? hallSignBoxes() : null)") >= 0, "render3D routes the follow camera through clampBoom (fix wave 5: with the hall sign obstacles in the hall zone)");
 // (f) 2D drift a viewer can actually see in ten seconds.
 ok(full.indexOf("14 * Math.sin(nowP / 2300") >= 0 && full.indexOf("10 * Math.cos(nowP / 2750") >= 0, "remote dots drift 14px on a ~14s cycle (visible at map scale)");
 ok(full.indexOf("10 * Math.sin(now / 2400") >= 0 && full.indexOf("8 * Math.cos(now / 2850") >= 0, "sample dots breathe on a ~15s cycle around their true anchor");
@@ -280,6 +280,44 @@ ok(pv.indexOf("owns outright") >= 0 && pv.indexOf("leaves something behind") >= 
 ok(pv.indexOf('href="#authCard"') >= 0 && /sign in to enter/i.test(pv), "the tour ends in a sign-in call to action anchored back to the card");
 ok(pv.indexOf("<img") < 0 && pv.indexOf("http") < 0, "the preview uses no external images or links: every visual is inline SVG/CSS");
 ok(pv.indexOf("—") < 0 && !/\bwe\b/i.test(pv), "preview copy follows Greg's laws: no em dashes, no first person plural");
+
+// 16. Fix wave 5: office load reliability, the universal nameplate cap,
+//     and the hall camera (final-position clamp + sign band).
+// (a) The office build cannot die for a decorative reason, and a real
+//     failure gets exactly one automatic rebuild.
+ok(full.indexOf("function officeStep(name, fn)") >= 0 && full.indexOf("window.__swHealth.officeSteps") >= 0, "every office sub-step runs isolated and records its outcome in __swHealth.officeSteps");
+for (const step of ["door-park", "twin-slot", "twin-figure", "portrait", "portrait-image", "portrait-tex", "twin-face", "env"])
+  ok(full.indexOf('officeStep("' + step + '"') >= 0, "office sub-step is isolated: " + step);
+const placeSlice = full.slice(full.indexOf("let m = null;"), full.indexOf('officeStep("door-park"'));
+ok(placeSlice.indexOf("T3.scene.add(m)") >= 0 && placeSlice.indexOf("officeStep(") < 0, "the parse callback places the model before any decorative step runs");
+ok(full.indexOf('T3.officeReady = true; T3.officeState = "ready";') > full.indexOf("T3.scene.add(m)"), "the office is READY the moment the model is placed");
+ok(full.indexOf("build:office-place") < 0, "the wave-4 single catch that failed the whole office for any sub-step throw is gone");
+ok(full.indexOf("function officeBuildFail(stage, e)") >= 0 && full.indexOf("window.__swHealth.officeError") >= 0 && full.indexOf("if (T3.officeReady) return;") >= 0, "office failures record their stage in __swHealth and can never un-build a ready office");
+ok(full.indexOf("function scheduleOfficeRetry()") >= 0 && full.indexOf("(T3.officeRetries || 0) >= 1") >= 0 && full.indexOf("function retryOfficeBuild()") >= 0, "exactly one automatic office rebuild is scheduled on failure");
+ok(full.indexOf('T3.officeState === "failed" && retryOfficeBuild()') >= 0, "stepping into a failed office triggers the rebuild instead of only toasting");
+ok(full.indexOf("function loadOfficeChain()") >= 0 && full.indexOf("function attemptOfficeBuild()") >= 0, "the asset chain is a named loader and a late arrival can still build");
+const chainSlice = full.slice(full.indexOf("T3.officeChainWatchdog = setTimeout"), full.indexOf("loadOfficeChain();"));
+ok(chainSlice.indexOf('T3.officeState !== "idle"') >= 0 && chainSlice.indexOf("45000") >= 0, "the chain watchdog acts only on an idle build (the 25s state poisoning is gone)");
+ok(full.indexOf("chain produced nothing in 25s") < 0, "the wave-4 25s chain timeout no longer exists");
+ok(full.indexOf("officeBuildFail(\"parse\"") >= 0 && full.indexOf("officeBuildFail(\"place\"") >= 0 && full.indexOf("officeBuildFail(\"decode\"") >= 0, "decode, place, and parse failures all route through the staged failure path");
+// (b) The nameplate cap binds for every label, yours included.
+const clampSlice = full.slice(full.indexOf("function clampLabelSprite"), full.indexOf("function clampNameplate"));
+ok(clampSlice.indexOf("getWorldPosition") >= 0, "the cap measures each label's own world position, not the avatar origin 2.14 units below it");
+ok(clampSlice.indexOf("Math.max(0.55") < 0 && clampSlice.indexOf("0.36 * d") >= 0, "the cap has no size floor and uses 0.36 units per unit of range");
+ok(full.indexOf("T3.extraLabels") >= 0 && full.indexOf("clampLabelSprite(spr)") >= 0, "standalone labels (the Host's floating sign) are registered and clamped too");
+ok(full.indexOf("clampNameplate(you.av)") > full.indexOf("T3.camera.position.copy(T3.camPos)"), "nameplates clamp AFTER the camera move, against the camera's real position");
+// (c) The hall camera: final position clamped, signs are obstacles.
+ok(full.indexOf("const fp = clampBoom(IMM.x, IMM.y, u2wX(T3.camPos.x), u2wY(T3.camPos.z), inHallNow ? hallSignBoxes() : null)") >= 0, "the settled camera position is marched through clampBoom every frame in follow mode");
+ok(full.indexOf("if (inHall) cPos.y = Math.min(cPos.y, 2.6);") >= 0, "the hall follow camera target is held below the door sign band");
+const signBoxes = hallSignBoxes();
+ok(signBoxes.length === 6, "six door sign obstacles exist (three bays per side)");
+ok(signBoxes.every((b) => b.x + b.w <= HALLC.wallE && b.x >= HALLC.wallW), "sign obstacles sit inside the corridor span, on the plates' plan positions");
+const sbFree = clampBoom(HALLC.cx, 1166, HALLC.cx, 1250);
+ok(sbFree.x === HALLC.cx && sbFree.y === 1250, "a boom straight down the corridor centre is unobstructed by the sign boxes (not passed)");
+const sbSign = clampBoom(HALLC.cx, 1166, HALLC.wallW + 11, 1166, signBoxes);
+ok(sbSign.x > HALLC.wallW + 11, "a boom aimed at a door plate stops before the sign (x=" + sbSign.x.toFixed(0) + ", plate at " + (HALLC.wallW + 11) + ")");
+const sbWall = clampBoom(HALLC.cx, 1208, 1790, 1208, signBoxes);
+ok(!hitWall(sbWall.x, sbWall.y, 4) && sbWall.x < 1790, "the wall march still binds when sign obstacles are also passed");
 
 console.log(fails ? "\n" + fails + " FAILURES" : "\nALL HARNESS CHECKS PASSED");
 process.exit(fails ? 1 : 0);

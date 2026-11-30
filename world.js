@@ -95,14 +95,28 @@ function moveCollide(px, py, nx, ny) {
    it. Twenty samples worst case, one hitWall each: negligible. Returns the
    avatar position itself if the first sample is already walled (the camera
    then sits at the avatar, looking out, never inside a wall). */
-function clampBoom(ax, ay, cx, cy) {
+function clampBoom(ax, ay, cx, cy, extra) {
   let lx = ax, ly = ay;
   for (let t = 0.05; t <= 1.0001; t += 0.05) {
     const tt = Math.min(t, 1), x = ax + (cx - ax) * tt, y = ay + (cy - ay) * tt;
     if (hitWall(x, y, 4)) return { x: lx, y: ly };
+    if (extra) for (const b of extra) if (x > b.x - 4 && x < b.x + b.w + 4 && y > b.y - 4 && y < b.y + b.h + 4) return { x: lx, y: ly };
     lx = x; ly = y;
   }
   return { x: cx, y: cy };
+}
+/* The Faculty Row door plates (fix wave 5): signage sprites hung at the
+   door bays, 0.55 units (11 IMM px) off each corridor wall toward the
+   corridor centre, 2.6 units (52 IMM px) wide along the hall. They are
+   not walls, so the wave-4 boom clamp ignored them and the follow camera
+   could park inside a sign. As plan-view boxes they join the boom test
+   while the walker is in the hall zone; render3D also holds the hall
+   camera below the sign band (plates span y 2.82..3.47 in world units). */
+function hallSignBoxes() {
+  const B = [];
+  for (const bay of HALLC.doorsW) B.push({ x: HALLC.wallW + 5, y: bay - 26, w: 12, h: 52 });
+  for (const bay of HALLC.doorsE) B.push({ x: HALLC.wallE - 17, y: bay - 26, w: 12, h: 52 });
+  return B;
 }
 /* 2D fit: reserve a 64px top strip (HUD) and a 232px bottom dock on wide
    screens so no card ever parks under the chrome (fix wave 2 arithmetic). */
@@ -856,6 +870,11 @@ function buildCommons() {
   host.grp.position.set(1.8, 0.12, 6.4); host.grp.rotation.y = Math.PI; s.add(host.grp);
   T3.host = host;
   const hl = labelSprite("Commons Host", "say hello", 3.4); hl.position.set(1.8, 2.6, 6.4); s.add(hl);
+  /* Fix wave 5: this floating sign is a label too. It gets a base scale
+     and a place in the clamp list (T3.extraLabels), which the wave-4
+     clamp never reached. */
+  hl.userData.baseScale = { x: hl.scale.x, y: hl.scale.y };
+  (T3.extraLabels = T3.extraLabels || []).push(hl);
 }
 /* The Classroom: proven GLB placement and dressing, with a procedural shell
    fallback behind a 15s watchdog. The room opens either way. */
@@ -1005,16 +1024,20 @@ function buildFaculty() {
     aoPatch(s, 5.0, 6.1, 40, 23.7, 0.135, 0.55);
     aoPatch(s, 3.4, 1.6, 44.5, 32.6, 0.135, 0.4);
   });
-  // Greg's modeled office, behind its own guarded load chain.
-  const chainFail = (e) => { T3.officeState = "failed"; swFail("build:office-chain", e); };
-  setTimeout(() => { if (!T3.officeReady && (T3.officeState === "idle" || T3.officeState === "decoding")) { T3.officeState = "failed"; swFail("build:office-chain-timeout", new Error("office asset chain produced nothing in 25s")); } }, 25000);
-  if (window.GLB_OFFICE) guard("build:office", buildGregOffice);
-  else {
-    const s2 = document.createElement("script"); s2.src = "assets-office.js";
-    s2.onload = () => { const s3 = document.createElement("script"); s3.src = "assets-office2.js"; s3.onload = () => guard("build:office", buildGregOffice); s3.onerror = () => chainFail(new Error("assets-office2.js")); document.head.appendChild(s3); };
-    s2.onerror = () => chainFail(new Error("assets-office.js"));
-    document.head.appendChild(s2);
-  }
+  // Greg's modeled office, behind its own guarded load chain (fix wave 5:
+  // the watchdog no longer poisons the state. The wave-4 version marked
+  // the office "failed" at 25s while the two asset scripts were still
+  // loading on a slow browser; when they arrived, buildGregOffice saw a
+  // non-idle state and no-oped, stranding a healthy load for the whole
+  // session. Now the watchdog only acts on an idle build, and a late
+  // chain arrival still builds via attemptOfficeBuild.)
+  clearTimeout(T3.officeChainWatchdog);
+  T3.officeChainWatchdog = setTimeout(() => {
+    if (T3.officeReady || T3.officeState !== "idle") return;
+    if (window.GLB_OFFICE) attemptOfficeBuild();
+    else officeBuildFail("chain-timeout", new Error("office asset chain produced nothing in 45s"));
+  }, 45000);
+  loadOfficeChain();
 }
 function renderHallway3D() {
   if (!T3.scene) return;
@@ -1050,13 +1073,57 @@ function renderHallway3D() {
   });
   refreshDoorLights();
 }
+/* Office build plumbing (fix wave 5). The office used to be one
+   single-shot chain: any failure (a slow asset chain, a parse error, a
+   throw in a decorative sub-step) marked the whole office "failed" with
+   no way back, and the failure record said nothing about which stage
+   died. Now: officeBuildFail records the stage in __swHealth and
+   schedules ONE automatic rebuild; officeStep isolates every decorative
+   sub-step so its failure degrades that step only; and a late asset
+   chain arrival can still build, because the first build finally
+   becoming possible is not a rebuild. */
+function officeStep(name, fn) {
+  const steps = (window.__swHealth.officeSteps = window.__swHealth.officeSteps || {});
+  try { fn(); steps[name] = "ok"; }
+  catch (e) { steps[name] = "failed: " + (e && e.message ? e.message : e); swFail("build:office-" + name, e); }
+}
+function officeBuildFail(stage, e) {
+  if (T3.officeReady) return; // a built office can never be un-built by a late watchdog or callback
+  T3.officeState = "failed";
+  if (window.__swHealth) window.__swHealth.officeError = stage + ": " + (e && e.message ? e.message : e);
+  swFail("build:office-" + stage, e);
+  scheduleOfficeRetry();
+}
+function scheduleOfficeRetry() {
+  if (T3.officeReady || (T3.officeRetries || 0) >= 1 || T3.officeRetryTimer) return;
+  T3.officeRetryTimer = setTimeout(() => { T3.officeRetryTimer = null; retryOfficeBuild(); }, 1500);
+}
+function retryOfficeBuild() {
+  if (T3.officeReady || (T3.officeRetries || 0) >= 1) return false;
+  T3.officeRetries = (T3.officeRetries || 0) + 1;
+  if (T3.officeRetryTimer) { clearTimeout(T3.officeRetryTimer); T3.officeRetryTimer = null; }
+  if (window.__swHealth) window.__swHealth.officeRetry = "attempt " + T3.officeRetries;
+  if (window.GLB_OFFICE) attemptOfficeBuild(); else loadOfficeChain();
+  return true;
+}
+function attemptOfficeBuild() {
+  if (!T3.officeReady && T3.officeState === "failed") T3.officeState = "idle";
+  guard("build:office", buildGregOffice);
+}
+function loadOfficeChain() {
+  if (window.GLB_OFFICE) { attemptOfficeBuild(); return; }
+  const s2 = document.createElement("script"); s2.src = "assets-office.js";
+  s2.onload = () => { const s3 = document.createElement("script"); s3.src = "assets-office2.js"; s3.onload = () => attemptOfficeBuild(); s3.onerror = () => officeBuildFail("chain", new Error("assets-office2.js failed to load")); document.head.appendChild(s3); };
+  s2.onerror = () => officeBuildFail("chain", new Error("assets-office.js failed to load"));
+  document.head.appendChild(s2);
+}
 function buildGregOffice() {
   if (T3.officeState !== "idle") return;
-  if (!window.GLB_OFFICE) { T3.officeState = "failed"; swFail("build:office", new Error("GLB_OFFICE missing")); return; }
+  if (!window.GLB_OFFICE) { officeBuildFail("asset", new Error("GLB_OFFICE missing")); return; }
   T3.officeState = "decoding";
   let bin;
-  try { bin = Uint8Array.from(atob(window.GLB_OFFICE), (c) => c.charCodeAt(0)); } catch (e) { T3.officeState = "failed"; swFail("build:office", e); return; }
-  if (!(bin[0] === 0x67 && bin[1] === 0x6c && bin[2] === 0x54 && bin[3] === 0x46)) { T3.officeState = "failed"; swFail("build:office", new Error("office asset is not a GLB")); return; }
+  try { bin = Uint8Array.from(atob(window.GLB_OFFICE), (c) => c.charCodeAt(0)); } catch (e) { officeBuildFail("decode", e); return; }
+  if (!(bin[0] === 0x67 && bin[1] === 0x6c && bin[2] === 0x54 && bin[3] === 0x46)) { officeBuildFail("decode", new Error("office asset is not a GLB")); return; }
   /* The shipped GLB once declared 44 bytes more than it held, and r128's chunk
      walker threw past the end of the buffer, silently. Correct any header lie
      in memory before parse (fix wave 2), and never hang: state machine plus a
@@ -1064,29 +1131,43 @@ function buildGregOffice() {
   const declaredLen = (bin[8] | (bin[9] << 8) | (bin[10] << 16) | (bin[11] << 24)) >>> 0;
   if (declaredLen !== bin.length) { new DataView(bin.buffer, bin.byteOffset, bin.byteLength).setUint32(8, bin.length, true); if (window.__swHealth) window.__swHealth.officeHeaderFix = "declared " + declaredLen + " -> actual " + bin.length; }
   T3.officeState = "parsing";
-  setTimeout(() => { if (!T3.officeReady && T3.officeState === "parsing") { T3.officeState = "failed"; swFail("build:office-timeout", new Error("office parse produced neither success nor error within 30s")); } }, 30000);
+  clearTimeout(T3.officeWatchdog);
+  T3.officeWatchdog = setTimeout(() => { if (!T3.officeReady && T3.officeState === "parsing") officeBuildFail("parse-timeout", new Error("office parse produced neither success nor error within 30s")); }, 30000);
   new THREE.GLTFLoader().parse(bin.buffer, "", (gltf) => {
+    if (T3.officeReady) return; // a slow parse landing after the rebuild already placed the office: never place it twice
+    /* Placement ONLY (fix wave 5). The wave-4 callback wrapped placement
+       and every decorative sub-step in one try/catch whose catch marked
+       the whole office failed, and buildTwinFigure(), the plinth and
+       plate creation, and scaleEnv() ran unguarded inside it: any throw
+       in a decoration cost the room. Now the office is READY the moment
+       the model itself is placed; everything after runs as an isolated
+       officeStep that records its own outcome in __swHealth.officeSteps
+       and degrades alone. */
+    let m = null;
     try {
-      const m = gltf.scene;
+      m = gltf.scene;
       m.scale.setScalar(1.6);
       m.position.set(40, 0.5, 23.7);
       m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-      /* Park the model's own door leaf (fix wave 3). As shipped, the leaf
-         (node "Door", hinged at the east jamb) hangs swung into the room,
-         lying diagonally across the south doorway: it fills the entry
-         camera and blocks the interior. Its local rotation.z of -18deg is
-         what leaves it ajar across the opening; zeroing the swing lays it
-         flat along the interior face of the south wall, west of the hinge,
-         and a small offset seats it just off that face. The doorway is then
-         clear for the walker and every camera, permanently. */
-      guard("build:office-door", () => {
-        let door = null;
-        m.traverse((o) => { if (o.name === "Door") door = o; });
-        if (door) { door.rotation.z = 0; door.position.y -= 0.05; if (window.__swHealth) window.__swHealth.officeDoor = "parked-flat"; }
-        else if (window.__swHealth) window.__swHealth.officeDoor = "not-found";
-      });
       T3.scene.add(m);
-      T3.officeReady = true; T3.officeState = "ready";
+    } catch (e) { clearTimeout(T3.officeWatchdog); officeBuildFail("place", e); return; }
+    clearTimeout(T3.officeWatchdog);
+    T3.officeReady = true; T3.officeState = "ready";
+    if (window.__swHealth) { window.__swHealth.office = "built"; window.__swHealth.officeRetries = T3.officeRetries || 0; }
+    /* Park the model's own door leaf (fix wave 3). As shipped, the leaf
+       (node "Door", hinged at the east jamb) hangs swung into the room,
+       lying diagonally across the south doorway: it fills the entry
+       camera and blocks the interior. Its local rotation.z of -18deg is
+       what leaves it ajar across the opening; zeroing the swing lays it
+       flat along the interior face of the south wall, west of the hinge,
+       and a small offset seats it just off that face. The doorway is then
+       clear for the walker and every camera, permanently. */
+    officeStep("door-park", () => {
+      let door = null;
+      m.traverse((o) => { if (o.name === "Door") door = o; });
+      if (door) { door.rotation.z = 0; door.position.y -= 0.05; if (window.__swHealth) window.__swHealth.officeDoor = "parked-flat"; }
+      else if (window.__swHealth) window.__swHealth.officeDoor = "not-found";
+    });
       /* The twin demo slot, south-east of the desk on open floor (fix wave 4).
          The old slot at (40.88, 22.26) stood INSIDE the model's desk volume
          (desk spans x 38.61..41.39, z 21.73..22.84 in world units) and its
@@ -1094,27 +1175,33 @@ function buildGregOffice() {
          nothing of the slot was visible, so clicks on it could never land.
          The slot now stands clear of the desk and the chair, in the entry
          camera's frame, and the plate floats over the figure's head. */
-      const twinRec = { twin: true, name: "Prof. Greg Lucas", immX: 1920, immY: 1162 };
+    const twinRec = { twin: true, name: "Prof. Greg Lucas", immX: 1920, immY: 1162 };
+    T3.twinRec = twinRec;
+    officeStep("twin-slot", () => {
       const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.07, 24), new THREE.MeshStandardMaterial({ color: SW3.slate, roughness: 0.6 }));
       plinth.position.set(41.0, 0.54, 23.1); T3.scene.add(plinth);
       const plate = plateSprite("Prof. Greg Lucas", "Digital Twin · demo", 2.3);
       plate.position.set(41.0, 2.78, 23.02); T3.scene.add(plate);
-      /* Greg's digital twin figure: his standing FALLBACK (Greg, Nov 29: if
-         the selfie-based MetaPerson avatar does not work, "just do the
-         simpler version, just put my face or something on it"; MetaPerson
-         still sits empty, so the fallback is in force). A campus-style
-         figure on the plinth with his photo as the face (photo-disc). The
-         slot is GLB-ready: T3.twinSlot.grp is the only thing a future
-         MetaPerson export has to replace; wireTwinClicks re-points the
-         click targets at the replacement. The figure is decoration only:
-         never in remotes, never in the presence channel, never counted. */
+      wireTwinClicks(plinth, twinRec); wireTwinClicks(plate, twinRec);
+      T3.officeDoors = [twinRec, { exit: true, name: "Hallway", immX: 1900, immY: 1228 }];
+      T3.twinSpot = { x: 41.0, z: 23.1 };
+    });
+    /* Greg's digital twin figure: his standing FALLBACK (Greg, Nov 29: if
+       the selfie-based MetaPerson avatar does not work, "just do the
+       simpler version, just put my face or something on it"; MetaPerson
+       still sits empty, so the fallback is in force). A campus-style
+       figure on the plinth with his photo as the face (photo-disc). The
+       slot is GLB-ready: T3.twinSlot.grp is the only thing a future
+       MetaPerson export has to replace; wireTwinClicks re-points the
+       click targets at the replacement. The figure is decoration only:
+       never in remotes, never in the presence channel, never counted. */
+    officeStep("twin-figure", () => {
       const twinFig = buildTwinFigure();
       twinFig.position.set(41.0, 0.575, 23.1); T3.scene.add(twinFig);
       T3.twinSlot = { grp: twinFig, x: 41.0, z: 23.1 };
-      wireTwinClicks(plinth, twinRec); wireTwinClicks(plate, twinRec); wireTwinClicks(twinFig, twinRec);
+      wireTwinClicks(twinFig, twinRec);
       if (window.__swHealth) window.__swHealth.twinFigure = "photo-disc fallback on the plinth";
-      T3.officeDoors = [twinRec, { exit: true, name: "Hallway", immX: 1900, immY: 1228 }];
-      T3.twinSpot = { x: 41.0, z: 23.1 };
+    });
       /* The framed portrait (fix wave 4). The old hang was buried: the
          model's east wall is a slab whose inner face sits at x 41.42 (the
          shell's outer face is 41.6; wall vertices step in at 0.889 of the
@@ -1124,27 +1211,35 @@ function buildGregOffice() {
          picture height, beside the twin slot. Frame and plane are built
          immediately; the photo texture applies when it decodes, and the
          same decoded image feeds the twin's face disc. */
-      guard("build:portrait", () => {
-        box3(0.07, 1.39, 0.97, SW3.woodDark, 41.4, 2.3, 23.3);
-        const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.27), new THREE.MeshStandardMaterial({ color: 0xD8D2C2, roughness: 0.5 }));
-        pic.position.set(41.36, 2.3, 23.3); pic.rotation.y = -Math.PI / 2; T3.scene.add(pic);
-        T3.portraitPic = pic;
-        if (window.__swHealth) window.__swHealth.officePortrait = "east wall inner face, x 41.36";
-      });
-      if (window.OFFICE_PORTRAIT) {
-        const img = new Image();
-        img.onload = () => guard("build:portrait-tex", () => {
+    officeStep("portrait", () => {
+      box3(0.07, 1.39, 0.97, SW3.woodDark, 41.4, 2.3, 23.3);
+      const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.27), new THREE.MeshStandardMaterial({ color: 0xD8D2C2, roughness: 0.5 }));
+      pic.position.set(41.36, 2.3, 23.3); pic.rotation.y = -Math.PI / 2; T3.scene.add(pic);
+      T3.portraitPic = pic;
+      if (window.__swHealth) window.__swHealth.officePortrait = "east wall inner face, x 41.36";
+    });
+    /* The portrait photo decode (fix wave 5): a cold browser decodes the
+       data-URI JPEG asynchronously, and the twin's face disc runs a
+       canvas crop on the decoded image. Both applies are their own
+       steps: a decode or crop failure leaves a plain frame and a
+       face-tone disc, never a failed office. */
+    officeStep("portrait-image", () => {
+      if (!window.OFFICE_PORTRAIT) return;
+      const img = new Image();
+      img.onload = () => {
+        officeStep("portrait-tex", () => {
           const tex = new THREE.Texture(img); tex.encoding = THREE.sRGBEncoding; tex.needsUpdate = true;
           if (T3.portraitPic) { T3.portraitPic.material.map = tex; T3.portraitPic.material.color.set(0xFFFFFF); T3.portraitPic.material.needsUpdate = true; }
+        });
+        officeStep("twin-face", () => {
           if (T3.twinFaceDisc) { T3.twinFaceDisc.material.map = twinFaceTexture(img); T3.twinFaceDisc.material.color.set(0xFFFFFF); T3.twinFaceDisc.material.needsUpdate = true; }
         });
-        img.onerror = (e) => swFail("build:portrait", e);
-        img.src = "data:image/jpeg;base64," + window.OFFICE_PORTRAIT;
-      }
-      if (window.__swHealth) window.__swHealth.office = "built";
-      scaleEnv();
-    } catch (e) { T3.officeState = "failed"; swFail("build:office-place", e); }
-  }, (e) => { T3.officeState = "failed"; swFail("build:office", e); });
+      };
+      img.onerror = (e) => { const steps = (window.__swHealth.officeSteps = window.__swHealth.officeSteps || {}); steps["portrait-image"] = "failed: image decode error"; swFail("build:portrait-image", e); };
+      img.src = "data:image/jpeg;base64," + window.OFFICE_PORTRAIT;
+    });
+    officeStep("env", () => scaleEnv());
+  }, (e) => { clearTimeout(T3.officeWatchdog); officeBuildFail("parse", e); });
 }
 
 /* The twin figure and its click wiring (fix wave 4). Campus-style: legs,
@@ -1284,6 +1379,9 @@ function openDoor(d) {
   if (d.twin) { const g = greg(); if (g) { openSheet("office", g.name); renderOfficePanel(g); } return; }
   if (d.greg) {
     if (T3.officeReady) { IMM.x = IMM.tx = OFFICE_DOOR.landIn.x; IMM.y = IMM.ty = OFFICE_DOOR.landIn.y; IMM.dirX = 0; IMM.dirY = -1; IMM.yaw = Math.PI; T3.camSnap = true; showToast("Prof. Greg Lucas's office. The twin demo stands by the desk."); return; }
+    /* Fix wave 5: stepping in on a failed office triggers the one
+       automatic rebuild instead of only breaking the news. */
+    if (T3.officeState === "failed" && retryOfficeBuild()) { showToast("The modeled office did not load. Rebuilding it now: give it a moment, then step in again."); return; }
     showToast(T3.officeState === "failed" ? "The modeled office failed to load in this browser. The office panel has everything in the meantime." : "The modeled office is loading. The office panel has everything in the meantime.");
     const g = greg(); if (g) { openSheet("office", g.name); renderOfficePanel(g); }
     return;
@@ -1337,17 +1435,35 @@ function stepMovement(dtF) {
 }
 
 /* ---------- Camera and render loops ---------- */
-/* Cap an avatar's nameplate for close camera range (fix wave 4). The cap
-   is 0.52 world units of width per unit of camera distance, which at the
-   46-degree lens is roughly a third of the frame width; the authored base
-   scale is the ceiling, so nothing ever grows past its designed size. */
-function clampNameplate(av) {
-  if (!av || !av.label || !av.label.userData.baseScale || !T3.camera) return;
-  const b = av.label.userData.baseScale;
-  const d = T3.camera.position.distanceTo(av.grp.position);
-  const w = Math.min(b.x, Math.max(0.55, 0.52 * d));
-  av.label.scale.set(w, b.y * (w / b.x), 1);
+/* Cap an avatar's nameplate for close camera range (fix wave 4, rebuilt
+   in fix wave 5). The wave-4 cap did not bind for the walker's own tag,
+   for three compounding reasons found in the code: it measured the
+   camera's distance to the avatar's ORIGIN, but the label rides about
+   2.14 units above that origin (upper group at 0.52 plus the label at
+   1.62), so at boom-clamped range it under-measured the range and
+   under-shrank the tag; it read T3.camera.position BEFORE this frame's
+   camera move was applied, so it always worked one frame stale, worst
+   exactly while the boom was pulling in; and its 0.55-unit floor alone
+   subtends about half the frame when the camera is a unit away. The
+   wave-5 clamp measures the LABEL's own world position, runs after the
+   camera move, uses 0.36 units of width per unit of range (about a
+   third of the frame at the 46-degree lens, however close the camera
+   gets), and has no floor: a tag may shrink, it may never balloon. The
+   authored base scale remains the ceiling at range. One function covers
+   every label: yours, remotes, sample figures, the Commons Host's
+   avatar label, and standalone sprites registered in T3.extraLabels
+   (the Host's floating "say hello" sign, which the wave-4 clamp list
+   never reached at all). */
+function clampLabelSprite(spr) {
+  if (!spr || !spr.userData.baseScale || !T3.camera) return;
+  const b = spr.userData.baseScale;
+  const v = clampLabelSprite._v || (clampLabelSprite._v = new THREE.Vector3());
+  spr.getWorldPosition(v);
+  const d = T3.camera.position.distanceTo(v);
+  const w = Math.min(b.x, 0.36 * d);
+  spr.scale.set(w, b.y * (w / b.x), 1);
 }
+function clampNameplate(av) { if (av && av.label) clampLabelSprite(av.label); }
 function render3D(now, dtF) {
   const s = T3.scene;
   if (!you.av) { you.av = makeAvatar3(you.color, you.name, true); s.add(you.av.grp); }
@@ -1384,24 +1500,42 @@ function render3D(now, dtF) {
     cTgt = new THREE.Vector3(ax + F.x * 2.2, 1.15, az + F.z * 2.2);
     /* Boom clamp (fix wave 4): pull the camera in along its own boom when
        the full 7.4 units would put it inside a wall, and lower it in
-       proportion so the frame stays composed. */
-    const cl = clampBoom(IMM.x, IMM.y, u2wX(cPos.x), u2wY(cPos.z));
+       proportion so the frame stays composed. Fix wave 5: in the hall
+       zone the door sign plates join the obstacle test, and the camera
+       target is held below the sign band (y 2.6, under the plates'
+       2.82..3.47 span), so an overhead sign can neither be entered nor
+       fill the frame. */
+    const inHall = IMM.zone && IMM.zone.id === "faculty";
+    const cl = clampBoom(IMM.x, IMM.y, u2wX(cPos.x), u2wY(cPos.z), inHall ? hallSignBoxes() : null);
     const full = Math.hypot(u2wX(cPos.x) - IMM.x, u2wY(cPos.z) - IMM.y), got = Math.hypot(cl.x - IMM.x, cl.y - IMM.y);
     cPos.x = w2uX(cl.x); cPos.z = w2uZ(cl.y);
     if (full > 0) cPos.y = 1.15 + (3.3 - 1.15) * (got / full);
+    if (inHall) cPos.y = Math.min(cPos.y, 2.6);
   }
-  /* Nameplates are world-sized sprites: at the office's close camera range
-     your own 2.9-unit tag filled the top half of the screen (fix wave 4).
-     Cap every avatar nameplate at about a third of the frame width for
-     its current camera distance; at walking distance the cap never binds,
-     so distant tags keep their authored size and stay readable. */
-  clampNameplate(you.av);
-  for (const k of Object.keys(remotes)) if (remotes[k].av3) clampNameplate(remotes[k].av3);
-  for (const k of Object.keys(sampleAv3)) clampNameplate(sampleAv3[k]);
-  if (T3.host) clampNameplate(T3.host);
   const k = T3.camSnap ? 1 : 0.14;
   T3.camPos.lerp(cPos, k); T3.camTgt.lerp(cTgt, k); T3.camSnap = false;
+  /* Final-position clamp (fix wave 5): wave 4 clamped only the camera
+     TARGET, but the per-frame lerp (k = 0.14) swings the actual camera
+     along a chord that can cut through geometry the target march never
+     visited: after a long click-to-walk in Faculty Row the camera ended
+     inside a wall/sign and the frame went full blue. The settled
+     position is marched through clampBoom every frame (follow mode
+     only; the office interior and overview cameras are fixed frames).
+     Same obstacle set as the target clamp, signs included in the hall. */
+  if (!insideOffice() && IMM.view !== "overview") {
+    const inHallNow = IMM.zone && IMM.zone.id === "faculty";
+    const fp = clampBoom(IMM.x, IMM.y, u2wX(T3.camPos.x), u2wY(T3.camPos.z), inHallNow ? hallSignBoxes() : null);
+    T3.camPos.x = w2uX(fp.x); T3.camPos.z = w2uZ(fp.y);
+  }
   T3.camera.position.copy(T3.camPos); T3.camera.lookAt(T3.camTgt);
+  /* Nameplates (fix wave 5): clamped AFTER the camera move, against the
+     camera's real position and each label's own world position, so the
+     third-of-frame cap binds at every range, yours included. */
+  clampNameplate(you.av);
+  for (const k2 of Object.keys(remotes)) if (remotes[k2].av3) clampNameplate(remotes[k2].av3);
+  for (const k2 of Object.keys(sampleAv3)) clampNameplate(sampleAv3[k2]);
+  if (T3.host) clampNameplate(T3.host);
+  for (const spr of (T3.extraLabels || [])) clampLabelSprite(spr);
   T3.renderer.render(s, T3.camera);
 }
 function mainLoop(now) {
